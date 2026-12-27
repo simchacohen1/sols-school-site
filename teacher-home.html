@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="teacher-home.css?v=20261224-boys3"><style>.gate.gate-loading{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;text-align:center}</style><link rel="stylesheet" href="teacher-home-looks.css?v=20261210-look2"><script src="shared/teacher-home-look.js?v=20261210-look2"></script>
 <script src="vendor/firebase/12.15.0/firebase-app-compat.js"></script><script src="vendor/firebase/12.15.0/firebase-auth-compat.js"></script><script src="vendor/firebase/12.15.0/firebase-database-compat.js"></script><script src="firebase-config.js?v=20261001-teacherauth"></script><script src="site-settings.js?v=20261215-day1"></script>
 <script src="school-scope.js?v=20261211-ownername"></script>
-<script src="principal-scope.js?v=20261203-principal"></script><script src="principal-dashboard/core.js?v=20261206-pd8"></script><script src="principal-dashboard/dashboard.js?v=20261211-ownername"></script><script src="owner-teacher-view.js?v=20261202-owner-home"></script><script src="owner-sidebar.js?v=20261203-view-as"></script>
+<script src="principal-scope.js?v=20261203-principal"></script><script src="principal-dashboard/core.js?v=20261206-pd8"></script><script src="principal-dashboard/dashboard.js?v=20261211-ownername"></script><script src="owner-teacher-view.js?v=20261202-owner-home"></script><script src="owner-sidebar.js?v=20261226-alias"></script>
 <script src="shared/home-tool-registry.js?v=20261224-tiles3"></script>
 <script src="approval-queue.js?v=20261021-approvals"></script><script src="record_pesukim/grading-queue.js?v=20261210-rashi-approvals"></script><script src="shared/submission-open-core.js?v=20261129-ofs"></script><script src="shared/waiting-rules.js?v=20261215-waitall"></script><script src="shared/approval-counts.js?v=20261215-waitall"></script><script src="shared/teacher-home-waiting.js?v=20261215-waitall"></script>
 <script src="shared/teacher-home-icons.js?v=20261223-sols1"></script><script src="shared/teacher-home-layout.js?v=20261223-sols1"></script>
@@ -384,7 +384,9 @@ async function render(user,access){
  const home=ensureUi(user,canEdit);
  const layout=canEdit?await store.load():null;
  if(generation!==renderGeneration)return;
- const dl=new URLSearchParams(location.search),deepLink={panel:dl.get('adminPanel')||'',hash:(dl.get('adminHash')||'').replace(/[^A-Za-z0-9_/-]/g,'').replace(/^(.)/,'#$1')};
+ const dl=new URLSearchParams(location.search),dlPanel=dl.get('adminPanel')||'',dlHash=(dl.get('adminHash')||'').replace(/[^A-Za-z0-9_/-]/g,'').replace(/^(.)/,'#$1');
+ // An old address of a page that is now a section of another one ("Tool access overview" is inside Owner Admin) opens that section.
+ const deepLink=window.B3OwnerSidebar&&B3OwnerSidebar.resolvePanel?B3OwnerSidebar.resolvePanel(dlPanel,dlHash):{panel:dlPanel,hash:dlHash};
  let first=true;
  const G0={label:(id,n)=>(window.B3ClassGate?window.B3ClassGate.label(id,n):(n||id))};
  const catalog=x=>classCatalog(x.id,x.row,siteSettings,user);

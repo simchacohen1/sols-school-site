@@ -156,7 +156,12 @@ test('sidebar: every Admin panel id the old pages redirect to exists', () => {
 });
 
 test('Teacher Home passes the deep link to the sidebar', () => {
-  assert.ok(read('teacher-home.html').includes("panel:dl.get('adminPanel')||''"));
+  assert.ok(read('teacher-home.html').includes("dlPanel=dl.get('adminPanel')||''"));
+  // The redesigned Teacher Home opens an old address through the same alias list (26 Dec 2026: it opened nothing for "Tool access overview").
+  assert.ok(read('teacher-home.html').includes('B3OwnerSidebar.resolvePanel(dlPanel,dlHash)'));
+  assert.deepEqual(S.resolvePanel('tool-access', ''), { panel: 'owner-admin', hash: '#tool-access-overview/' });
+  assert.deepEqual(S.resolvePanel('class-access', ''), { panel: 'class-access', hash: '' });
+  for (const p of ['tool-access', 'owner-admin', 'class-access', 'student-tools', 'games-defaults']) assert.ok(S.BASE_ITEMS.some(i => i.id === S.resolvePanel(p, '').panel), p);
 });
 
 test('no page offers a Teacher view / Owner view switch any more', () => {

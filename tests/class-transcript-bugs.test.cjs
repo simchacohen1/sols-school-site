@@ -185,6 +185,6 @@ test('Homework: handed in, the button says he can send more', () => {
 /* ---------- The lock: who closed it, and a question during a break ---------- */
 test('What\'s open, when: closing during a break asks first', () => {
   const s = read('one-lock-editor.js');
-  assert.match(s, /if \(g\.state === 'open' && !breakNow\(\)\) \{ setGroup\(cat, false, 0\); return; \}/);
+  assert.match(s, /if \(!on && !one && breakNow\(\) && !\(asking && asking\.yes\)\)/);
   assert.match(s, /'It is break until ' \+ when\(endsNow\(\)\)/);
 });

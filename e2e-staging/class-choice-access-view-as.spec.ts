@@ -92,13 +92,23 @@ test('view as a teacher: Posuk Practice opens that teacher\'s page, read-only', 
 test('Class Pointer opens on the shared class (not its last class) when no lesson is live', async ({ browser }) => {
   const { ctx, first } = await signedIn(browser, teacher!);
   const tag = (p: Page) => p.locator('#fttTeacherClassBtn .ftt-class-name');
-  const switchTo = async (p: Page, id: string) => { await tag(p).click(); await p.locator('#fttTeacherClassMenu button', { hasText: NAME(id) }).click(); };
+  const switchTo = async (p: Page, id: string) => { await tag(p).click(); await p.locator('#fttTeacherClassMenu button', { hasText: new RegExp('^' + NAME(id) + '( ✓)?$') }).click(); };   // the exact name: one test class's name begins with the other's
   const classOf = (p: Page) => new URL(p.url()).searchParams.get('class');
   const other = await open(ctx, `/weekly-quiz/teacher.html?class=${CLS_B}`);
   await expect(tag(other)).toHaveText(NAME(CLS_B), { timeout: 45000 });
   const home = await open(ctx, '/teacher-home.html');
   // Teacher Home has its own class switcher in the top bar (no floating class tag any more).
-  await expect(home.locator('#homeClassPick')).toHaveValue(CLS_B, { timeout: 45000 });
+  // A link to one class never chooses the class for the other pages (owner, 8 Dec 2026): on this new browser no class is chosen yet,
+  // so Home asks once…
+  const pick = home.locator('#homeClassPick'), ask = home.locator('#b3ClassGate');
+  await expect(ask).toContainText('Which class?', { timeout: 45000 });
+  expect(await pick.inputValue(), 'opening a link did not move Teacher Home').not.toBe(CLS_B);
+  // …and the teacher answers B. That is the class every page shares.
+  await ask.locator('select').selectOption(CLS_B);
+  await ask.getByRole('button', { name: 'Open this class' }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(pick).toHaveValue(CLS_B);
+  await expect.poll(() => other.evaluate(() => localStorage.getItem('b3TeacherClass:*')), { timeout: 15000 }).toBe(CLS_B);
 
   // Class Pointer used on B (its lesson opens by itself), then closed.
   const pointer1 = await open(ctx, `/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLS_B}`);
@@ -111,7 +121,7 @@ test('Class Pointer opens on the shared class (not its last class) when no lesso
   await expect(tag(other)).toHaveText(NAME(CLS_A), { timeout: 45000 });
   await expect(home.locator('#homeClassPick')).toHaveValue(CLS_A, { timeout: 45000 });
   // The Class Pointer tile on Teacher Home opens it in the same tab (there is no Class Pointer quick button on Teacher Home any more).
-  await home.locator('a.th-tile[data-tool="class-pointer"]').click();
+  await home.locator('a.th-tile[data-tool="class-pointer"]').click({ timeout: 45000 });
   const viaButton = home;
   await viaButton.waitForURL(/class-pointer-prototype\//, { timeout: 60000 });
   await expect(viaButton.locator('#pointerClassChoice option:checked')).toHaveText(NAME(CLS_A), { timeout: 60000 });

@@ -173,6 +173,29 @@ export async function signInAdult(page: Page, adult: { email: string; password: 
   }, { email: adult.email, password: adult.password });
 }
 
+/** A real round of a Playground game: the first boy starts it, the second joins, and both are in the round. A boy's daily minutes run
+ *  only during a round (never in the lobby), so a test about minutes has to play one. Both pages must be in the Playground's lobby. */
+export async function startPlaygroundRound(host: Page, guest: Page, mode: string) {
+  for (const p of [host, guest]) await expect(p.locator('#pgLobby')).toBeVisible({ timeout: 60000 });
+  await host.locator(`.pg-mode[data-mode="${mode}"]`).click();
+  await host.locator('#pgCreate').click();
+  await expect(host.locator('#pgRoom')).toBeVisible({ timeout: 30000 });
+  await guest.locator('#pgRooms .pg-room').getByRole('button', { name: 'Join' }).click({ timeout: 40000 });
+  await expect(host.locator('#pgStart')).toContainText('2 players', { timeout: 30000 });
+  await host.locator('#pgStart').click();
+  for (const p of [host, guest]) await expect(p.locator('#pgGame')).toBeVisible({ timeout: 30000 });
+}
+/** Both boys really play (arrow keys) until done() or the time is up. */
+export async function keepPlaying(pages: Page[], ms: number, done?: () => Promise<boolean>) {
+  const until = Date.now() + ms; let i = 0;
+  while (Date.now() < until && !(done && await done())) {
+    const key = ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'][i++ % 4];
+    for (const p of pages) await p.keyboard.down(key);
+    await pages[0].waitForTimeout(700);
+    for (const p of pages) await p.keyboard.up(key);
+  }
+}
+
 export async function readClassRecord(page: Page, classId: string) {
   return page.evaluate(async id => {
     try {

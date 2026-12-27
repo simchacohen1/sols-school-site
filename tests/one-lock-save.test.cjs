@@ -334,7 +334,7 @@ test('the page is for teachers: a boy or nobody sees nothing; a teacher gets his
   // The main screen is one big answer, four rows and one small link; Schedules is its own page.
   assert.match(html, /<h2 id="bannerTitle">/);
   assert.match(html, /body:not\(\.plan\) #notYet\{display:none!important\}/, '"Not in use yet" once only on the main screen');
-  assert.match(html, /<button type="button" id="pickOne">Open one game…<\/button>/);
+  assert.match(html, /<div id="rows" /);
   assert.match(html, /<a id="planLink" href="one-lock\.html\?page=plan">/);
   assert.match(js, /'The site is OPEN for your boys right now' : 'The site is CLOSED for your boys right now'/);
   assert.match(js, /var GROUP_NAME = \{ tools: 'Learning' \};/);
@@ -421,7 +421,7 @@ test('"What\'s open, when" has the lock icon in the teacher bar, the sidebar and
   for (const f of ['one-lock.html', 'teacher-global-controls.js', 'teacher-home.html', 'shared/whats-new.json']) assert.doesNotMatch(read(f), /⚡ What's open|What's open, when",\s*("icon": |icon:')"?⚡/, f);
   const icons = read('shared/teacher-home-icons.js'), of = id => icons.match(new RegExp("'" + id + "': (.*),\\n".replace('\\n', '\\r?\\n')))[1];
   assert.match(of('whats-open'), /stroke="#dbe6f7".*rect\(8, 21, 32, 23, Y, 4\)/, 'a yellow padlock with a light hoop, seen on the dark sidebar');
-  assert.match(read('one-lock-editor.js'), /'⚡ ' \+ Object\.keys\(n\.items/, 'an Open now keeps its bolt');
+  assert.match(read('one-lock-editor.js'), /'⚡ By hand now'/, 'an Open now keeps its bolt');
 });
 
 test('every change is written down: who, what and when; at most 20, and never a boy by name', async () => {

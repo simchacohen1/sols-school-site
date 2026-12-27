@@ -206,6 +206,12 @@
     }
   }
 
+  // The same old addresses on the redesigned Teacher Home (teacher-home.html passes ?adminPanel= and &adminHash= through here).
+  function resolvePanel(panel, hash) {
+    const alias = ALIASES[panel];
+    return alias ? { panel: alias.id, hash: hash || alias.hash } : { panel: panel, hash: hash };
+  }
+
   function unmount() {
     const doc = root.document;
     if (!doc) return;
@@ -214,7 +220,7 @@
     if (doc.body) doc.body.classList.remove('b3-owner-sidebar');
   }
 
-  const api = { items, mount, unmount, viewAsHref, BASE_ITEMS };
+  const api = { items, mount, unmount, viewAsHref, resolvePanel, BASE_ITEMS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.B3OwnerSidebar = api;
 })(typeof window === 'undefined' ? globalThis : window);

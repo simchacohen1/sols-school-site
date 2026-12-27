@@ -32,7 +32,7 @@
 <script src="firebase-config.js"></script>
 <script src="arcade-open-policy.js?v=20261218-ol1"></script>
 <script src="school-clock.js?v=20261215-1"></script><script src="class-day.js?v=20261215-day1"></script><script src="class-schedule.js?v=20261217-six1"></script>
-<script src="shared/one-lock.js?v=20261222-before1"></script>
+<script src="shared/one-lock.js?v=20261222-before1"></script><script src="shared/boy-tool-switches.js?v=20261226-door1"></script>
 <script src="shared/home-tool-registry.js?v=20261224-tiles3"></script><script src="shared/one-lock-icons.js?v=20261221-icons3"></script>
 <style>
   :root{color-scheme:light;--ink:#0f172a;--mut:#475569;--line:#cbd5e1;--bg:#f1f5f9;--blue:#1d4ed8;--green:#15803d;--red:#b91c1c;--amber:#92400e}
@@ -60,65 +60,142 @@
   button.light{background:#e2e8f0;color:var(--ink)}
   button.grey{background:#64748b}
   button:disabled{opacity:.5;cursor:default}
-  /* The main screen (owner, 20 Dec 2026): one big answer, four rows, one small link. Nothing else. */
-  #banner{flex:none;border-radius:16px;padding:12px 20px;border:3px solid;background:#f8fafc;border-color:var(--line)}
-  #banner h2{margin:0;font-size:28px;line-height:1.2}
-  #banner p{margin:6px 0 0;font-size:16px}
+  /* Right now (one design, owner, 25 Dec 2026): the answer, for whom and how long, every item with its own Open / Close, what was done by hand. */
+  body:not(.plan) main{padding:8px 12px}
+  body:not(.plan) #box{max-width:1500px;padding:8px 12px;gap:6px}
+  #mainView{display:flex;flex-direction:column;gap:6px;flex:1 1 auto;min-height:0}
+  #banner{flex:none;display:flex;align-items:baseline;gap:4px 14px;flex-wrap:wrap;border-radius:12px;padding:5px 14px;border:2px solid;background:#f8fafc;border-color:var(--line)}
+  #banner h2{margin:0;font-size:20px;line-height:1.25}
+  #banner p{margin:0;font-size:14px}
   #banner[data-state=closed]{background:#fef2f2;border-color:#ef4444;color:#991b1b}
   #banner[data-state=open]{background:#f0fdf4;border-color:#22c55e;color:#166534}
-  #banner .preview{font-size:14px;color:var(--amber);font-weight:600}
-  #rows{display:flex;flex-direction:column;gap:8px;flex:none}
-  .grow{display:flex;align-items:center;gap:16px;width:100%;text-align:left;padding:9px 20px;border-radius:14px;background:#fff;color:var(--ink);border:2px solid var(--line);font-size:20px}
-  .grow b{flex:1 1 auto;font-size:22px}
-  .grow .until{font-size:15px;color:var(--mut)}
-  .grow .pill{flex:none;min-width:150px;text-align:center;font-size:18px;font-weight:700;border-radius:999px;padding:6px 18px;background:#fee2e2;color:#991b1b}
-  .grow[data-state=open]{border-color:#4ade80;background:#f0fdf4}
-  .grow[data-state=open] .pill{background:#16a34a;color:#fff}
+  #banner .preview{font-size:13px;color:var(--amber);font-weight:600}
+  #tools,#confirm{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;flex:none;min-height:34px}
+  #confirm{gap:10px;border-radius:10px;background:#fffbeb;border:2px solid #f59e0b;padding:3px 12px}
+  #tools>div{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+  #nowAll{margin-left:auto}
+  .lab{font-size:13px;font-weight:700;color:var(--mut)}
+  button.seg{background:#fff;color:var(--ink);border:1px solid #94a3b8;font-size:13px;padding:5px 10px}
+  button.seg[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
+  button.act{flex:none;font-size:13px;font-weight:700;padding:4px 10px;background:#fff;border:2px solid var(--green);color:var(--green)}
+  button.act.close{border-color:var(--red);color:var(--red)}
+  #nowBoys{flex:none;max-height:68px;overflow:auto;align-items:center}
+  /* Two columns: the small groups on the left, Recess games on the right. Only this part scrolls when the window is small. */
+  #rows{flex:1 1 auto;min-height:0;overflow:auto;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto 1fr;gap:2px 14px;align-content:start}
+  .grow[data-cat=recess]{grid-column:2;grid-row:1/4}
+  .ghead{display:flex;align-items:center;gap:8px;min-height:30px}
+  .ghead h2{font-size:16px;margin:0}
+  .ghead .pill{font-size:12px;font-weight:700;border-radius:999px;padding:2px 10px;background:#fee2e2;color:#991b1b;margin-right:auto}
+  .grow[data-state=open] .pill{background:#15803d;color:#fff}
   .grow[data-state=some] .pill{background:#fef3c7;color:#92400e}
-  /* A closed group after a tap: how long? The big button is the usual answer. */
-  .grow.asking{gap:8px;flex-wrap:wrap;border-color:var(--blue);background:#eff6ff}
-  .grow.asking button{flex:none;font-size:16px;padding:7px 14px}
-  .toEnd{font-weight:700}
-  .grow button.mins,#oneGo button.mins{background:#fff;color:var(--blue);border:2px solid var(--blue);font-weight:700}
-  #oneGo .ask{font-size:14px;font-weight:600}
-  .links{display:flex;gap:16px;flex:none;align-items:center;font-size:15px}
-  .links button,.links a{background:none;color:var(--blue);padding:2px 0;text-decoration:underline;font-size:15px}
-  #planLink{margin-left:auto;font-size:13px;color:var(--mut)}
-  /* Open one game…: every item as the boys' own tile icon and name, all on one screen, a small heading per group. */
-  #one{width:min(1180px,96vw)}
-  #oneItems{display:flex;flex-wrap:wrap;gap:6px 22px}
-  #oneItems .grp{min-width:0}
-  #oneItems h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:4px 0 3px}
-  #oneItems .tiles{display:flex;flex-wrap:wrap;gap:5px}
-  .tile{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;width:86px;height:74px;padding:4px 3px;border-radius:10px;background:#f8fafc;color:var(--ink);border:2px solid var(--line)}
-  .tile .ic{font-size:22px;line-height:24px;height:24px}
-  .tile img.ic{width:24px;object-fit:contain}
-  .tile .ic.rashi{font-family:"Noto Rashi Hebrew",serif;font-weight:600;direction:rtl}
-  .tile .nm{font-size:11px;line-height:1.1;text-align:center;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow-wrap:break-word}
-  .tile[aria-pressed=true]{background:#dcfce7;border-color:#16a34a;color:var(--green);font-weight:700}
-  #oneBoys{max-height:18vh;overflow:auto}
-  #oneNow div{display:flex;align-items:center;gap:10px;font-size:14px;padding:6px 0;border-top:1px solid #e2e8f0}
-  #oneNow div span{flex:1 1 auto;min-width:0}
-  /* Schedules: one table, every part at once (School days, Friday, After school, Days off), each under a heading row. */
-  tr.sec th{background:#f1f5f9;color:var(--ink);font-size:14px;font-weight:700;padding:5px 8px;border-top:2px solid #cbd5e1}
-  tr.sec th>*{vertical-align:middle}
-  tr.sec .choice{display:inline-flex;margin:0 0 0 14px;font-weight:400;font-size:13px}
-  tr.sec .timesLink{margin-left:14px;font-weight:400;font-size:12px;color:var(--blue)}
-  tr.note td{height:auto;border-top:0;padding:2px 6px 6px}
-  tr.note .empty{margin:0 10px 0 0}
-  td.when input[type=time]{margin-left:6px}td.when span+span input{margin-left:0}
-  td.same{text-align:left}
-  #pane{flex:1 1 auto;min-height:0;overflow:auto}
-  table{border-collapse:collapse;width:100%;font-size:14px}
-  th{font-size:13px;color:var(--mut);text-align:left;font-weight:600;padding:4px 6px}
-  td{padding:4px 6px;border-top:1px solid #e2e8f0;vertical-align:middle;height:44px}
-  td.when{white-space:nowrap;font-size:14px}td.when.brk{color:#475569}td.when b{margin-right:4px}
+  .items{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:3px 4px}
+  .item{display:flex;align-items:center;gap:6px;min-width:0;height:42px;padding:0 5px 0 7px;border-radius:9px;border:1px solid var(--line);border-left:5px solid #dc2626;background:#fff;color:var(--ink);text-align:left}
+  .item[data-state=open]{background:#dcfce7;border-color:#86efac;border-left-color:#16a34a}
+  .item[data-state=some]{background:#fef3c7;border-left-color:#d97706}
+  .item .ic{flex:none;width:22px;font-size:18px;line-height:22px;text-align:center;overflow:hidden}
+  .item img.ic{height:22px;object-fit:contain}
+  .item .ic.rashi{font-family:"Noto Rashi Hebrew",serif;font-weight:600;direction:rtl}
+  .item .ic.word{font-size:10px;font-weight:800}
+  .item .nm{flex:1 1 auto;min-width:0;overflow:hidden;display:flex;flex-direction:column}
+  .item .nm small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+  .item .nm b{font-size:12px;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.item .nm small{font-size:10.5px;color:#475569}
+  .item[data-state=open] .nm small{color:#166534;font-weight:600}
+  .item button.act{font-size:12px;padding:3px 8px}
+  button.item.pick{border-radius:9px;font-size:14px}
+  .item .box{flex:none;width:20px;height:20px;border:2px solid #64748b;border-radius:5px;text-align:center;line-height:16px;font-weight:700;background:#fff}
+  .item.pick[aria-pressed=true]{outline:3px solid var(--blue);outline-offset:-3px}
+  .item.pick[aria-pressed=true] .box{background:var(--blue);border-color:var(--blue);color:#fff}
+  #active{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;max-height:66px;overflow:auto;border-top:1px solid #e2e8f0;padding-top:5px;font-size:13px}
+  #active .offBoys{color:#7c2d12;background:#fff7ed;border:1px solid #fdba74;border-radius:14px;padding:2px 10px}
+  .item .nm small.off{color:#9a3412;font-weight:700}
+  #banner[data-state=emergency]{background:#7f1d1d;border-color:#7f1d1d;color:#fff}
+  #banner a{color:inherit;font-weight:700}
+  #foot a{font-size:13px;color:var(--blue);white-space:nowrap}
+  #week{flex:0 1 auto;min-width:0;font-size:13px;color:var(--mut)}
+  #active .none{color:var(--mut)}
+  #active .by{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:14px;padding:2px 3px 2px 10px;background:#f8fafc}
+  #active .by[data-off=true]>span{color:var(--mut)}
+  #active .by button{padding:3px 10px;font-size:12px}
+  #logBtn{background:none;color:var(--blue);text-decoration:underline;padding:2px 4px;font-size:13px}
+  #foot{display:flex;align-items:center;gap:12px;flex:none;min-height:24px}
+  #foot #status{flex:1 1 auto;min-width:0}
+  html.framed #foot{padding-right:140px}   /* inside another page (Home, the owner menu): that page's "Report a bug" sits in this corner */
+  @media (max-width:900px){#rows{grid-template-columns:1fr;grid-template-rows:none}.grow[data-cat=recess]{grid-column:auto;grid-row:auto}#nowAll{margin-left:0}}
+  /* A short window (a small laptop's browser): smaller tiles with the name on one line (all of it in the
+     tooltip), so every item still shows without scrolling. */
+  @media (max-height:740px) and (min-width:901px){
+    body:not(.plan) header{padding-top:4px;padding-bottom:4px}
+    body:not(.plan) main{padding:4px 12px}
+    body:not(.plan) #box{padding:5px 12px;gap:3px}
+    #mainView{gap:3px}
+    #banner{padding:1px 12px}#banner h2{font-size:17px}
+    #rows{gap:0 14px}
+    .item{height:36px}
+    .item .nm b{display:block;white-space:nowrap;text-overflow:ellipsis}
+    .item button.act{padding:1px 8px}
+    .items{gap:2px 4px}
+    .ghead{min-height:27px}.ghead h2{font-size:15px}.ghead button.act{padding:1px 10px}
+    #active{padding-top:2px}
+  }
+  /* The two parts of the page. */
+  #parts{display:flex;gap:4px;flex:none}
+  header #parts a{background:#e2e8f0;color:var(--ink);font-weight:600}
+  header #parts a[aria-current=page]{background:var(--blue);color:#fff}
+  /* Weekly schedule: a school timetable (owner, 25 Dec 2026). Three columns, blocks from morning to night, each saying what is open. */
+  body.plan main{padding:8px 12px}
+  body.plan #box{max-width:1500px;padding:8px 14px;gap:6px}
+  #today{display:flex;flex-wrap:wrap;gap:4px 10px;flex:none;font-size:14px}
+  #today>span{border-radius:10px;padding:4px 12px;min-width:0}
+  #today .sched{background:#eff6ff;border:2px solid var(--blue)}
+  #today .hand{background:#fffbeb;border:2px dashed #d97706}
+  #today a{color:var(--blue);white-space:nowrap}
+  #pane{flex:1 1 auto;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
+  .col{min-width:0;border:1px solid var(--line);border-radius:12px;background:#f8fafc;padding:6px 8px}
+  .colhead{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-height:30px;margin-bottom:4px}
+  .colhead h2{font-size:17px;margin:0}
+  .sub{font-size:12.5px;color:var(--mut)}
+  .todayTag{font-size:12px;font-weight:700;color:var(--blue);border:1px solid var(--blue);border-radius:8px;padding:0 7px;background:#fff}
+  .colhead .choice{margin:0;font-size:13px;gap:10px}
+  .block{background:#fff;border:1px solid var(--line);border-left:6px solid #2563eb;border-radius:8px;padding:3px 6px 4px 9px;margin-bottom:5px}
+  .block[data-kind=b]{border-left-color:#f59e0b}
+  .block[data-kind=s]{border-left-color:#7c3aed}
+  .block[data-now=true]{outline:3px solid var(--blue);outline-offset:-1px;background:#eff6ff}
+  .block .top{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px}
+  .block .top b{font-size:14px}
+  .block .time{font-size:13.5px;color:#334155;font-variant-numeric:tabular-nums}
+  .block .top button{margin-left:auto;padding:2px 10px}
+  .says{font-size:13px;line-height:1.35;color:var(--mut)}
+  .says.open{color:#166534}
+  .nowTag{font-size:11px;font-weight:700;color:#fff;background:var(--blue);border-radius:8px;padding:1px 7px}
+  .note{font-size:13px;color:var(--amber);margin:2px 2px 6px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+  .rest{font-size:12.5px;color:var(--mut);margin:0 2px 5px}
+  .adds{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .timesLink{font-size:13px;color:var(--blue)}
+  #unsaved{font-size:14px;font-weight:700;color:var(--amber)}
   input[type=time]{font:inherit;font-size:14px;padding:3px 4px;border:1px solid #94a3b8;border-radius:8px;background:#fff}
-  button.cat{min-width:86px;background:#f1f5f9;color:var(--mut);border:1px solid var(--line)}
-  button.cat[aria-pressed=true]{background:#dcfce7;color:var(--green);border-color:#86efac;font-weight:700}
   .empty{font-size:14px;color:var(--mut);margin:10px 4px}
   .choice{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;margin:2px 0 8px}
   .choice label{display:flex;align-items:center;gap:5px;cursor:pointer}
+  /* Edit one block. */
+  #ex{width:min(1100px,96vw);max-height:94vh}
+  #ex[open]{display:flex;flex-direction:column}
+  #exBody{overflow:auto;min-height:0}
+  .exTimes{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px}
+  .exHelp{margin:8px 0;font-size:14px}
+  .exGroups{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;align-items:start}
+  .exGroups section{border:1px solid var(--line);border-left:6px solid #dc2626;border-radius:10px;padding:5px 9px 8px;min-width:0}
+  .exGroups section[data-on=true]{border-left-color:#16a34a}
+  .exHead{display:flex;align-items:center;gap:10px;margin-bottom:5px}
+  .exHead h3{margin:0 auto 0 0;font-size:16px}
+  .segs{display:inline-flex;gap:4px}
+  button.seg.yes[aria-pressed=true]{background:#15803d;border-color:#15803d}
+  button.seg.no[aria-pressed=true]{background:var(--red);border-color:var(--red)}
+  #ex .chips{max-height:none;overflow:visible;gap:5px}
+  #ex .chip{padding:3px 9px;font-weight:400;background:#fff;border-color:var(--line);color:var(--mut)}
+  #ex .chip[data-state=on]{background:#f0fdf4;border-color:#86efac;color:var(--green)}
+  #ex .chip[data-own=true]{border:2px solid #d97706;font-weight:700}
+  #ex .chip small{margin-left:6px;color:var(--amber);font-weight:700}
+  @media (max-width:900px){#pane,.exGroups{grid-template-columns:1fr}}
   .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:none;border-top:1px solid #e2e8f0;padding-top:8px}
   /* Heads-up after a save (boys Open now misses, clashes with another class): its own space, closes with ✕. */
   #notes{flex:none;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;padding:6px 10px;font-size:13px;color:#78350f;display:flex;gap:8px;align-items:flex-start}
@@ -132,75 +209,67 @@
   .chip{background:#f8fafc;color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:5px 10px;font-size:13px}
   .chip[data-state=on],.chip[aria-pressed=true]{background:#dcfce7;border-color:#86efac;color:var(--green);font-weight:700}
   .chip[data-state=off]{background:#fee2e2;border-color:#fca5a5;color:var(--red);font-weight:700}
-  .subtabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px}
-  .subtabs button{font-size:13px;padding:4px 10px;background:#e2e8f0;color:var(--ink)}
-  .subtabs button[aria-selected=true]{background:#334155;color:#fff}
   dialog{border:1px solid var(--line);border-radius:14px;padding:14px;width:min(760px,94vw);max-height:90vh}
   .logrow{display:grid;grid-template-columns:170px 1fr;gap:10px;font-size:14px;padding:5px 0;border-top:1px solid #e2e8f0}
   .logrow span:first-child{color:var(--mut)}
   dialog h2{font-size:17px;margin:0 0 8px}
   dialog h3{font-size:14px;margin:10px 0 6px}
   dialog .chips{max-height:34vh;overflow:auto}
-  #oneBoys{max-height:18vh}
   dialog .actions{border:0;justify-content:flex-end}
   /* Only after sign-in: a boy or nobody sees one plain line (see one-lock-editor.js). */
-  body.closed #pickBox,body.closed #mainView,body.closed #planView,body.closed #notYet,body.closed #switchBox,body.closed #notes{display:none!important}
+  body.closed #parts,body.closed #logBtn,body.closed #foot a,body.closed #pickBox,body.closed #mainView,body.closed #planView,body.closed #notYet,body.closed #switchBox,body.closed #notes{display:none!important}
   body.plan #mainView{display:none!important}
-  /* "Not in use yet" once only (owner, 20 Dec 2026): on the main screen it is in the big answer, so the top tag shows only on Schedules. */
+  /* "Not in use yet" once only (owner, 20 Dec 2026): on Right now it is in the answer, so the top tag shows only on the weekly schedule. */
   body:not(.plan) #notYet{display:none!important}
 </style>
 </head>
 <body class="closed">
 <header>
   <span data-b3-nav></span>
-  <a href="one-lock.html" id="backLink" hidden>← What's open now</a>
   <h1 id="title">🔒 What's open, when</h1>
+  <nav id="parts" aria-label="What's open, when"><a id="backLink" href="one-lock.html">Right now</a><a id="planLink" href="one-lock.html?page=plan">Weekly schedule</a></nav>
   <span id="pickBox" hidden><span id="className"></span><select id="pick" aria-label="Class" hidden></select><input id="find" type="search" placeholder="Find a class" aria-label="Find a class" hidden></span>
   <span id="notYet" hidden></span>
   <span id="switchBox" hidden><button id="switchBtn" type="button"></button></span>
 </header>
 <main>
   <section id="box">
-    <div id="mainView" style="display:flex;flex-direction:column;gap:12px">
-      <div id="banner" role="status" aria-live="polite"><h2 id="bannerTitle">Checking…</h2><p id="bannerList"></p><p class="preview" id="bannerPreview" hidden></p></div>
-      <div id="rows" aria-label="Open or close a group"></div>
-      <div class="links">
-        <button type="button" id="pickOne">Open one game…</button>
-        <button type="button" id="logBtn">Who changed it</button>
-        <a id="planLink" href="one-lock.html?page=plan">Schedules (set the plan)</a>
+    <div id="mainView">
+      <div id="banner" role="status" aria-live="polite"><h2 id="bannerTitle">Checking…</h2><p id="bannerList"></p><a id="emergencyOff" hidden>Turn it off</a><p class="preview" id="bannerPreview" hidden></p></div>
+      <div id="tools">
+        <div role="group" aria-label="For whom"><span class="lab">For</span><span id="nowWho" style="display:contents"></span></div>
+        <div role="group" aria-label="Open for how long"><span class="lab">Open for</span><span id="nowLong" style="display:contents"></span></div>
+        <div id="nowAll"></div>
       </div>
+      <div id="confirm" role="alertdialog" aria-label="Close during the break?" hidden></div>
+      <div id="nowBoys" class="chips" role="group" aria-label="Which boys" hidden></div>
+      <div id="rows" aria-label="What is open, and Open or Close for each"></div>
+      <div id="active" aria-label="Opened or closed by hand"></div>
     </div>
     <div id="planView" hidden style="display:flex;flex-direction:column;gap:8px;flex:1 1 auto;min-height:0">
+      <div id="today" role="status"></div>
       <div id="pane"></div>
       <div class="actions">
         <button id="save" type="button" disabled>Save</button>
+        <span id="unsaved" hidden>Your changes are not saved yet.</span>
+        <span id="week">🔁 <b>A regular week:</b> it repeats every week. Holidays are not taken off by themselves: on such a day, open or close by hand under Right now.</span>
         <span id="changed"></span>
       </div>
     </div>
     <div id="notes" role="status" hidden><div style="flex:1"><b>Heads-up</b><ul id="notesList"></ul></div><button id="notesClose" type="button" aria-label="Close the heads-up">✕</button></div>
-    <span id="status" role="status" aria-live="polite"></span>
+    <div id="foot"><span id="status" role="status" aria-live="polite"></span><a id="toolsLink" hidden>Tools this class has</a><a id="emergencyLink" hidden>Emergency lock</a><button type="button" id="logBtn">Who changed it</button></div>
   </section>
 </main>
 <dialog id="ex" aria-labelledby="exTitle">
-  <h2 id="exTitle">Just one item</h2>
-  <div class="subtabs" id="exCats" role="tablist"></div>
-  <div class="chips" id="exItems"></div>
-  <div class="actions"><button type="button" id="exDone">Done</button></div>
-</dialog>
-<dialog id="one" aria-labelledby="oneTitle">
-  <h2 id="oneTitle">Open one game…</h2>
-  <div id="oneItems"></div>
-  <h3>For whom</h3>
-  <div class="choice" id="oneWho" role="radiogroup" aria-label="For whom"></div>
-  <div class="chips" id="oneBoys" hidden></div>
-  <div class="actions" id="oneGo"></div>
-  <div id="oneNow"></div>
+  <h2 id="exTitle"></h2>
+  <div id="exBody"></div>
+  <div class="actions"><button type="button" id="exDone">Done</button><span class="sub">Then press Save under the schedule.</span></div>
 </dialog>
 <dialog id="log" aria-labelledby="logTitle">
   <h2 id="logTitle">Who opened or closed what</h2>
   <div id="logList"></div>
   <div class="actions"><button type="button" id="logClose">Done</button></div>
 </dialog>
-<script src="one-lock-editor.js?v=20261223-whole2"></script>
+<script src="one-lock-editor.js?v=20261226-door1"></script>
 </body>
 </html>

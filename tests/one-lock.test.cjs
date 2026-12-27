@@ -259,9 +259,9 @@ test('clash warning: closing what another teacher opened warns too; class hours 
 // Step 3 (the teacher's settings page) loads it to show and save settings. Step 5: the server's lock checks load it through
 // one-lock-server.cjs, only while the switch is on. Step 6: the boys' pages, the Arcade and the teacher bar never decide by themselves:
 // they ask the server (oneLockStatus, one-lock-status-core.cjs) through shared/one-lock-client.js, so they show what the server checks.
-const USERS = ['backend/functions-staging/one-lock-save-core.cjs', 'backend/functions-staging/one-lock-server.cjs', 'backend/functions-staging/one-lock-status-core.cjs', 'backend/functions-staging/one-lock.cjs',
+const USERS = ['admin.html', 'backend/functions-staging/one-lock-save-core.cjs', 'backend/functions-staging/one-lock-server.cjs', 'backend/functions-staging/one-lock-status-core.cjs', 'backend/functions-staging/one-lock.cjs',
   'backend/functions/one-lock-save-core.cjs', 'backend/functions/one-lock-server.cjs', 'backend/functions/one-lock-status-core.cjs', 'backend/functions/one-lock.cjs',
-  'game-gate.js', 'index.html', 'multiplayer/center.js', 'one-lock-editor.js', 'one-lock.html', 'shared/one-lock-client.js', 'student-lock.js', 'teacher-global-controls.js'];
+  'class-schedule-editor.js', 'game-gate.js', 'index.html', 'multiplayer/center.js', 'one-lock-editor.js', 'one-lock.html', 'shared/one-lock-client.js', 'shared/one-lock-door.js', 'student-lock.js', 'teacher-global-controls.js'];
 test('one source: the boys\' pages use the one lock only through the server\'s answer (one-lock-client.js), never their own copy of the rules', () => {
   const root = path.join(__dirname, '..');
   const files = execFileSync('git', ['ls-files', '*.html', '*.js', '*.cjs', '*.mjs'], { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20 }).split('\n').filter(f => f && !f.startsWith('tests/') && f !== 'shared/one-lock.js');
@@ -288,36 +288,38 @@ test('Open now ends with the class time or break from Class times, on the page a
   const js = fs.readFileSync(path.join(__dirname, '..', 'one-lock-editor.js'), 'utf8');
   assert.match(js, /function endsNow\(\) \{ return L\.openNowEnds\(L\.withTimes\(rec \|\| null, times \|\| \{\}\), Date\.now\(\)\); \}/);
   assert.equal((js.match(/L\.openNowEnds\(/g) || []).length, 1, 'only endsNow() works out the end');
-  assert.match(js, /ends = endsNow\(\);/);
+  assert.match(js, /ends = endsNow\(\)/);
   assert.match(js, /' until ' \+ when\(j\.until\)/, 'the message says the end the server saved');
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'one-lock.html'), 'utf8'), /one-lock-editor\.js\?v=20261223-whole2/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'one-lock.html'), 'utf8'), /one-lock-editor\.js\?v=20261226-door1/);
 });
 
 // Owner, 22 Dec 2026: teachers asked for "open for 10 minutes" again. Both places offer the same choice, and it is what the server takes.
-test('opening asks how long: until this class or break ends, or 5, 10, 15 or 20 minutes, in the rows and in the small window', () => {
+test('opening lasts until this class or break ends, or 5, 10, 15 or 20 minutes: one choice at the top, for everything', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', 'one-lock-editor.js'), 'utf8');
   const server = fs.readFileSync(path.join(__dirname, '..', 'backend', 'functions', 'one-lock-save-core.cjs'), 'utf8');
   assert.match(js, /var MINUTES = \[5, 10, 15, 20\];/);
   assert.match(server, /const NOW_MINUTES = \[5, 10, 15, 20\];/);
-  assert.equal((js.match(/howLong\(/g) || []).length, 3, 'one list of choices, used by the rows and by the small window');
-  assert.match(js, /howLong\(openOne,/);
-  assert.match(js, /howLong\(function \(minutes\) \{ setGroup\(cat, true, minutes\); \}/);
+  assert.match(js, /if \(on && nowMinutes\) body\.minutes = nowMinutes;/, 'only opening takes minutes; closing lasts until this time ends');
+  assert.equal((js.match(/action: 'openNow'/g) || []).length, 1, 'one place opens and closes');
 });
 
 // Owner, 21 Dec 2026: After school and Days off were hidden behind "More" on Schedules. "Show every row right away… Simplicity is
 // the key." Schedules is one table with every part on it; no tabs and no More.
-test('Schedules shows School days, Friday, After school and Days off at once, with no tabs and no More', () => {
+test('Schedules shows School days, Friday, Before and after school and Days off at once, with no tabs and no More', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'one-lock.html'), 'utf8');
   const js = fs.readFileSync(path.join(__dirname, '..', 'one-lock-editor.js'), 'utf8');
   assert.doesNotMatch(html, /id="more"|data-more|data-tab=|class="days"/);
   assert.doesNotMatch(js, /moreOpen|\$\('more'\)|drawTabs/);
-  assert.match(js, /var SECTION = \{ every: 'School days', fri: 'Friday', free: 'After school', off: 'Days off' \};/);
-  assert.match(js, /KEYS\.forEach\(function \(key\) \{ table\.appendChild\(section\(key, cols\)\); \}\);/);
+  assert.match(js, /var SECTION = \{ every: 'School days', fri: 'Friday', free: 'Before and after school', off: 'Days off' \};/);
+  // Owner, 25 Dec 2026: a school timetable. Its three columns show all four parts (before and after school is in the first two).
+  assert.match(js, /COLUMNS\.forEach\(function \(c\) \{ pane\.appendChild\(column\(c\)\); \}\);/);
+  assert.match(js, /var COLUMNS = \[\{ key: 'every', title: 'School days'.*\{ key: 'fri', title: 'Friday'.*\{ key: 'off', title: 'Days off'/);
+  assert.match(js, /drafts\[col === 'off' \? 'off' : 'free'\]\.rows\.forEach/);
 });
 
 // Owner, 21 Dec 2026: add, remove and change class times and breaks right on Schedules, "Keep Class times and this page in sync: one
 // place stores the times." And "Exceptions" is called "Just one item…".
-test('Schedules saves class times where the Class times page keeps them, with the same code; Exceptions is "Just one item…"', () => {
+test('Schedules saves class times where the Class times page keeps them, with the same code; an exception is "just one item"', () => {
   const root = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(root, 'one-lock.html'), 'utf8');
   const js = fs.readFileSync(path.join(root, 'one-lock-editor.js'), 'utf8');
@@ -337,5 +339,28 @@ test('Schedules saves class times where the Class times page keeps them, with th
   // No "Exceptions" left for a teacher to read.
   assert.doesNotMatch(html.replace(/<!--[\s\S]*?-->/g, ''), />Exceptions</);
   assert.doesNotMatch(js.replace(/\/\/.*$/gm, ''), /'Exceptions[ ']/);
-  assert.match(js, /'Just one item…'/);
+  assert.match(js, /Just one item different\? Tap that item\./);
+});
+
+// Owner, 24 Dec 2026 (Testing class): class times on Monday only, so Thursday was a day off and closed, while Schedules showed
+// everything Open under "School days". The page's own functions, run on that class's times.
+test('Schedules names the school days without class times, and one tap gives them the same times', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'one-lock-editor.js'), 'utf8').replace(/\r\n/g, '\n');
+  const part = js.slice(js.indexOf('  function dayWindows(day) {'), js.indexOf('  function schoolDay() {'));
+  const make = times => new Function('times', 'S', `var minute = function (t) { return Number(t.slice(0, 2)) * 60 + Number(t.slice(3)); };
+    ${part}; return { missingDays: missingDays, namesOfDays: namesOfDays, dayOffToday: dayOffToday, all: function () { wholeWeek = true; } };`)(times, { DAYS: L.DAYS });
+  const w = { a: { start: '13:00', end: '14:00' } };
+  const p = make({ mon: w });
+  assert.deepEqual(p.missingDays(), ['tue', 'wed', 'thu']);
+  assert.equal(p.namesOfDays(p.missingDays()), 'Tuesday, Wednesday and Thursday');
+  p.all();
+  assert.deepEqual(p.missingDays(), []);
+  assert.deepEqual(make({ mon: w, tue: w, wed: w, thu: w }).missingDays(), []);
+  assert.deepEqual(make({}).missingDays(), [], 'a class with no times at all has its own line');
+  assert.equal(make({}).dayOffToday(), '');
+  assert.equal(make(Object.fromEntries(L.DAYS.map(d => [d, w]))).dayOffToday(), '');
+  const today = new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short' }).toLowerCase();
+  assert.match(make({ [today === 'mon' ? 'tue' : 'mon']: w }).dayOffToday(), /^Today \(\w+day\) has no class times, so it counts as a day off\.$/);
+  // One tap saves the times for all four days.
+  assert.match(js, /\(ds\.length && !wholeWeek \? ds : \['mon', 'tue', 'wed', 'thu'\]\)\.forEach/);
 });

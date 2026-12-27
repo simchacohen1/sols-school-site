@@ -127,11 +127,9 @@ async function lockPage(page: Page, cls: string) {
 }
 async function openWithLock(page: Page, cls: string, picture = '') {
   await lockPage(page, cls);
-  await page.getByRole('button', { name: 'Open one game…' }).click();
-  await page.locator('#oneItems .grp', { has: page.getByRole('heading', { name: 'Learning games', exact: true }) }).locator(`[data-item="${ID}"]`).click();
   if (picture) await shot(page, picture);
-  await page.locator('#oneGo .toEnd').click();
-  await expect(page.locator('#status')).toHaveText(/^Opened until /, { timeout: 60000 });
+  await page.locator(`#rows [data-cat=learning] [data-item="${ID}"]`).getByRole('button', { name: /^Open / }).click();
+  await expect(page.locator('#status')).toHaveText(/ is open until /, { timeout: 60000 });
 }
 
 test('B5 boy, B8 boy, their teacher and the owner: list, games, scores, week and the new lock', async ({ browser }) => {
@@ -140,6 +138,8 @@ test('B5 boy, B8 boy, their teacher and the owner: list, games, scores, week and
     await meetsNow(c);
     await put(`b3Games/workspaces/${WS}/oneLockSwitch/testClasses/${c}`, true);
   }
+  // The school's week moves up by itself every Saturday at 10 PM New York time: this run sets week 13 as of now, so its week never depends on the date.
+  await put(`${NODE}/week`, { week: 13, auto: true, at: Date.now(), by: '' });
   const b8 = Object.keys(await read(`b3Games/workspaces/${WS}/classes/${CLASS2}/members`))[0];
   const b5 = Object.keys(await read(`b3Games/workspaces/${WS}/classes/${CLASS}/members`)).find(id => id !== b8)!;
   const boy5 = await newPage(browser), boy8 = await newPage(browser), t = await newPage(browser), o = await newPage(browser);
@@ -295,8 +295,9 @@ test('B5 boy, B8 boy, their teacher and the owner: list, games, scores, week and
     await lockPage(t, CLASS);
     const group = t.locator('#rows [data-cat=learning]');
     await expect(group).toHaveAttribute('data-state', /some|open/, { timeout: 60000 });
-    if (await group.getAttribute('data-state') !== 'open') { await group.click(); await t.locator('#rows .asking .toEnd').click(); await expect(group).toHaveAttribute('data-state', 'open', { timeout: 60000 }); }
-    await group.click();
+    if (await group.getAttribute('data-state') !== 'open') { await group.getByRole('button', { name: /^Open all/ }).click(); await expect(group).toHaveAttribute('data-state', 'open', { timeout: 60000 }); }
+    await group.getByRole('button', { name: /^Close all/ }).click();
+    if (await t.locator('#confirm').isVisible()) await t.locator('#confirm').getByRole('button', { name: 'Close it now' }).click();   // during a break it asks once more
     await expect(group).toHaveAttribute('data-state', 'closed', { timeout: 60000 });
     await expect(covered(boy5)).toBeVisible({ timeout: 90000 });
     await shot(boy5, 'b5-open-page-closed-by-teacher');

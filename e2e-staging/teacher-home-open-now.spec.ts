@@ -127,7 +127,7 @@ test('Teacher Home: the old lock bar only while the new lock is off; on = one "W
     await t.locator('#fttTeacherQuickLock').click();
     const recess = t.frameLocator('#fttTeacherQuickModal iframe[src*="one-lock.html"]').locator('#rows [data-cat=recess]');
     await expect(recess).toHaveAttribute('data-state', 'some', { timeout: 60000 });
-    await recess.click();
+    await recess.getByRole('button', { name: /^Open all/ }).click();
     await expect(recess).toHaveAttribute('data-state', 'open', { timeout: 60000 });
     await t.locator('#fttTeacherQuickLock').evaluate((b: HTMLElement) => b.click());   // the same button closes the panel
     await expect(t.locator('#fttTeacherQuickModal')).toBeHidden();

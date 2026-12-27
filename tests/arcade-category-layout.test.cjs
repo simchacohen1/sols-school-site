@@ -42,6 +42,6 @@ test('the Dreidel category (10 games) is drawn wide; the 5-game categories stay 
 
 test('the Arcade page loads the fixed files (new version stamps)', () => {
   const html = fs.readFileSync('multiplayer/index.html', 'utf8');
-  assert.match(html, /center\.css\?v=nowhite-20261218/);
-  assert.match(html, /center\.js\?v=20261220-ol6/);
+  assert.match(html, /center\.css\?v=door-20261226/);
+  assert.match(html, /center\.js\?v=20261226-door1/);
 });

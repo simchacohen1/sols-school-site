@@ -32,6 +32,7 @@
 <script src="firebase-config.js"></script>
 <script src="school-clock.js?v=20261215-1"></script><script src="class-day.js?v=20261215-day1"></script><script src="class-schedule.js?v=20261217-six1"></script>
 <script src="site-settings.js?v=20261215-day1"></script>
+<script src="shared/one-lock-client.js?v=20261220-ol6"></script><script src="shared/one-lock-door.js?v=20261226-door1"></script>
 <style>
   :root{color-scheme:light;--ink:#0f172a;--mut:#475569;--line:#cbd5e1;--bg:#f1f5f9;--blue:#1d4ed8;--amber:#92400e}
   *{box-sizing:border-box}
@@ -95,6 +96,8 @@
   <section class="box" id="box">
     <h2 id="title">Class times</h2>
     <p class="explain" id="explain"></p>
+    <p class="explain" id="lockPageLine" hidden>What is open for the boys in these times: <a id="lockPageLink" href="one-lock.html?page=plan">Weekly schedule</a></p>
+    <p class="explain">🔁 <b>A regular week:</b> it repeats every week. Holidays and other days without school are not taken off by themselves.</p>
     <div class="master" id="masterRow"><b>📅 Master Schedule</b>
       <select id="masterClass" aria-label="Class in the Master Schedule"></select><select id="masterPart" aria-label="Part of the day" hidden></select>
       <button type="button" id="masterFill" class="small" disabled>Fill in these times</button></div>
@@ -109,6 +112,6 @@
   </section>
 </main>
 <script src="master-schedule.js?v=20261216-1"></script>
-<script src="class-schedule-editor.js?v=20261217-six1"></script>
+<script src="class-schedule-editor.js?v=20261226-door1"></script>
 </body>
 </html>

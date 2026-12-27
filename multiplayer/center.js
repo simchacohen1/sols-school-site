@@ -106,7 +106,14 @@
       boysBtn.addEventListener("click", function () { openChooser(); });
       var settingsBtn = document.createElement("button");
       settingsBtn.id = "mcSettingsBtn"; settingsBtn.type = "button"; settingsBtn.className = "btn"; settingsBtn.textContent = "\u2699 Settings";
-      topBar.append(boysBtn, lockStatus, settingsBtn);
+      // While the new lock is on, the boys follow only "What's open, when" (one-lock.html): then this bar says what is open now, with one
+      // link to change it, instead of the old lock button and its count, which would say something else (shared/one-lock-door.js).
+      var openLine = document.createElement("p"), openText = document.createElement("span"), openChange = document.createElement("a");
+      openLine.id = "mcOpenNow"; openLine.hidden = true; openText.id = "mcOpenNowText"; openText.setAttribute("role", "status");
+      var openTitle = document.createElement("b"); openTitle.textContent = "Open now: ";
+      openChange.id = "mcOpenNowChange"; openChange.textContent = "Change"; openChange.title = "\uD83D\uDD12 What's open, when"; openChange.href = "../one-lock.html?class=" + encodeURIComponent(cid);
+      openLine.append(openTitle, openText, openChange);
+      topBar.append(openLine, boysBtn, lockStatus, settingsBtn);
       var headerEl = document.querySelector("main > header");
       if (headerEl) headerEl.after(topBar); else document.querySelector("main").prepend(topBar);
       // Settings: a side panel holding Game points and Linked classes.
@@ -415,7 +422,26 @@
         lockStatus.textContent = text;
         lockStatus.style.color = openIds.length ? "#166534" : "#991b1b";
       };
+      // Which of the two shows. The old panel waits for this answer too, so it is never drawn for a moment while the new lock is on.
+      var lockDoor = window.B3OneLockDoor && window.B3OneLockClient ? window.B3OneLockDoor.create({ token: function () { var u = window.firebase && firebase.auth && firebase.auth().currentUser; return u ? u.getIdToken() : ""; }, onChange: function () { paintDoor(); } }) : null;
+      var doorNow = lockDoor ? "checking" : "off", heldAnswers = [], leaving = false;
+      var paintDoor = function () {
+        if (!lockDoor || leaving) return;
+        var embedMode = new URLSearchParams(location.search).get("embed") === "boys-panel";
+        doorNow = lockDoor.mode(cid);
+        if (doorNow === "on" && (embedMode || pageMode)) {
+          leaving = true;
+          if (embedMode) try { parent.postMessage({ type: "ftt-boys-panel-ready" }, location.origin); } catch (e) {}
+          location.replace("../one-lock.html?class=" + encodeURIComponent(cid) + (embedMode ? "&embed=1" : "")); return;
+        }
+        boysBtn.hidden = lockStatus.hidden = doorNow !== "off"; openLine.hidden = doorNow === "off";
+        if (doorNow === "off") { heldAnswers.splice(0).forEach(panelAnswer); return; }
+        var now = lockDoor.state();
+        openText.textContent = doorNow === "checking" ? "Checking…" : now && now.ready && window.B3OpenNowLine ? window.B3OpenNowLine.words(now, policy) : "Could not check. Trying again…";
+        if (doorNow === "on") { if (dialog.open) dialog.close(); if (window.B3Loading) B3Loading.release("panel"); }
+      };
       var panelAnswer = function (leaf) {
+        if (doorNow !== "off") { heldAnswers.push(leaf); return; }
         if (panelAnswered[leaf]) return; panelAnswered[leaf] = true;
         if (panelDataReady()) {
           applyTeacherLockUI(); if (panelShown()) drawChooser(); if (window.B3Loading) B3Loading.release("panel");
@@ -437,6 +463,7 @@
       setTimeout(function () { ["gamesLocked", "itemAccess", "school", "schoolTools"].forEach(panelAnswer); }, 8000);
       setInterval(applyTeacherLockUI, 1000);
       applyTeacherLockUI();
+      paintDoor();
       // Embedded in the teacher quick bar's pop-up (?embed=boys-panel): show only this panel, and tell the page when it closes.
       if (new URLSearchParams(location.search).get("embed") === "boys-panel") {
         document.documentElement.classList.add("boys-panel-embed");

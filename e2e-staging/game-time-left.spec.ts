@@ -2,7 +2,7 @@ import { test, expect, type Browser, type BrowserContext, type Page } from '@pla
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { loadCredentials, signInAdult, watchPage, type PageWatch } from './staging-common';
+import { keepPlaying, loadCredentials, signInAdult, startPlaygroundRound, watchPage, type PageWatch } from './staging-common';
 
 // Boys see their game time limits: "X min left today" on the game card, a small countdown in the corner of the game, a friendly
 // "1 minute left of Regular Tag today" warning, and the number updates live when the teacher gives +5 minutes. One teacher (1366x768)
@@ -31,12 +31,12 @@ const tempClass = (...args: string[]) => execFileSync('node', ['scripts/staging-
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(10 * 60 * 1000);
 test.use({ actionTimeout: 30000 });
-test.skip(!SITE || alef.length < 1 || !teacherAccount || !ownerAccount, 'NOT VERIFIED: set FTT_TIMELEFT_PREVIEW and the fictional staging credentials to run this');
+test.skip(!SITE || alef.length < 2 || !teacherAccount || !ownerAccount, 'NOT VERIFIED: set FTT_TIMELEFT_PREVIEW and the fictional staging credentials to run this');
 test.use({ launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined } });
 
 const contexts: BrowserContext[] = [];
 const watches: { who: string; watch: PageWatch }[] = [];
-let boy: Page, teacher: Page, shotNo = 0;
+let boy: Page, boy2: Page, teacher: Page, shotNo = 0;
 async function newPage(browser: Browser, who: string, width: number, height: number) {
   const ctx = await browser.newContext({ viewport: { width, height } });
   contexts.push(ctx);
@@ -66,10 +66,11 @@ test.beforeAll(async ({ browser }, info) => {
   // A new class name every run: play time a boy used in an earlier run (kept under the class's Multiplayer Center record) must not count here.
   const slug = 'tl-' + info.project.name.replace(/[^a-z0-9]/gi, '').toLowerCase().slice(0, 4) + '-' + Date.now().toString(36).slice(-5);
   try { tempClass('delete', 'TEST-' + slug.toUpperCase()); } catch (_) { /* nothing left over */ }
-  CLASS = tempClass('create', '--name', slug, '--closed', '--student', 'test_student_alef', '--teacher', teacherAccount!.uid!);
+  CLASS = tempClass('create', '--name', slug, '--closed', '--student', 'test_student_alef', '--student', 'test_student_alef2', '--teacher', teacherAccount!.uid!);
   boy = await newPage(browser, 'boy', 1100, 800);
+  boy2 = await newPage(browser, 'boy2', 1100, 800);
   teacher = await newPage(browser, 'teacher', 1366, 768);
-  await Promise.all([studentSignIn(boy, alef[0]), signInAdult(teacher, teacherAccount!, SITE)]);
+  await Promise.all([studentSignIn(boy, alef[0]), studentSignIn(boy2, alef[1]), signInAdult(teacher, teacherAccount!, SITE)]);
 });
 test.afterAll(async () => {
   for (const { who, watch } of watches) {
@@ -106,11 +107,13 @@ test('2. inside the game: a small countdown in the corner, then a friendly warni
   await boy.goto(tagUrl(), { waitUntil: 'domcontentloaded' });
   const tag = boy.locator('#b3-time-left');
   await expect(tag).toBeVisible({ timeout: 45000 });
-  await expect(tag).toHaveText(/⏱ (2 min left today|1:\d\d left today)/);
+  await expect(tag).toHaveText(/⏱ (2 min|2:00|1:\d\d) left today/);
   await shot(boy, 'boy-in-game-corner-countdown');
-  // really playing (the clock only counts real play): keep moving the mouse until the warning shows
+  // really playing: the clock runs only in a round, and a round needs two boys. Both play until the warning shows.
   const warning = boy.locator('#b3-time-warning');
-  for (let i = 0; i < 30 && !(await warning.isVisible()); i++) { await boy.mouse.move(100 + i * 15, 200 + (i % 4) * 30); await boy.waitForTimeout(3000); }
+  await boy2.goto(tagUrl(), { waitUntil: 'domcontentloaded' });
+  await startPlaygroundRound(boy, boy2, 'tag');
+  await keepPlaying([boy, boy2], 100000, () => warning.isVisible());
   await expect(warning).toHaveText(/1 minute left of Regular Tag today/);
   await expect(tag).toHaveText(/⏱ (1:\d\d|0:\d\d) left today/);
   await shot(boy, 'boy-in-game-1-minute-warning');

@@ -49,23 +49,24 @@ test('every item has a real icon and name; a boys\' home tile wins over the Arca
   assert.strictEqual(I.iconFor({ id: 'chayus-meter', name: 'x' }).name, 'Chayus Meter');
 });
 
-test('the picker: one screen of icon tiles under group headings, no tabs, no search box', () => {
+test('Right now: every item on one screen with its icon, state and own Open / Close; no tabs, no search box (owner, 25 Dec 2026)', () => {
   const html = read('one-lock.html'), js = read('one-lock-editor.js');
-  assert.doesNotMatch(html, /id="oneCats"/);
-  assert.match(html, /<div id="oneItems"><\/div>/);
+  assert.doesNotMatch(html + js, /id="one"|Open one game/, 'the small window is gone: every item is on the page');
   const order = ['shared/one-lock.js', 'shared/home-tool-registry.js', 'shared/one-lock-icons.js', 'one-lock-editor.js'].map(f => html.indexOf('<script src="' + f));
   order.forEach(n => assert.ok(n > 0));
   assert.deepStrictEqual(order.slice().sort((a, b) => a - b), order, 'icons load before the editor');
-  const draw = js.slice(js.indexOf('function drawOne()'), js.indexOf('function loadBoys()'));
+  const draw = js.slice(js.indexOf('function drawItem(i)'), js.indexOf('function whatOf(items)'));
   assert.match(draw, /L\.CATEGORIES\.forEach/);
-  assert.match(draw, /className: 'tile'/);
-  assert.match(draw, /el\('h3', \{ text: nameOfCat\(c\.id\) \}\)/);
+  assert.match(draw, /act\('Open', 'Open ' \+ look\.name, \[i\.id\], true/);
+  assert.match(draw, /act\('Close', 'Close ' \+ look\.name, \[i\.id\], false/);
+  assert.match(draw, /'Open all'/);
+  assert.match(draw, /'Close all'/);
   assert.doesNotMatch(draw, /subtabs\(|type: 'search'|<input/);
 });
 
-test('the picker starts on "The whole class", listed first; "Some boys" is one tap away (owner, 23 Dec 2026)', () => {
-  const js = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'one-lock-editor.js'), 'utf8');
-  assert.match(js, /\$\('pickOne'\)\.addEventListener\('click', function \(\) \{ nowPick = \{\}; nowBoys = \{\}; nowWho = 'class'; loadBoys\(\);/);
-  assert.doesNotMatch(js + require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'one-lock.html'), 'utf8'), /one game for some boys/, 'it is called "Open one game…" now');
-  assert.match(js, /\[\['class', 'The whole class'\], \['boys', 'Some boys'\]\]/);
+test('it starts on "The whole class", listed first; "Some boys" is one tap away (owner, 23 Dec 2026)', () => {
+  const js = read('one-lock-editor.js');
+  assert.match(js, /nowPick = \{\}, nowWho = 'class'/);
+  assert.match(js, /asking = null; nowWho = 'class';/, 'another class starts on the whole class again');
+  assert.match(js, /\[\['class', 'The whole class'\], \['boys', 'Some boys…'\]\]/);
 });

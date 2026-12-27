@@ -176,7 +176,10 @@
   .home-class-lock:hover{background:#334155}
   .home-access-modal{position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px}
   .home-access-modal.hidden{display:none}
+  body:has(#homeAccessModal:not(.hidden)) #b3-report-bug-root{display:none!important}   /* it would float over the open window's own buttons */
   .home-access-card{width:min(780px,100%);height:min(92vh,1000px);background:#f1f5f9;border-radius:20px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 70px rgba(0,0,0,.35)}
+  /* The lock page ("What's open, when") needs the width; the old Class Access panel does not. */
+  .home-access-card.wide{width:min(1500px,100%)}
   .home-access-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;background:#172033;color:#fff;font-weight:900;font-size:18px}
   .home-access-head button{border:0;border-radius:999px;background:#fff;color:#172033;font-size:20px;font-weight:900;width:38px;height:38px;cursor:pointer}
   .home-access-card iframe{flex:1;width:100%;border:0;background:#f1f5f9}
@@ -570,7 +573,7 @@ document.addEventListener("DOMContentLoaded",function(){
   <div id="homeClassBar" class="home-class-bar hidden">
     <label for="homeClassSelect">Class</label>
     <select id="homeClassSelect" aria-label="Choose class"><option value="et">B3 ET</option><option value="wt">B3 WT</option></select>
-    <button id="homeClassLock" class="home-class-lock" type="button" title="Open Class Access for this class" aria-label="Open Class Access for this class">🔒</button>
+    <button id="homeClassLock" class="home-class-lock" type="button" title="What this class can open" aria-label="What this class can open">🔒</button>
   </div>
   <div id="homeAccessModal" class="home-access-modal hidden" role="dialog" aria-modal="true" aria-labelledby="homeAccessTitle">
     <div class="home-access-card">
@@ -3031,10 +3034,18 @@ document.addEventListener("DOMContentLoaded",function(){
   const siteClassNow=()=>{try{return(window.B3ClassGate&&window.B3ClassGate.current&&window.B3ClassGate.current())||""}catch(e){return ""}};
   let homeClassId=siteClassNow()||(()=>{try{return localStorage.getItem("b3ControlClass")||"et"}catch(e){return "et"}})();
   function homeClassAccessUrl(){return "admin.html?tab=access&embed=1&class="+encodeURIComponent(homeClassId);}
+  // admin.html opens the lock page by itself while the new lock is on (shared/one-lock-door.js); that page then says so here.
+  let homeAccessIsLockPage=(()=>{try{return localStorage.getItem("b3NewLockOn")==="1"}catch(e){return false}})(),homeFrameClass="";
+  function titleHomeClassAccess(){
+    const what=homeAccessIsLockPage?"What's open, when":"Class Access";
+    el("homeAccessTitle").textContent="🔒 "+what+" · "+(homeClassNames[homeClassId]||homeClassId);
+    el("homeAccessFrame").title=what;el("homeAccessClose").setAttribute("aria-label","Close "+what);
+    el("homeAccessModal").querySelector(".home-access-card").classList.toggle("wide",homeAccessIsLockPage);
+  }
   function syncHomeClassAccess(){
-    el("homeAccessTitle").textContent="🔒 Class Access · "+(homeClassNames[homeClassId]||homeClassId);
-    const frame=el("homeAccessFrame");
-    if(!el("homeAccessModal").classList.contains("hidden")&&frame.getAttribute("src")!==homeClassAccessUrl())frame.setAttribute("src",homeClassAccessUrl());
+    titleHomeClassAccess();
+    // The class shown inside can be changed there too, so go by the class it shows, not by its first address.
+    if(!el("homeAccessModal").classList.contains("hidden")&&homeFrameClass!==homeClassId){homeFrameClass=homeClassId;el("homeAccessFrame").setAttribute("src",homeClassAccessUrl());}
   }
   function closeHomeClassAccess(){el("homeAccessModal").classList.add("hidden");document.body.style.overflow="";}
   function openHomeClassAccess(){el("homeAccessModal").classList.remove("hidden");document.body.style.overflow="hidden";syncHomeClassAccess();}
@@ -3081,8 +3092,8 @@ document.addEventListener("DOMContentLoaded",function(){
     const id=String(e.data.classId||"");
     if(!/^[A-Za-z0-9_-]{1,100}$/.test(id))return;
     if(e.data.className&&!homeClassNames[id])homeClassNames[id]=String(e.data.className);
-    homeClassId=id;if(e.data.user===true&&window.B3ClassGate&&window.B3ClassGate.getSite()!==id)window.B3ClassGate.setSite(id);
-    el("homeAccessTitle").textContent="🔒 Class Access · "+(homeClassNames[id]||id);
+    homeClassId=id;homeFrameClass=id;homeAccessIsLockPage=e.data.lock===true;if(e.data.user===true&&window.B3ClassGate&&window.B3ClassGate.getSite()!==id)window.B3ClassGate.setSite(id);
+    titleHomeClassAccess();
     const select=el("homeClassSelect");
     if(![...select.options].some(o=>o.value===id)){const o=document.createElement("option");o.value=id;o.textContent=homeClassNames[id]||id;select.appendChild(o);}
     select.value=id;

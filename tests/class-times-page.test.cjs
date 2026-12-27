@@ -7,7 +7,8 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace
 const settle = async () => { for (let i = 0; i < 30; i++) await new Promise(r => setTimeout(r, 0)); };
 const MORNING = { enabled: false, days: { mon: { a: { start: '08:45', end: '12:00' } }, tue: { a: { start: '08:45', end: '12:00' } } } };
 
-async function open({ uid = 't1', claims = {}, search = '', data = {}, denyRead = [], denyWrite = false }) {
+const Door = require('../shared/one-lock-door.js');
+async function open({ uid = 't1', claims = {}, search = '', data = {}, denyRead = [], denyWrite = false, newLock = null }) {
   const el = tag => { const l = {}; let text = ''; const e = { tag, style: {}, dataset: {}, children: [], attrs: {}, hidden: false, disabled: false, checked: false, value: '', className: '',
     setAttribute(k, v) { e.attrs[k] = v; }, append(...k) { e.children.push(...k); }, appendChild(k) { e.children.push(k); return k; }, addEventListener(t, f) { l[t] = f; }, fire: t => l[t] && l[t]({}) };
     Object.defineProperty(e, 'textContent', { get: () => text || e.children.map(c => c.textContent || '').join(' '), set: v => { text = String(v); e.children = []; } }); return e; };
@@ -24,6 +25,8 @@ async function open({ uid = 't1', claims = {}, search = '', data = {}, denyRead 
   const fetched = [];
   const b3Saves = [];
   const window = { B3ClassSchedule: S, B3ClassDay: D, B3MasterSchedule: M, B3SiteSettings: { getCurrentAccess: () => ({ authorized: true }), updateClassLockWindows: async (id, week) => { b3Saves.push([id, week]); } }, firebase, B3_FIREBASE_CONFIG: { databaseURL: 'https://db.test' }, addEventListener() {} };
+  if (newLock !== null) { window.B3OneLockClient = {};
+    window.B3OneLockDoor = { create: o => Door.create({ ...o, client: { watch: w => { setTimeout(() => w.onChange({ ready: true, on: newLock }), 0); return { stop() {} }; } } }) }; }
   const document = { body: el('body'), getElementById: $, createElement: el, createTextNode: t => ({ textContent: t }) };
   document.body.classList = { add() {} };
   vm.runInNewContext(read('class-schedule-editor.js'), { window, document, firebase, location: { search }, localStorage: { getItem: () => null }, URLSearchParams, confirm: () => true, setTimeout, console,
@@ -79,6 +82,30 @@ test('B3 ET / WT: the same page shows their own timetable and saves it there, up
   assert.match(p.$('now').textContent, /Mon 8:45 am – 10:17 am, .*2:35 pm – 3:15 pm/);
   const tuesday = p.$('rows').children[1].children[1].children; tuesday[0].children.at(-1).fire('click'); await p.save();
   assert.equal(p.writes.length, 0); assert.equal(p.b3Saves[0][0], 'et'); assert.equal(p.b3Saves[0][1].tue.length, 5); assert.equal(p.b3Saves[0][1].mon.length, 6); assert.equal(p.b3Saves[0][1].sun.length, 0);
+});
+// The new lock on (26 Dec 2026): the page sets times only, B3 included, and the lock really follows the times that were saved.
+test('new lock on: B3 ET and B3 WT times are saved where they always were, nothing else is, and the lock follows them', async () => {
+  const L = require('../shared/one-lock.js'), on = { on: true, at: 1, by: 'Rabbi' }, mon = t => Date.parse('2026-12-21T' + t + ':00-05:00');
+  for (const [id, first] of [['et', '08:45'], ['wt', '12:20']]) {
+    const data = world(); data.b3Games.workspaces['b3-2026'].classes[id] = { name: id.toUpperCase() };
+    data.b3Games.workspaces['b3-2026'].teachers.t1.classIds[id] = true; data.b3Games.siteSettings = { classAccess: { [id]: { mode: 'locked' } } };   // the old setting says Locked
+    const p = await open({ data, search: '?class=' + id, newLock: true });
+    assert.match(p.$('explain').textContent, /This page sets only the times\.$/); assert.doesNotMatch(p.$('explain').textContent, /Keep to schedule/);
+    assert.equal(p.$('lockPageLine').hidden, false); assert.equal(p.$('lockPageLink').href, 'one-lock.html?class=' + id + '&page=plan');
+    p.$('rows').children[0].children[1].children[0].children.at(-1).fire('click'); await p.save();   // Monday's first class time is taken off
+    assert.equal(p.$('status').textContent, 'Saved.'); assert.deepEqual(p.writes, []); assert.equal(p.b3Saves.length, 1);
+    assert.deepEqual(data.b3Games.siteSettings.classAccess[id], { mode: 'locked' });
+    // Before school until noon is open on the plan. It counts until the (new) first class, then the class decides.
+    const plan = { free: { every: { s: { start: '06:00', end: '23:00', open: { tools: on } } } } };
+    const open_ = (week, t) => L.isOpen({ emergency: false, classes: { [id]: L.withTimes(plan, D.timesOf(id, { settings: { classAccess: { [id]: week ? { lockWindows: week } : {} } } })) } }, 'chazara', mon(t));
+    const saved = JSON.parse(JSON.stringify(p.b3Saves[0][1])), next = saved.mon[0].start;
+    assert.ok(next > first); assert.equal(open_(null, first), false); assert.equal(open_(saved, first), true); assert.equal(open_(saved, next), false);
+  }
+});
+test('new lock off: the old words, the old "not in use yet" and no link', async () => {
+  const p = await open({ data: world(), search: '?class=b', newLock: false });
+  assert.match(p.$('explain').textContent, /Keep to schedule/); assert.equal(p.$('lockPageLine').hidden, true);
+  p.addMonday(); await p.save(); assert.match(p.$('status').textContent, /Not in use yet/);
 });
 test('Master Schedule: the class name picks the times, one tap fills them in, and only "Save times" saves them', async () => {
   const p = await open({ data: world(), search: '?class=b' });

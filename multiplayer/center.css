@@ -131,6 +131,11 @@ footer{color:#526279;font-size:13px;margin:30px 0 8px}[hidden]{display:none!impo
 /* Teacher top bar: one button for the lock panel, the open/closed status, and Settings */
 #mcTopBar{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;margin:10px 0 4px;padding:10px 14px;border:2px solid #cbd5e1;border-radius:16px;background:#f8fafc}
 #mcTopBar #whatBoysBtn{font-size:20px;padding:12px 22px;border-radius:26px;background:#b91c1c;color:#fff;box-shadow:0 3px 0 #7f1d1d55}
+#mcTopBar [hidden]{display:none!important}
+#mcTopBar #mcOpenNow{flex:1 1 200px;min-width:0;margin:0;font-size:17px;overflow-wrap:anywhere}
+/* The teacher bar keeps 200px at its sides for the back buttons; "Back to teacher home" needs more, or it covers the class name. */
+@media(min-width:901px){body #fttTeacherQuickStrip{padding-left:324px;padding-right:12px}}
+#mcTopBar #mcOpenNow a{margin-left:10px;font-weight:800;color:#1d4ed8;white-space:nowrap}
 #mcTopBar #gameLockStatus{flex:1 1 200px;font-size:15px}
 #mcTopBar #mcSettingsBtn{background:#334155;border-radius:22px}
 /* Settings side panel */

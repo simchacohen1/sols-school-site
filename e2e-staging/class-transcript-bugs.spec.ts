@@ -180,16 +180,16 @@ test("What's open, when: closing during a break asks first", async ({ browser })
   await t.goto(`${SITE}/one-lock.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
   const recess = t.locator('#rows [data-cat=recess]');
   await expect(recess).toHaveAttribute('data-state', 'open', { timeout: 60000 });
-  await recess.click();
-  await expect(recess).toContainText('It is break until');
+  await recess.getByRole('button', { name: /^Close all/ }).click();
+  await expect(t.locator('#confirm')).toContainText('It is break until');
   await shot(t, '7-closing-during-a-break-asks');
-  await recess.getByRole('button', { name: 'Keep it open' }).click();
+  await t.locator('#confirm').getByRole('button', { name: 'Keep it open' }).click();
   await expect(recess).toHaveAttribute('data-state', 'open');
   await t.getByRole('button', { name: 'Who changed it' }).click();
   await expect(t.locator('#logList')).toContainText('Test Teacher closed Recess games');
   await shot(t, '7-who-changed-it');
   await t.locator('#logClose').click();
-  await recess.click(); await recess.getByRole('button', { name: 'Close it now' }).click();
+  await recess.getByRole('button', { name: /^Close all/ }).click(); await t.locator('#confirm').getByRole('button', { name: 'Close it now' }).click();
   await expect(recess).toHaveAttribute('data-state', 'closed', { timeout: 60000 });
   await shot(t, '7-closed-after-yes');
   // The real save (oneLockSave) wrote it down: newest first, with his name, and it shows in the list.
@@ -197,8 +197,8 @@ test("What's open, when: closing during a break asks first", async ({ browser })
   await expect.poll(async () => (await log())[0], { timeout: 30000 }).toMatchObject({ did: 'close', what: 'Recess games', who: 'class' });
   const first = (await log())[0];
   expect(first.by).toBeTruthy(); expect(Math.abs(Date.now() - first.at)).toBeLessThan(5 * 60000); expect(first.until).toBeGreaterThan(Date.now());
-  await t.locator('#rows [data-cat=davening]').click();
-  await t.locator('#rows .asking[data-cat=davening]').getByRole('button', { name: '15 min', exact: true }).click();
+  await t.locator('#nowLong').getByRole('button', { name: '15 min', exact: true }).click();
+  await t.locator('#rows [data-cat=davening]').getByRole('button', { name: /^Open all/ }).click();
   await expect(t.locator('#rows [data-cat=davening]')).toHaveAttribute('data-state', 'open', { timeout: 60000 });
   await expect.poll(async () => (await log()).map(x => x.did + ' ' + x.what), { timeout: 30000 }).toEqual(['open Davening', 'close Recess games', 'close Recess games']);
   await t.getByRole('button', { name: 'Who changed it' }).click();

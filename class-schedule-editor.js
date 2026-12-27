@@ -63,9 +63,21 @@
     if (!c) return;
     cid = id; dirty = false; say('');
     $('title').textContent = 'Class times · ' + c.name;
-    $('explain').textContent = 'When this class is in class, New York time, up to ' + perDay(id) + ' times a day. On “Keep to schedule” its boys’ games are closed during these times and open again at recess. In the evening, before school and on days off everything is open unless you close it. A boy in two classes follows the one that is in class.';
+    explain();
     $('masterRow').hidden = D.isB3(id);   // B3 ET and B3 WT keep their own times (owner, 16 Dec 2026)
     masterFor(c); show(c, true); drawList();
+  }
+  // This page only sets WHEN the class meets. While the new lock is on, what is open in those times is on the Weekly schedule
+  // (one-lock.html), so the old words about "Keep to schedule" would be wrong then (shared/one-lock-door.js).
+  var door = window.B3OneLockDoor && window.B3OneLockClient ? window.B3OneLockDoor.create({ token: function () { var u = firebase.auth().currentUser; return u ? u.getIdToken() : ''; }, onChange: function () { explain(); } }) : null;
+  var newLock = function () { return door && cid ? door.mode(cid) : 'off'; };
+  function explain() {
+    var id = cid, mode = newLock();
+    $('lockPageLine').hidden = mode !== 'on';
+    $('lockPageLink').href = 'one-lock.html?class=' + encodeURIComponent(id) + '&page=plan';
+    if (embedded) $('lockPageLink').target = '_top';
+    if (mode !== 'off') { $('explain').textContent = 'When this class meets, New York time, up to ' + perDay(id) + ' times a day.' + (mode === 'on' ? ' This page sets only the times.' : ''); return; }
+    $('explain').textContent = 'When this class is in class, New York time, up to ' + perDay(id) + ' times a day. On “Keep to schedule” its boys’ games are closed during these times and open again at recess. In the evening, before school and on days off everything is open unless you close it. A boy in two classes follows the one that is in class.';
   }
   // What is saved for the chosen class, unless something is being typed.
   function show(c, force) {
@@ -181,7 +193,7 @@
       saving = false;
       var c = classOf(id); if (c) { c.schedule = value; c.state = hasTimes(value) ? 'times' : 'none'; }
       drawList();
-      if (id === cid) { $('save').disabled = !dirty; masterState(); say('Saved.' + (value && !D.isB3(id) && !D.follows(id, value) ? ' Not in use yet: choose Keep to schedule on Teacher Home.' : '')); }
+      if (id === cid) { $('save').disabled = !dirty; masterState(); say('Saved.' + (newLock() === 'off' && value && !D.isB3(id) && !D.follows(id, value) ? ' Not in use yet: choose Keep to schedule on Teacher Home.' : '')); }
     }, function (e) {
       saving = false;
       if (id !== cid) return;

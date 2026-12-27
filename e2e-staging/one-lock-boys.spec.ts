@@ -133,7 +133,7 @@ test('the boys\' pages, the Arcade and the teacher bar follow the new lock; a bo
     const now = nyNow();
     if (now.minute < 15 || now.minute > 1439 - 60) { test.info().annotations.push({ type: 'NOT VERIFIED', description: 'before school: too close to midnight' }); return; }
     await put(SCHED(CLASS), { days: { [now.day]: { a: { start: hhmm(now.minute + 30), end: hhmm(now.minute + 55) } } } });
-    await put(REC(CLASS), { free: { every: { s1: { start: hhmm(now.minute - 10), end: hhmm(now.minute + 30), open: { tools: yes(), learning: yes() } } } }, changed: changed() });
+    await put(REC(CLASS), { free: { [['sat', 'sun'].includes(now.day) ? now.day : 'every']: { s1: { start: hhmm(now.minute - 10), end: hhmm(now.minute + 30), open: { tools: yes(), learning: yes() } } } }, changed: changed() });
     await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
     await expect.poll(async () => { const o = (await homeLock(page))?.open || []; return [o.includes('chazara'), o.includes('shorashim'), o.includes('checkers')]; }, { timeout: 60000 }).toEqual([true, true, false]);
     await expect(tile(page, 'chazara')).toBeVisible({ timeout: 30000 });
@@ -217,8 +217,7 @@ test('the boys\' pages, the Arcade and the teacher bar follow the new lock; a bo
     await t.goto(`${SITE}/one-lock.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
     const recess = t.locator('#rows [data-cat=recess]');
     await expect(recess).toHaveAttribute('data-state', /some|closed/, { timeout: 60000 });
-    await recess.click();
-    await t.locator('#rows .asking .toEnd').click();
+    await recess.getByRole('button', { name: /^Open all/ }).click();
     await expect(recess).toHaveAttribute('data-state', 'open', { timeout: 60000 });
     await shot(t, 'teacher-opens-recess-games');
     // The recess games' per-game locks are off; Gematria (a learning game) keeps its lock.
@@ -245,8 +244,8 @@ test('the boys\' pages, the Arcade and the teacher bar follow the new lock; a bo
     await t.goto(`${SITE}/one-lock.html?class=${encodeURIComponent(CLASS)}`, { waitUntil: 'domcontentloaded' });
     const recess = t.locator('#rows [data-cat=recess]');
     await expect(recess).toHaveAttribute('data-state', /some|closed/, { timeout: 60000 });
-    await recess.click();
-    await t.locator('#rows .asking').getByRole('button', { name: '5 min', exact: true }).click();
+    await t.locator('#nowLong').getByRole('button', { name: '5 min', exact: true }).click();
+    await recess.getByRole('button', { name: /^Open all/ }).click();
     await expect(recess).toHaveAttribute('data-state', 'open', { timeout: 60000 });
     const until = (Object.values(await (await rest(REC(CLASS) + '/now')).json()) as any[])[0].until as number;
     await expect.poll(has, { timeout: 60000 }).toBe(true);

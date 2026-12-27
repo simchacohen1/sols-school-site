@@ -28,7 +28,7 @@ test('a student sees the Saved chip on their own whiteboard', async ({ browser }
     await teacher.waitForFunction(() => !!(window as any).firebase?.auth, null, { timeout: 30000 });
     await teacher.evaluate(async ({ email, password }) => { await (window as any).firebase.auth().signInWithEmailAndPassword(email, password); }, { email: teacherAccount!.email, password: teacherAccount!.password });
     await teacher.goto(`${SITE}/class-pointer-prototype/classroom.html?dashboard=teacher&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
-    await expect(teacher.getByRole('button', { name: /^Whiteboard/ })).toBeVisible({ timeout: 60000 });
+    await expect(teacher.getByRole('button', { name: 'Whiteboard', exact: true })).toBeVisible({ timeout: 60000 });
 
     const student = await studentCtx.newPage();
     await student.goto(SITE + '/', { waitUntil: 'domcontentloaded' });

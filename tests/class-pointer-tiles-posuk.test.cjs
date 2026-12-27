@@ -83,9 +83,28 @@ test('the answers never travel: not in the activity, and the activity is accepte
   assert.equal(T.cleanActivity({...made.activity,answers:made.answers}).answers,undefined);
   const s=read('class-pointer-prototype/student-boards.js');
   assert.doesNotMatch(s,/message\.(answers|right|allRight)/);
-  assert.match(s,/tileAnswers=item&&opts\.answers\?\{activity,answers:opts\.answers\}:null/);
-  // Used in exactly these places: where it is made, checked (allRight) and set.
-  assert.equal((s.match(/tileAnswers/g)||[]).length,5);
+  assert.match(s,/tileAnswers\.clear\(\);if\(item&&opts\.answers\)tileAnswers\.set\(activity,opts\.answers\)/);
+  // They are kept in one map on the teacher's page. No line that sends something, and nothing on the student's side, reads it.
+  assert.doesNotMatch(s,/(B\.send|sendBoard|sendTeacher)\([^\n]*tileAnswers/);
+  const student=s.slice(s.indexOf('if(!isTeacher){'),s.indexOf('window.ClassPointerBoards={fromTeacher'));
+  assert.ok(student.length>1000);assert.doesNotMatch(student,/tileAnswers|answersOf|Posuk/);
+});
+
+test('check answers: nothing is said until every box is filled; then only right or not for each box, never what belongs there',()=>{
+  const made=P.make('meaning',[{word:'אָב',label:'father'},{word:'בֵּן',label:'son'},{word:'אֵם',label:'mother'}],T.LIMITS,seeded(2)),pairs=solve(made);
+  const {b3,...two}=pairs;
+  assert.equal(P.score(made.answers,place(made.activity,two)),null);
+  assert.equal(T.isFull(made.activity,place(made.activity,two)),false);
+  assert.deepEqual(P.score(made.answers,place(made.activity,pairs)),{marks:{b1:true,b2:true,b3:true},right:3,total:3});
+  const some=P.score(made.answers,place(made.activity,{...pairs,b1:pairs.b2,b2:pairs.b1}));
+  assert.deepEqual(some,{marks:{b1:false,b2:false,b3:true},right:1,total:3});
+  assert.equal(P.score(null,[]),null);
+  // Moving a word takes the mark off its box; the score of the last check stays.
+  const r={...some,tries:1,first:1};
+  assert.deepEqual(T.unmark(r,['b1','']).marks,{b2:false,b3:true});assert.equal(T.unmark(r,['b1']).right,1);assert.equal(T.unmark(r,['']),r);
+  // Anything a result should not hold is dropped, and a bad one is refused.
+  assert.deepEqual(T.cleanResult(made.activity,{...r,answers:made.answers}),r);
+  for(const bad of [{...r,total:4},{...r,right:9},{...r,tries:0},{...r,marks:null},null])assert.equal(T.cleanResult(made.activity,bad),null);
 });
 
 test('no outside translation: the tiles files never name one, and only our own word files are loaded',()=>{

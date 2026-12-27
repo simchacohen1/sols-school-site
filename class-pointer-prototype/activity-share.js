@@ -240,7 +240,7 @@
     boardStage.style.cssText='position:fixed;inset:0;z-index:2147483636;display:none;background:#e8eef7';
     document.body.append(boardStage);
     const boardCss=document.createElement('link');boardCss.rel='stylesheet';
-    boardCss.href=new URL('class-pointer-prototype/student-boards.css?v=20261224-posuk1',root).href;
+    boardCss.href=new URL('class-pointer-prototype/student-boards.css?v=20261227-notice1',root).href;
     document.head.append(boardCss);
     window.ClassPointerBridge={isTeacher:false,embedded:true,embeddedStage:boardStage,
       sendTeacher:message=>{
@@ -252,17 +252,17 @@
     // Shared drawing toolbar: shown only while this student shares his screen or has his whiteboard open.
     // The whiteboard's fonts (a student sees the teacher's words in the font the teacher chose).
     await loadRetry(new URL('class-pointer-prototype/classroom-core.js?v=20261127-rt1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/annotation-toolbar.js?v=20261215-fit4',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/annotation-toolbar.js?v=20261227-notice1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/poll-core.js?v=3',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/poll.js?v=20261222-tabs1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/interactive-core.js?v=20261223-word1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/interactive-view.js?v=20261223-word1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/board-tiles-core.js?v=20261224-posuk1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/board-pages-core.js?v=20261124-pages1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/student-boards.js?v=20261224-posuk1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/board-tiles-core.js?v=20261226-style1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/board-pages-core.js?v=20261227-keep1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/student-boards.js?v=20261227-keep1',root).href).catch(()=>{});
     // Save and My files for the student's own whiteboard.
     await loadRetry(new URL('class-pointer-prototype/saved-work-core.js?v=20261215-copy1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/saved-work.js?v=20261215-copy1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/saved-work.js?v=20261227-keep1',root).href).catch(()=>{});
     reportScriptFailures();
     }
     // ---------- A student in more than one class joins whichever of his classes has a live lesson ----------

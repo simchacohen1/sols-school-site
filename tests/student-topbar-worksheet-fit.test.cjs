@@ -41,7 +41,7 @@ test('a picture is sent at its own shape (no empty sides) with its box, as a cla
 test('every student board starts with the picture in that box, and the box is kept in the saved copy', () => {
   assert.match(boards, /box:activity\?\.kind==='image'&&activity\.box\?\{\.\.\.activity\.box\}:null\}\}/);
   assert.match(boards, /page\.box=cleanBox\(rawBox\)\|\|page\.box;/);
-  assert.match(boards, /const page=newPage\(p\.id,p\.bg\);if\(p\.box\)page\.box=\{\.\.\.p\.box\};/);
+  assert.match(boards, /const page=newPage\(p\.id,p\.bg(?:,p\.act)?\);if\(p\.box\)page\.box=\{\.\.\.p\.box\};/);
   assert.match(boards, /const box=cleanBox\(raw\.box\);\s*return\{kind:'image',data:raw\.data,\.\.\.\(box\?\{box\}:\{\}\)/);
   const saved = read('saved-work.js');
   assert.match(saved, /bg:p\.bg,\.\.\.\(p\.box&&typeof p\.box==='object'\?\{box:p\.box\}:\{\}\)/);

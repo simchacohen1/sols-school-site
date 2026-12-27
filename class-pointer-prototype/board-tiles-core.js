@@ -7,6 +7,7 @@
 //
 // Shapes (positions are 0..1 across and down the 16:9 board, and are the CENTER of a tile):
 //   activity = {kind:'tiles', tiles:[{id:'t1',text:'וַיֹּאמֶר'}], boxes:[{id:'b1',label:'שורש'}], instruction:''}
+//              and maybe style:{font,size:'large',color,bold}: how the words on the tiles look, the same on every student's board
 //   state    = [{id:'t1', x, y, box:'b1' | ''}]   (drawing order: the last one is on top)
 // The text of a tile is never part of the state, so a student can only move tiles, never change the words.
 (function(root,factory){
@@ -16,6 +17,20 @@
 })(typeof window!=='undefined'?window:null,function(){
   const LIMITS={tiles:40,boxes:40,tileText:24,label:32,instruction:120,source:1500};
   const FONT='"David Libre","Frank Ruehl CLM","Times New Roman",serif';
+  // How the words look. Only what is not the usual look is kept. Red and green are not offered: they mean wrong and right.
+  const STYLE={
+    fonts:{david:FONT,frank:'"FrankRuehl","Frank Ruehl CLM","David Libre","Times New Roman",serif',miriam:'"Miriam","Miriam Libre","Arial Hebrew",Arial,sans-serif',sans:'Arial,"Segoe UI",sans-serif'},
+    colors:[['#1f2937','Black'],['#1d4ed8','Blue'],['#7b1fa2','Purple'],['#795548','Brown']]
+  };
+  function cleanStyle(raw){
+    if(!raw||typeof raw!=='object')return null;
+    const out={};
+    if(raw.font!=='david'&&Object.prototype.hasOwnProperty.call(STYLE.fonts,raw.font))out.font=raw.font;
+    if(raw.size==='large')out.size='large';
+    if(raw.color!==STYLE.colors[0][0]&&STYLE.colors.some(c=>c[0]===raw.color))out.color=raw.color;
+    if(raw.bold===true)out.bold=true;
+    return Object.keys(out).length?out:null;
+  }
   // Character classes are built from code numbers so no invisible character ever sits in this file.
   const cls=(flags,...r)=>new RegExp('['+r.map(([a,b])=>String.fromCharCode(a)+'-'+String.fromCharCode(b)).join('')+']',flags);
   const NIKUD=cls('',[0x591,0x5c7]);
@@ -71,41 +86,67 @@
       if(!item||typeof item.id!=='string'||!ID.test(item.id)||item.id[0]!=='b'||seenBox.has(item.id))return null;
       seenBox.add(item.id);boxes.push({id:item.id,label:clean(item.label,LIMITS.label)});
     }
-    return{kind:'tiles',tiles,boxes,instruction:clean(raw.instruction,LIMITS.instruction)};
+    const style=cleanStyle(raw.style);
+    return{kind:'tiles',tiles,boxes,instruction:clean(raw.instruction,LIMITS.instruction),...(style?{style}:{})};
   }
 
   // ---------- Layout: where the boxes are and where the tiles start ----------
   // Tiles wait in a tray in the top half, boxes fill the bottom half. Rows run right to left, like Hebrew.
   const TRAY={top:.15,bottom:.5},AREA={top:.54,bottom:.97};
-  const sizeScale=count=>count<=12?1:count<=15?.8:count<=35?.62:.52;
+  const sizeScale=count=>count<=10?1:count<=15?.8:count<=35?.62:.52;
   // The height of a tile and its font, as a fraction of the board width.
   const fontFraction=count=>.04*sizeScale(count);
   function letterCount(text){let n=0;for(const c of text)if(!NIKUD.test(c))n++;return n}
   // Used before anything can be measured (and in tests): about how wide a tile is, as a fraction of the board width.
-  const estimateWidth=(text,count)=>fontFraction(count)*(Math.max(1,letterCount(text))*.62+1.1);
+  const estimateWidth=(text,count,grow=1)=>fontFraction(count)*grow*(Math.max(1,letterCount(text))*.62+1.1);
+  // A long posuk gets more boxes in a row, so a word in a box never sits on the word above or below it.
+  const GAP=.012,colsOf=n=>Math.min(n,n<=15?5:n<=35?7:8);
+  const boxWidth=(cols,grow)=>Math.min(.19*grow,(.92-(cols-1)*GAP)/cols);
+  const rowHeight=(rows,grow)=>grow===1?Math.min(.18,(AREA.bottom-AREA.top)/rows):Math.min(.18*grow,.36/rows);
+  // "Large" words: as much larger as this board has room for (up to 1.3 times), and never so large that words touch or a box
+  // loses its name. Worked out from the words only, so it is the same on every screen.
+  const grown=new WeakMap();
+  function growOf(activity){
+    if(activity.style?.size!=='large')return 1;
+    if(!grown.has(activity))grown.set(activity,[1.3,1.25,1.2,1.15,1.1,1.05].find(g=>roomFor(activity,g))||1);
+    return grown.get(activity);
+  }
+  function roomFor(activity,grow){
+    const count=activity.tiles.length,n=activity.boxes.length,tall=fontFraction(count)*grow*1.9*(16/9);
+    const last=trayRows(activity,grow).y;
+    if(last>TRAY.bottom||last+tall/2>AREA.top-.01)return false;
+    if(!n)return true;
+    const cols=colsOf(n),wide=boxWidth(cols,grow)+GAP;
+    return rowHeight(Math.ceil(n/cols),grow)>=tall+.03&&activity.tiles.every(t=>estimateWidth(t.text,count,grow)*.95<=wide);
+  }
 
   function boxLayout(activity){
     const list=activity.boxes,n=list.length;
     if(!n)return[];
-    // A long posuk gets more boxes in a row, so a word in a box never sits on the word above or below it.
-    const cols=Math.min(n,n<=15?5:n<=35?7:8),rows=Math.ceil(n/cols),gap=.012;
-    const w=Math.min(.19,(.92-(cols-1)*gap)/cols),rowH=Math.min(.15,(AREA.bottom-AREA.top)/rows),h=Math.min(.12,rowH-.02);
+    const grow=growOf(activity),cols=colsOf(n),gap=GAP,w=boxWidth(cols,grow),rowH=rowHeight(Math.ceil(n/cols),grow),h=Math.min(.12*grow,rowH-.02);
     return list.map((box,i)=>{
       const row=Math.floor(i/cols),inRow=Math.min(cols,n-row*cols),col=i%cols;
       const rowWidth=inRow*w+(inRow-1)*gap,right=.5+rowWidth/2;
       return{id:box.id,label:box.label,w,h,x:right-w/2-col*(w+gap),y:AREA.top+rowH*row+rowH/2};
     });
   }
-  function homeState(activity){
-    const count=activity.tiles.length,th=fontFraction(count)*1.9*(16/9),gap=.012;
+  // Where a filled box's name goes: {at, size} below the middle of the box, as a share of the board's height. null: no room.
+  function labelRoom(activity){
+    const n=activity.boxes.length;if(!n)return null;
+    const grow=growOf(activity),tall=fontFraction(activity.tiles.length)*grow*1.9*(16/9),room=rowHeight(Math.ceil(n/colsOf(n)),grow)-tall;
+    return room<.03?null:{at:tall/2+Math.min(room,.045)/2+.002,size:Math.min(room*.72,.034)};
+  }
+  const homeState=activity=>trayRows(activity,growOf(activity)).state;
+  function trayRows(activity,grow){
+    const count=activity.tiles.length,th=fontFraction(count)*grow*1.9*(16/9),gap=GAP;
     const state=[];let right=.96,y=TRAY.top+th/2;
     for(const tile of activity.tiles){
-      const w=estimateWidth(tile.text,count);
+      const w=estimateWidth(tile.text,count,grow);
       if(right-w<.04&&right<.96){right=.96;y+=th+gap}
       state.push({id:tile.id,x:round(right-w/2),y:round(Math.min(TRAY.bottom,y)),box:''});
       right-=w+gap;
     }
-    return state;
+    return{state,y};
   }
   const defaultState=activity=>activity?homeState(activity):null;
 
@@ -140,18 +181,37 @@
     return state.filter(t=>t.id!==tile.id).concat(tile);
   }
 
+  // ---------- Check answers ----------
+  // A result = {marks:{b1:true,b2:false}, right, total, tries, first}. The teacher's page works it out and sends it to the one
+  // student whose board it is: which of HIS boxes are right, never what belongs in them.
+  const isFull=(activity,state)=>!!activity&&activity.boxes.length>0&&Array.isArray(state)&&activity.boxes.every(b=>state.some(t=>t.box===b.id));
+  function cleanResult(activity,raw){
+    if(!activity||!raw||typeof raw!=='object'||!raw.marks||typeof raw.marks!=='object')return null;
+    const total=activity.boxes.length,count=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max,marks={};
+    if(raw.total!==total||!count(raw.right,0,total)||!count(raw.first,0,total)||!count(raw.tries,1,9999))return null;
+    for(const b of activity.boxes)if(typeof raw.marks[b.id]==='boolean')marks[b.id]=raw.marks[b.id];
+    return{marks,right:raw.right,total,tries:raw.tries,first:raw.first};
+  }
+  // A word was moved: the boxes it left and entered are no longer checked. The score of the last check stays.
+  function unmark(result,boxes){
+    if(!result||!boxes.some(id=>id in result.marks))return result;
+    const marks={...result.marks};for(const id of boxes)delete marks[id];
+    return{...result,marks};
+  }
+
   // ---------- Size, hit test, snapping ----------
   let measurer=null;
-  function measure(text,fontPx,ctx){
+  const fontCss=(px,style)=>(style?.bold?'700 ':'400 ')+px+'px '+(STYLE.fonts[style?.font]||FONT);
+  function measure(text,fontPx,ctx,style){
     let c=ctx;
     if(!c&&typeof document!=='undefined'){measurer=measurer||document.createElement('canvas').getContext('2d');c=measurer}
     if(!c||typeof c.measureText!=='function')return null;
-    c.font='400 '+fontPx+'px '+FONT;return c.measureText(text).width;
+    c.font=fontCss(fontPx,style);return c.measureText(text).width;
   }
   // The size of one tile in pixels on a board w wide.
   function tileSize(activity,text,w,ctx){
-    const count=activity.tiles.length,font=fontFraction(count)*w,width=measure(text,font,ctx);
-    const textWidth=width==null?estimateWidth(text,count)*w-font*1.1:width;
+    const count=activity.tiles.length,grow=growOf(activity),font=fontFraction(count)*grow*w,width=measure(text,font,ctx,activity.style);
+    const textWidth=width==null?estimateWidth(text,count,grow)*w-font*1.1:width;
     return{w:Math.max(font*1.7,textWidth+font*1.1),h:font*1.9,font};
   }
   // The tile under a point (0..1) on a board of w by h pixels, topmost first.
@@ -197,7 +257,8 @@
     }
     return best.lines;
   }
-  function paint(ctx,w,h,activity,state){
+  // marks (after Check answers): {box id: right or not}. A word in a checked box gets a green edge and ✓, or a red edge and ✗.
+  function paint(ctx,w,h,activity,state,marks){
     if(!activity)return;
     ctx.save();
     ctx.direction='rtl';ctx.textAlign='center';ctx.textBaseline='middle';
@@ -206,6 +267,8 @@
       ctx.fillText(activity.instruction,w/2,h*.07,w*.92);
     }
     const occupied=new Set((state||[]).map(t=>t.box).filter(Boolean));
+    // A box that holds a word shows its name in small letters under the word, when the rows leave room for it.
+    const under=labelRoom(activity);
     for(const box of boxLayout(activity)){
       const x=(box.x-box.w/2)*w,y=(box.y-box.h/2)*h,bw=box.w*w,bh=box.h*h;
       roundRect(ctx,x,y,bw,bh,Math.min(bw,bh)*.14);
@@ -217,6 +280,11 @@
         const lines=labelLines(box.label,text=>ctx.measureText(text).width,bw*.9);
         lines.forEach((line,i)=>ctx.fillText(line,box.x*w,box.y*h+(i-(lines.length-1)/2)*size*1.1,bw*.9));
         ctx.direction='rtl';
+      }else if(box.label&&under){
+        const size=Math.min(under.size*h,w*.0135);
+        ctx.fillStyle='#475569';ctx.font='600 '+size+'px '+FONT;ctx.direction=HEBREW.test(box.label)?'rtl':'ltr';
+        ctx.fillText(box.label,box.x*w,(box.y+under.at)*h,bw);
+        ctx.direction='rtl';
       }
     }
     const lookup=new Map(activity.tiles.map(t=>[t.id,t]));
@@ -225,19 +293,30 @@
       const s=tileSize(activity,info.text,w,ctx),x=tile.x*w-s.w/2,y=tile.y*h-s.h/2;
       ctx.save();ctx.shadowColor='rgba(15,23,42,.28)';ctx.shadowBlur=s.font*.22;ctx.shadowOffsetY=s.font*.07;
       roundRect(ctx,x,y,s.w,s.h,s.font*.28);ctx.fillStyle='#ffffff';ctx.fill();ctx.restore();
-      roundRect(ctx,x,y,s.w,s.h,s.font*.28);ctx.lineWidth=2;ctx.strokeStyle=tile.box?'#10b981':'#2563eb';ctx.stroke();
-      ctx.fillStyle='#1f2937';ctx.font='400 '+s.font+'px '+FONT;
+      roundRect(ctx,x,y,s.w,s.h,s.font*.28);const checked=tile.box&&marks&&typeof marks[tile.box]==='boolean'?marks[tile.box]:null;
+      ctx.lineWidth=checked===null?2:4;ctx.strokeStyle=checked===false?'#dc2626':checked?'#15803d':tile.box?'#10b981':'#2563eb';ctx.stroke();
+      ctx.fillStyle=activity.style?.color||STYLE.colors[0][0];ctx.font=fontCss(s.font,activity.style);
       ctx.direction=HEBREW.test(info.text)?'rtl':'ltr';ctx.fillText(info.text,tile.x*w,tile.y*h+s.font*.04,s.w);
+      if(checked!==null){
+        // On the top edge of its own tile, at the left (Hebrew words start at the right).
+        const r=s.font*.34,cx=x+r*.35,cy=y+r*.1;
+        ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fillStyle=checked?'#15803d':'#dc2626';ctx.fill();
+        ctx.strokeStyle='#ffffff';ctx.lineWidth=Math.max(1.5,r*.3);ctx.lineCap='round';ctx.beginPath();
+        if(checked){ctx.moveTo(cx-r*.45,cy+r*.02);ctx.lineTo(cx-r*.1,cy+r*.38);ctx.lineTo(cx+r*.48,cy-r*.36)}
+        else{ctx.moveTo(cx-r*.36,cy-r*.36);ctx.lineTo(cx+r*.36,cy+r*.36);ctx.moveTo(cx+r*.36,cy-r*.36);ctx.lineTo(cx-r*.36,cy+r*.36)}
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
 
   // Loads the bundled Hebrew font (David Libre, SIL Open Font License) once; calls done() when it is ready so the
   // board can paint again. The board works with a fallback font until then.
-  let fontState=null;
+  let fontState=null;const fontWaits=[];
   function loadFont(done){
     if(typeof document==='undefined'||typeof FontFace==='undefined'||!document.fonts)return;
     if(fontState==='ready'){return}
+    if(typeof done==='function')fontWaits.push(done);
     if(fontState==='loading')return;
     fontState='loading';
     let base='';
@@ -245,9 +324,9 @@
       const own=document.currentScript?.src||Array.from(document.scripts).map(s=>s.src).find(src=>/board-tiles-core\.js/.test(src))||'';
       base=own?new URL('fonts/DavidLibre-Regular.ttf',own).href:'';
     }catch(_){base=''}
-    if(!base){fontState=null;return}
+    if(!base){fontState=null;fontWaits.length=0;return}
     const face=new FontFace('David Libre','url('+base+')',{weight:'400'});
-    face.load().then(loaded=>{document.fonts.add(loaded);fontState='ready';if(typeof done==='function')done()},()=>{fontState=null});
+    face.load().then(loaded=>{document.fonts.add(loaded);fontState='ready';for(const run of fontWaits.splice(0))run()},()=>{fontState=null;fontWaits.length=0});
   }
 
   // ---------- Dragging one tile with the mouse, a pen or a finger ----------
@@ -290,5 +369,5 @@
     };
   }
 
-  return{LIMITS,FONT,parse,cleanActivity,defaultState,cleanState,cleanTile,move,boxLayout,tileSize,tileAt,boxFor,drop,labelLines,paint,loadFont,dragger,estimateWidth,letterCount};
+  return{LIMITS,FONT,STYLE,cleanStyle,growOf,parse,cleanActivity,defaultState,labelRoom,cleanState,cleanTile,move,isFull,cleanResult,unmark,boxLayout,tileSize,tileAt,boxFor,drop,labelLines,paint,loadFont,dragger,estimateWidth,letterCount};
 });

@@ -120,7 +120,8 @@
     mono:['Typewriter','"Courier New", "Miriam Fixed", monospace'],
     comic:['Handwriting','"Comic Sans MS", "Chalkboard SE", "Comic Neue", cursive']
   };
-  const textFontCss=(mark,px)=>(mark&&mark.bold===true?'bold ':'600 ')+px+'px '+(TEXT_FONTS[mark&&mark.font]||TEXT_FONTS.sans)[1];
+  // plain: words a page made (a pasuk) in the regular weight, where nekudos are clearest. Bold on the strip still makes them bold.
+  const textFontCss=(mark,px)=>(mark&&mark.bold===true?'bold ':mark&&mark.plain===true?'400 ':'600 ')+px+'px '+(TEXT_FONTS[mark&&mark.font]||TEXT_FONTS.sans)[1];
   // The letter height of a text mark on a surface w pixels wide.
   const wordsPx=(s,w)=>Number.isFinite(s.px)?s.px:Math.max(9,s.size*w);
   // at(p) turns a 0..1 point into canvas pixels; w is the surface width in pixels.
@@ -847,18 +848,25 @@
       if(key!==lastRectKey){lastRectKey=key;Object.assign(capture.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'})}
     }else lastRectKey='';
   }
-  function showTip(text){
+  // A surface with a place of its own for messages (`tip(text)`: true when the whole message fits there) shows them there, so
+  // nothing floats over the work. The message of the toolbar opening never floats on such a surface, even when there is no room.
+  function showTip(text,s=surface(),opening=false){
     if(!text||mode!=='open'){tip.hidden=true;return}
+    if(typeof s.tip==='function'){
+      let shown=false;try{shown=s.tip(text)===true}catch(e){console.warn('Drawing tools:',e)}
+      if(shown||opening){tip.hidden=true;return}
+    }
     tip.textContent=text;tip.hidden=false;
     const r=bar.getBoundingClientRect(),right=r.left+r.width/2>window.innerWidth/2;
     tip.style.left=Math.round(right?Math.max(4,r.left-270):r.right+10)+'px';tip.style.top=Math.max(8,Math.round(r.top+70))+'px';
     clearTimeout(showTip.timer);showTip.timer=setTimeout(()=>{tip.hidden=true},4500);
   }
 
+  let openFor=null;   // the surface the toolbar is opening for, when it is not on the screen yet (a whiteboard about to appear)
   function openBar(auto){
     if(!visible())return;
     autoOpened=!!auto;mode='open';sync();
-    const s=surface();if(!s.alwaysLabels)showTip(typeof s.label==='function'?s.label():s.label);
+    const s=openFor||surface();if(!s.alwaysLabels)showTip(typeof s.label==='function'?s.label():s.label,s,true);
   }
   function minimize(){
     if(mode==='hidden')return;
@@ -1206,7 +1214,7 @@
     if(!text.trim()){if(item)commit(s,items.filter(i=>i.id!==item.id));sync();return}
     const same=item&&item.text===text&&(item.align||'left')===align&&item.color===color&&item.size===size&&(item.bold===true)===!!bold&&(item.font||'sans')===font;
     if(same){sync();return scheduleRender()}
-    const mark={id:newId(s.idPrefix),tool:'text',color,size,...(px?{px}:{}),points:[{x:at.x,y:at.y}],text,...(s.arrange&&align!=='left'?{align}:{}),...(s.textFormat&&bold?{bold:true}:{}),...(s.textFormat&&font!=='sans'?{font}:{})};
+    const mark={id:newId(s.idPrefix),tool:'text',color,size,...(px?{px}:{}),points:[{x:at.x,y:at.y}],text,...(s.arrange&&align!=='left'?{align}:{}),...(s.textFormat&&bold?{bold:true}:{}),...(s.textFormat&&font!=='sans'?{font}:{}),...(item?.plain===true?{plain:true}:{})};
     if(!item&&items.length>=(s.maxItems||MAX_ITEMS_DEFAULT)){showTip('That is a lot of marks. Use 🗑 Clear first.');return}
     commit(s,item?items.map(i=>i.id===item.id?mark:i):items.concat(mark));
     sync();
@@ -1489,7 +1497,7 @@
       on=!!on;if(reasons.has(name)===on)return;
       if(on){
         // Start with the surface's own tool: Hand on a page (the student keeps working), Pen on a whiteboard.
-        reasons.add(name);mount();const s=stack[stack.length-1]||surface();st.tool=s.defaultTool&&supports(s,s.defaultTool)?s.defaultTool:'pointer';lastSurface=null;openBar(true);return}
+        reasons.add(name);mount();const s=stack[stack.length-1]||surface();st.tool=s.defaultTool&&supports(s,s.defaultTool)?s.defaultTool:'pointer';lastSurface=null;openFor=name==='whiteboard'?s:null;openBar(true);openFor=null;return}
       reasons.delete(name);
       if(!visible())return hideAll();
       if(!reasons.size&&autoOpened&&role==='teacher')mode='mini';

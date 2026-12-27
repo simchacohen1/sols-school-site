@@ -373,6 +373,10 @@
       kind:teacherPage?'lesson-whiteboard':'student-board',
       // Which whiteboard is open (a new one is a new id): the automatic save keeps one file for one board.
       id:()=>{try{return owner?.boardId?.()??null}catch(_){return null}},
+      // Where a question about this whiteboard goes, so it never lies over it (a student's own board has a strip for it).
+      slot:()=>{try{return owner?.noticeSlot?.()||null}catch(_){return null}},
+      // May this unsaved copy go back on the board as it is now? (A student's board: never over something new from the teacher.)
+      fits:data=>{try{return owner?.canBringBack?owner.canBringBack(data)===true:true}catch(_){return false}},
       canSave:typeof owner?.[read]==='function',canOpen:typeof owner?.[write]==='function',
       read:()=>owner[read](),write:data=>owner[write](data),
       picture:async()=>{try{return typeof owner.exportPng==='function'?await owner.exportPng():null}catch(_){return null}}
@@ -1058,7 +1062,7 @@
   //   • A blank board is never saved, and a board that was cleared does not replace the saved copy with nothing.
   //   • Opening a template saves the copy as a new file; the template itself never changes.
   const auto=(()=>{
-    const POLL=3000,GAP=teacherPage?15000:10000,RETRY=30000,DRAFT_KEEP=14*24*3600*1000,DRAFT_MAX=2400000,MAX_DRAFTS=5;
+    const POLL=3000,GAP=teacherPage?15000:10000,RETRY=30000,DRAFT_KEEP=14*24*3600*1000,DRAFT_MAX=2400000,MAX_DRAFTS=5,ASK_AGAIN=15000;
     let boardKey=null,savedJson='',lastJson='',lastSaveAt=0,failedAt=0,paused=0,prefixKey='',offered=false,chip=null,running=Promise.resolve(),started=false;
     const draftKey=()=>prefixKey?'ftt-board-draft:'+prefixKey:'';
     // Unsaved copies kept on this device, newest first. The newest is the stored value; the copies of other boards sit in "more" (at most MAX_DRAFTS in all), so a new board never pushes an older unsaved one out.
@@ -1201,7 +1205,11 @@
     // One step at a time, so a save never overlaps the next one.
     function run(force){const next=running.then(()=>step(force));running=next.catch(()=>{});return next}
     // A copy of the last board that was never saved (the page was closed or refreshed first): offer to bring it back.
+    // It is never offered over something new from the teacher. Then the copy stays on this device, and is offered when the board is blank again.
+    let asking=null,askAfter=0;
+    function later(){asking?.box.remove();asking=null;offered=false;askAfter=Date.now()+ASK_AGAIN}
     async function offerRestore(api){
+      if(Date.now()<askAfter)return;
       offered=true;
       // Only the person signed in on this device is offered their own copy (it is kept under their own id).
       try{prefixKey=(await who()).prefix}catch(_){return}
@@ -1214,19 +1222,22 @@
       let now=null;try{now=await api.read()}catch(_){}
       // Only a board with nothing on it, or one that is exactly what is already saved, can be replaced: never one with unsaved work.
       if(!now||!(blank(now)||(savedJson&&JSON.stringify(now)===savedJson)))return;
+      if(!api.fits(data)){later();return}
       const box=h('div','ftt-autosave-restore');box.setAttribute('role','alertdialog');box.setAttribute('aria-label','Restore your whiteboard');
-      box.style.cssText='position:fixed;left:14px;bottom:52px;z-index:2147483647;max-width:min(92vw,360px);padding:12px 14px;border-radius:14px;background:#fff;color:#1f2937;font:600 14px system-ui,sans-serif;box-shadow:0 8px 30px #0006;border:2px solid #2563eb';
+      const slot=api.slot();
+      box.style.cssText=slot?'display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;color:#1f2937;font:600 14px system-ui,sans-serif':'position:fixed;left:14px;bottom:52px;z-index:2147483647;max-width:min(92vw,360px);padding:12px 14px;border-radius:14px;background:#fff;color:#1f2937;font:600 14px system-ui,sans-serif;box-shadow:0 8px 30px #0006;border:2px solid #2563eb';
       const when=new Date(draft.at).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'});
       box.append(h('div',null,'Your last whiteboard ('+when+') was not saved before the page closed.'));
-      const row=h('div');row.style.cssText='display:flex;gap:8px;margin-top:10px';
+      const row=h('div');row.style.cssText=slot?'display:flex;gap:8px':'display:flex;gap:8px;margin-top:10px';
       row.append(button('Bring it back',async()=>{
-        box.remove();paused++;
+        if(!api.fits(data)){later();return}
+        box.remove();asking=null;paused++;
         try{if(!await api.write(data))throw Core.plain('Open your whiteboard first, then try again.');dropDraft(draft)}
         catch(error){say('⚠ Could not bring it back','warn',Core.errorText?Core.errorText(error):'')}
         finally{paused--}
         void run(true);
-      },'main'),button('Not now',()=>{box.remove();dropDraft(draft);void offerRestore(api)}));
-      box.append(row);document.body.append(box);
+      },'main'),button('Not now',()=>{box.remove();asking=null;dropDraft(draft);void offerRestore(api)}));
+      box.append(row);(slot||document.body).append(box);asking={box,api,data};
     }
     function start(){
       if(started||typeof setInterval!=='function')return;started=true;
@@ -1241,6 +1252,8 @@
     }
     return{
       start,
+      // The board got something from the teacher: a question that no longer fits steps aside at once.
+      boardChanged(){if(asking&&!asking.api.fits(asking.data))later()},
       // Saves now (waiting for any save in progress). {ok:true} when the board is saved or has nothing on it.
       flush:()=>run(true),
       pause(){paused++},resume(){paused=Math.max(0,paused-1)},

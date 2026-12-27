@@ -58,6 +58,15 @@ test('student whiteboard is a toolbar surface whose marks are ordinary board lin
   assert.match(s,/act\(\{type:'board-add',stroke\}\)/);
 });
 
+test('on a boy\'s own whiteboard the toolbar\'s messages are in the top bar, not floating over his board',()=>{
+  const s=read('class-pointer-prototype/student-boards.js');
+  assert.match(s,/label:'Drawing on your whiteboard\. Your teacher sees it\.',tip:showHint,/);
+  assert.match(toolbar,/if\(typeof s\.tip==='function'\)\{[\s\S]{0,160}if\(shown\|\|opening\)\{tip\.hidden=true;return\}/);
+  // The toolbar opens before the board is laid out: it must use the board's message, not "Drawing on your screen".
+  assert.match(toolbar,/openFor=name==='whiteboard'\?s:null;openBar\(true\);openFor=null;/);
+  assert.match(read('class-pointer-prototype/student-boards.css'),/\.boards-tip\{flex:1 1 0;min-width:0;max-height:32px;overflow:hidden/);
+});
+
 test('screen sharing turns the student toolbar on and off',()=>{
   const share=read('class-pointer-prototype/activity-share.js');
   assert.match(share,/window\.FTTAnnotate\?\.setReason\('sharing',true\)/);

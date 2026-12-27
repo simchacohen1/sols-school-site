@@ -208,7 +208,7 @@ const wait=()=>new Promise(resolve=>setTimeout(resolve,5));
 const STUDENT={b3StudentRole:'student',b3StudentId:'stu1',b3ClassId:'et'};
 const DENIED={code:'storage/unauthorized',message:'Firebase Storage: User does not have permission to access this object.'};
 
-function harness({teacher=false,signedIn=true,deny=false,existing={},drafts={}}={}){
+function harness({teacher=false,signedIn=true,deny=false,existing={},drafts={},slot=null,fits=null}={}){
   const objects=new Map(Object.entries(existing)),puts=[];
   const store={};for(const key of Object.keys(drafts))store[key]=drafts[key];
   const user=signedIn?{uid:'teacherA',getIdToken:async()=>'T',getIdTokenResult:async()=>({claims:teacher?{}:STUDENT})}:null;
@@ -229,18 +229,20 @@ function harness({teacher=false,signedIn=true,deny=false,existing={},drafts={}}=
   // The whiteboard on the page: its data and its id can be changed by the test.
   const state={data:null,id:'b0',imported:[]};
   const png=async()=>new Blob(['png'],{type:'image/png'});
-  const studentApi={exportBoard:()=>state.data,importBoard(data){state.imported.push(data);return true},exportPng:png,boardId:()=>state.id};
+  const studentApi={exportBoard:()=>state.data,importBoard(data){state.imported.push(data);return true},exportPng:png,boardId:()=>state.id,...(slot?{noticeSlot:()=>slot}:{}),...(fits?{canBringBack:data=>fits(data)}:{})};
   const lessonApi={exportWhiteboard:async()=>state.data,importWhiteboard:async data=>{state.imported.push(data);return true},exportPng:png,boardId:()=>state.id};
   const window={FTTSavedWorkCore:Core,firebase,B3_FIREBASE_CONFIG:{},ClassPointerBoards:teacher?undefined:studentApi,ClassPointerPdf:teacher?lessonApi:undefined,
     ClassPointerDashboard:teacher?{ready:Promise.resolve({user:{uid:'teacherA'}})}:undefined,addEventListener(){},dispatchEvent(){}};
   const nav={onLine:true};
-  const context={navigator:nav,window,document,firebase,URL,Blob,Date,Intl,Promise,Object,JSON,Error,String,CustomEvent:class{constructor(type,init){this.type=type;this.detail=init?.detail}},queueMicrotask,setTimeout,
+  // The page's clock can be moved on by a test.
+  let ahead=0;const clock={skip(ms){ahead+=ms}};class PageDate extends Date{static now(){return Date.now()+ahead}}
+  const context={navigator:nav,window,document,firebase,URL,Blob,Date:PageDate,Intl,Promise,Object,JSON,Error,String,CustomEvent:class{constructor(type,init){this.type=type;this.detail=init?.detail}},queueMicrotask,setTimeout,
     localStorage:{getItem:key=>key in store?store[key]:null,setItem:(key,value)=>{store[key]=String(value)},removeItem:key=>{delete store[key]}},
     location:{href:'https://site.example/class-pointer-prototype/classroom.html?'+(teacher?'dashboard=teacher&class=et':'dashboard=student&room=x')},
     sessionStorage:{getItem:key=>key==='b3Games_studentId'?'stu1':null},confirm:()=>true,
     fetch:async()=>({ok:true,status:200,blob:async()=>new Blob(['{}'])})};
   vm.runInNewContext(saved,context);
-  return{nav,auto:window.FTTSavedWork.auto,api:window.FTTSavedWork,state,puts,objects,store,body,jsonPuts:()=>puts.filter(put=>put.path.endsWith('.json'))};
+  return{nav,clock,auto:window.FTTSavedWork.auto,api:window.FTTSavedWork,state,puts,objects,store,body,jsonPuts:()=>puts.filter(put=>put.path.endsWith('.json'))};
 }
 const withMark=(id='s1')=>({version:1,kind:'student-board',strokes:[{id,tool:'rect',color:'#1f2937',size:.006,points:[{x:.1,y:.1},{x:.3,y:.3}]}],images:[],text:null,activity:null});
 const blankBoard={version:1,kind:'student-board',strokes:[],images:[],text:null,activity:null};
@@ -345,6 +347,47 @@ test('a board that was not saved before the page closed is offered back, and onl
   const other=harness({drafts:{'ftt-board-draft:studentFiles/et/other/':draft}});other.state.data=blankBoard;
   await other.auto.flush();await wait();await wait();
   assert.equal(walk(other.body).find(node=>node.attrs?.role==='alertdialog'),undefined);
+});
+
+test('the offer goes in the strip over the boy\'s board, never on top of the board; a page without a strip shows it as before',async()=>{
+  const key='ftt-board-draft:studentFiles/et/stu1/',draft=JSON.stringify({at:Date.now()-60000,json:JSON.stringify(withMark('s7'))});
+  const slot=new El('div'),h=harness({slot,drafts:{[key]:draft}});h.state.data=blankBoard;
+  await h.auto.flush();await wait();await wait();
+  const dialog=walk(slot).find(node=>node.attrs?.role==='alertdialog');
+  assert.ok(dialog,'it is in the strip');assert.doesNotMatch(dialog.style.cssText,/position:fixed/);
+  assert.equal(walk(h.body).find(node=>node.attrs?.role==='alertdialog'),undefined);
+  // Only the place changed: nothing is brought back or dropped until the boy answers.
+  assert.equal(h.state.imported.length,0);assert.equal(h.store[key],draft);
+  const plain=harness({drafts:{[key]:draft}});plain.state.data=blankBoard;
+  await plain.auto.flush();await wait();await wait();
+  assert.match(walk(plain.body).find(node=>node.attrs?.role==='alertdialog').style.cssText,/position:fixed/);
+  const boards=read('student-boards.js');
+  assert.match(boards,/view\.append\(bar,studentPages\.panel,notice,focus\)/);
+  assert.match(boards,/noticeSlot:\(\)=>boardOpen\(\)\?notice:null/);
+  assert.match(boards,/new ResizeObserver\(redraw\)\.observe\(focus\)/,'the board is fitted again when the strip comes or goes');
+});
+
+test('a new activity from the teacher: the offer steps aside, nothing is brought back, and the copy stays for later',async()=>{
+  const key='ftt-board-draft:studentFiles/et/stu1/',draft=JSON.stringify({at:Date.now()-60000,json:JSON.stringify(withMark('s7'))});
+  const asked=h=>walk(h.body).find(node=>node.attrs?.role==='alertdialog'&&!node.removed),press=(h,text)=>walk(asked(h)).find(node=>node.tag==='button'&&node.textContent===text).click();
+  let activity=false;const h=harness({drafts:{[key]:draft},fits:()=>!activity});h.state.data=blankBoard;
+  await h.auto.flush();await wait();await wait();assert.ok(asked(h),'asked on a blank board');
+  // Something that does not matter came: he is still asked.
+  h.auto.boardChanged();assert.ok(asked(h));
+  // The question was up first, then the activity came.
+  activity=true;h.auto.boardChanged();
+  assert.equal(asked(h),undefined);assert.equal(h.state.imported.length,0);assert.equal(h.store[key],draft,'the copy is untouched');
+  // Pressed in the same moment, before the page was told: still nothing is replaced.
+  activity=false;const quick=harness({drafts:{[key]:draft},fits:()=>!activity});quick.state.data=blankBoard;
+  await quick.auto.flush();await wait();await wait();activity=true;press(quick,'Bring it back');await wait();
+  assert.equal(quick.state.imported.length,0);assert.equal(quick.store[key],draft);assert.equal(asked(quick),undefined);
+  // The activity was there first (a refresh): not asked. A tiles board has no marks, so it counts as blank.
+  const later=harness({drafts:{[key]:draft},fits:()=>!activity});later.state.data=blankBoard;
+  await later.auto.flush();await wait();await wait();assert.equal(asked(later),undefined);assert.equal(later.store[key],draft);
+  // The board is blank again: he is asked again (at the next look, a few seconds later), and it works as always.
+  activity=false;later.clock.skip(16000);await later.auto.flush();await wait();await wait();
+  assert.ok(asked(later));press(later,'Bring it back');await wait();
+  assert.equal(later.state.imported.length,1);assert.equal(later.state.imported[0].strokes[0].id,'s7');
 });
 
 test('a board with something on it is never replaced by the offer',async()=>{

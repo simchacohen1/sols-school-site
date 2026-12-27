@@ -540,6 +540,14 @@ function init(){
   else if(sharingScreen()){stopScreen.click();heldPresentation={label:'Shared screen',screen:true}}
   showResume();
  }
+ // Another tool needs the whiteboard that was set aside (words from a sefer): it comes back private, and this resolves only
+ // when every page is back, so nothing that is added next can be overwritten.
+ window.ClassPointerPresentation={async bringBack(){
+  if(!window.ClassPointerPdf?.hasHeld?.())return true;
+  const ok=await window.ClassPointerPdf.resumeHeld({share:false});
+  if(!window.ClassPointerPdf.hasHeld?.()){heldPresentation=null}showResume();
+  return ok!==false;
+ }};
  resumeBtn.addEventListener('click',async()=>{
   const h=heldPresentation;heldPresentation=null;showResume();
   if(!h)return;

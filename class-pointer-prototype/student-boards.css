@@ -29,6 +29,13 @@
 .student-board.boards-annotated .boards-bar{padding-left:84px}
 .student-board.boards-annotated .boards-focus{padding-left:84px}
 @media(max-height:560px){.student-board.boards-annotated .boards-bar{padding-left:84px}}
+/* Messages on my board have their own room: a short one in the free part of the top bar, a question in a strip under it. */
+.boards-tip{flex:1 1 0;min-width:0;max-height:32px;overflow:hidden;padding:0 6px;color:#475569;font-size:12px;font-weight:600;line-height:16px}
+.boards-notice{flex:none;padding:6px 12px;background:#eff6ff;border-bottom:1px solid #bfdbfe}
+.boards-notice:empty{display:none}
+.student-board.boards-annotated .boards-notice{padding-left:124px}
+.boards-notice button{min-height:32px;padding:4px 12px;border:1px solid #93b4ec;border-radius:10px;background:#fff;color:#1e3a8a;font:700 13px system-ui,sans-serif;box-shadow:none;cursor:pointer}
+.boards-notice button.main{background:#2563eb;border-color:#2563eb;color:#fff}
 
 /* Teacher grid: tile sizes are set by student-boards.js so every board fits at once. */
 .boards-grid{flex:1;min-height:0;display:grid;gap:10px;padding:10px;align-content:center;justify-content:center;overflow:auto}
@@ -56,7 +63,7 @@
 .boards-tiles-pesukim button{min-width:46px;min-height:32px;padding:3px 6px;font-size:16px}
 .boards-tiles-pesukim button[aria-pressed="true"]{background:#3268e8;color:#fff;border-color:#3268e8}
 .boards-tiles-posuk{margin:0;min-height:1.5em;max-height:132px;overflow:auto;font:400 25px/1.6 "David Libre","Frank Ruehl CLM","Times New Roman",serif}
-.boards-tiles-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.boards-tiles-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .boards-tiles-card{display:grid;gap:5px;justify-items:center;align-content:start}
 .boards-tiles-card button:first-child{width:100%;min-height:52px;font-size:17px;font-weight:800}
 .boards-tiles-count,.boards-tiles-note{margin:0;color:#475569;font-size:14px;font-weight:650}
@@ -65,8 +72,54 @@
 .boards-tiles-word{display:grid;grid-template-columns:minmax(64px,auto) minmax(0,1fr);align-items:center;gap:6px;font-size:20px}
 .boards-tiles-word input{width:100%;box-sizing:border-box;padding:4px 6px;font-size:14px;border:1px solid #94a3b8;border-radius:7px}
 .boards-tiles-own{display:grid;grid-template-columns:1fr 1.6fr 1.4fr;gap:10px}
-.boards-tiles-card .boards-tiles-row button{padding:4px 10px;font-size:14px}
-@media(max-width:640px){.boards-tiles-cards,.boards-tiles-own{grid-template-columns:1fr}}
+.boards-tiles-card .boards-tiles-row{gap:6px;justify-content:center}.boards-tiles-card .boards-tiles-row button{padding:4px 9px;font-size:14px}
+.boards-src-crumbs,.boards-src-send,.boards-src-list{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.boards-src-crumbs button:disabled{opacity:1;font-weight:800;color:#142642;background:transparent;border-color:transparent}
+.boards-src-sep{color:#64748b;font-weight:800}
+.boards-src-body,.boards-src-picked,.boards-src-out{display:grid;gap:8px;min-width:0}
+.boards-src-picked[hidden]{display:none}
+.boards-src-grid{display:flex;flex-wrap:wrap;gap:6px;direction:rtl}
+.boards-src-grid button{transition:none;min-width:48px;min-height:34px;padding:3px 8px;font-size:16px}
+.boards-src-grid.books button{min-width:130px;min-height:58px;font-size:22px;font-weight:800}
+.boards-src-grid.perakim button{min-width:62px;min-height:44px;font-size:18px}
+.boards-src-grid.nums{max-height:158px;overflow:auto;padding:2px}
+.boards-src-grid button[aria-pressed="true"]{background:#3268e8;color:#fff;border-color:#3268e8}
+.boards-src-grid button.range-start{outline:3px solid #f59e0b;outline-offset:1px}
+.boards-src-seder{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px;align-items:start;direction:rtl}
+.boards-src-seder strong{padding-top:7px}
+.boards-src-text{max-height:122px;overflow:auto;padding:4px 10px;border:1px solid #cfd9ea;border-radius:10px;font:400 24px/1.55 "David Libre","Frank Ruehl CLM","Times New Roman",serif}
+.boards-src-text p{margin:0}.boards-src-text b{color:#1d4ed8;font-size:.75em}
+.boards-src-text .boards-src-word{font:inherit;min-height:0;padding:0 5px;border:1px solid transparent;border-radius:7px;background:transparent;color:#64748b}
+.boards-src-text .boards-src-word[aria-pressed="true"]{background:#e6eefc;color:#142642}
+.boards-src-list{max-height:92px;overflow:auto}
+.boards-src-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 4px 2px 10px;border-radius:999px;background:#eef3fc;font-weight:650}
+.boards-src-chip button{min-height:26px;padding:1px 7px;font-size:13px}
+/* ✔ Check answers, on a student's board and on the teacher's practice board */
+.boards-check{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.boards-check[hidden],.boards-check button[hidden],.board-score-large[hidden]{display:none}
+.boards-bar .boards-check-go:enabled{background:#15803d;border-color:#15803d;color:#fff;font-weight:800}
+.boards-check-note{font-size:14px;color:#142642}
+.board-score-large{padding:4px 10px;border-radius:999px;background:#eef3fc;color:#142642;font-size:14px;font-weight:700}
+/* 👁 The teacher's practice board */
+.boards-tiles-panel.styling>*:not(.boards-style){display:none!important}
+.boards-style{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:10px 16px;align-items:start}
+.boards-style h3{grid-column:1/-1;margin:0}
+.boards-style-controls,.boards-style-previews{display:grid;gap:12px;min-width:0}
+.boards-style-controls .boards-tiles-row>strong{min-width:44px}
+.boards-style-controls .boards-modes button{padding:5px 9px;font-size:14px}
+.boards-style-previews canvas{display:block;width:100%;aspect-ratio:16/9;border:1px solid #cfd9ea;border-radius:10px;background:#fff}
+.boards-style-colors{display:flex;gap:6px;flex-wrap:wrap}
+.boards-style-colors button{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;font-size:14px}
+.boards-style-colors i{width:16px;height:16px;border-radius:50%}
+.boards-style button[aria-pressed="true"]:not(.boards-modes button){background:#e6eefc;border-color:#3268e8;box-shadow:inset 0 0 0 1px #3268e8}
+.boards-style-bold{min-width:42px;font-weight:900}
+.boards-tiles-panel button.changed{border-color:#3268e8;background:#e6eefc}
+.boards-demo{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:12px;box-sizing:border-box;z-index:2147483501;background:#0b1837a8;color:#142642}
+.boards-demo[hidden]{display:none}
+.boards-demo-panel{display:flex;flex-direction:column;height:100%;background:#eef3fc;border-radius:15px;overflow:hidden}
+.boards-demo-panel .boards-focus{flex:1;min-height:0}.boards-demo-panel .boards-tiles-note{padding:4px 12px}
+.boards-demo .boards-bar button{min-height:34px;padding:4px 9px;font-size:13px}.boards-demo .board-pages-group button:not(.board-pages-step){display:none}
+.boards-demo-private{padding:3px 10px;border-radius:999px;background:#fff4d6;color:#7a4b00;font-size:13px;font-weight:700}
+@media(max-width:640px){.boards-style,.boards-tiles-cards,.boards-tiles-own{grid-template-columns:1fr}}
 .boards-empty{margin:auto;padding:20px;color:#5d6b82;font-weight:650;text-align:center}
 
 /* One large board (student's own board, or the teacher's enlarged view). */

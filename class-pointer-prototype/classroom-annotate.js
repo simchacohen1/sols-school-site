@@ -297,6 +297,7 @@
   function insertItems(){
     return [
       {icon:'🖼️',label:'Picture or PDF',title:'Insert pictures (jpg, png, gif, webp) or a PDF onto the whiteboard',hidden:!pdfApi()?.openUpload,onClick:()=>pdfApi()?.openUpload?.()},
+      {icon:'📖',label:'Pasuk or Mishnah',title:'Put pesukim or mishnayos on your whiteboard as large, clear text',hidden:!window.ClassPointerBoards?.pickWords,onClick:()=>window.ClassPointerBoards?.pickWords?.()},
       {icon:'🎞️',label:'Import slides',title:'Bring in a PowerPoint or Google Slides deck: each slide becomes a page, and every text box, picture and shape can be moved',hidden:!window.ClassPointerSlideImport||!pdfApi()?.importInfo,onClick:()=>window.ClassPointerSlideImport?.open()},
       tile(navBtn('Put the picture or words'),{icon:'📋',label:'Paste'}),
       tile(navBtn('Move, resize or remove pictures'),{icon:'🖼️',label:'Move pictures'})

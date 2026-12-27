@@ -21,7 +21,7 @@ test('a student\'s text mark may be bold and have a font; the usual look is stor
   // The words are drawn with the same font the toolbar measures with, and a teacher's whole-box bold / font come along in pieces.
   assert.match(boards,/window\.FTTAnnotate\?\.textFontCss\?window\.FTTAnnotate\.textFontCss\(s,size\)/);
   assert.match(boards,/\.\.\.\(raw\.bold===true\?\{bold:true\}:\{\}\),\.\.\.\(typeof raw\.font==='string'\?\{font:raw\.font\}:\{\}\)/);
-  assert.match(toolbar,/const textFontCss=\(mark,px\)=>\(mark&&mark\.bold===true\?'bold ':'600 '\)\+px\+'px '\+/);
+  assert.match(toolbar,/const textFontCss=\(mark,px\)=>\(mark&&mark\.bold===true\?'bold ':mark&&mark\.plain===true\?'400 ':'600 '\)\+px\+'px '\+/);
   assert.match(toolbar,/ctx\.font=textFontCss\(s,fs\);ctx\.textBaseline='top'/);
   assert.match(toolbar,/measurer\.font=textFontCss\(s,fs\);/);
 });

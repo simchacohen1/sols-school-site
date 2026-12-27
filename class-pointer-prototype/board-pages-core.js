@@ -66,5 +66,18 @@
     if(!sameIds(list,ids))return list;
     return ids.map(id=>list.find(p=>p.id===id));
   }
-  return{MAX_PAGES,newId,validId,pagesOf,currentOf,wrap,insert,remove,move,after,reorder};
+  // What the teacher put on a student's board: the activity, and on each page its own activity, picture and the teacher's marks.
+  function teacherWork(file){
+    const pages=(pagesOf(file,'student-board')||[]).map(p=>({act:p.act||null,bg:p.bg||'',marks:(Array.isArray(p.strokes)?p.strokes:[]).filter(s=>s&&s.by==='teacher').map(s=>s.id)}));
+    return{activity:file?.activity||null,pages:pages.some(p=>p.act||p.bg||p.marks.length)?pages:[]};
+  }
+  // May the student's old copy go back on the board as it is now? Only when it takes nothing of the teacher's away: there is nothing
+  // of the teacher's on the board, or the copy was made on the very same activity.
+  function keepsTeacherWork(now,saved){
+    const here=teacherWork(now);
+    if(!here.activity&&!here.pages.length)return true;
+    if(now.version===2&&here.pages.some(p=>p.marks.length))return false;   // a board of several pages is made again: marks would go
+    return JSON.stringify(here)===JSON.stringify(teacherWork(saved));
+  }
+  return{MAX_PAGES,newId,validId,keepsTeacherWork,pagesOf,currentOf,wrap,insert,remove,move,after,reorder};
 });

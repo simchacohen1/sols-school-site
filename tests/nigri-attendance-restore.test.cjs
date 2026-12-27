@@ -74,7 +74,7 @@ test('page wiring: loads the helper, merges saved days in dpLoad, and keeps draf
   assert.match(html, /changedAt: r\.changedAt \|\| 0/);
   // A Nigri sync no longer wipes the draft (it holds the per-period marks), it marks it sent.
   const sync = html.slice(html.indexOf('syncBtn.addEventListener("click"'), html.indexOf('// --- Daily Points (Student Rewards)'));
-  assert.match(sync, /markCurrentDraftSynced\(\)/);
+  assert.match(sync, /recordNigriSent\(sentKey, sentNow, left\)/); assert.match(html, /function recordNigriSent\([\s\S]*?markCurrentDraftSynced\(\);/);
   assert.doesNotMatch(sync, /clearCurrentDraft\(\)/);
   // Drafts stay keyed by class + date, so B3 ET and B3 WT never mix.
   assert.match(html, /function draftKey\(section, date\) \{ return `\$\{section\}__\$\{date\}`; \}/);
@@ -84,5 +84,5 @@ test('page wiring: loads the helper, merges saved days in dpLoad, and keeps draf
 test('the reset button says what it does now: back to what is saved', () => {
   assert.match(html, /id="resetBtn"[^>]*>Reset to saved<\/button>/);
   assert.doesNotMatch(html, /Reset all to Present \/ Good/);
-  assert.match(html, /resetBtn\.addEventListener\("click", \(\) => \{ clearCurrentDraft\(\); renderStudents\(\{ skipDraft: true \}\); \}\)/);
+  assert.match(html, /resetBtn\.addEventListener\("click", \(\) => \{[\s\S]*?clearCurrentDraft\(\);\s*renderStudents\(\{ skipDraft: true, nigri \}\);\s*\}\)/);
 });

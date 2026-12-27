@@ -254,6 +254,12 @@ window.WEEKLY_NIGRI_ROSTER = {
     menachem_mendel_filler: 'Filler Menachem Mendel', gershon_grossbaum: 'Grossbaum Gershon', levi_katz: 'Katz Levi',
     mordechai_kessler: 'Kessler Mordechai', aizik_popack: 'Popack Aizik', shmuel_aizik_wilhelm: 'Wilhelm Shmuel Aizik', issy_yarmush: 'Yarmush Issy'
   },
+  // Attendance only (sync-to-nigri/index.html): the boys whose own Nigri number is in the sync service (REWARDS_CHILD_IDS), checked name
+  // by name against it on 25 Dec 2026. Add a boy here only after his number from Nigri is in the service. Anyone else on a list is
+  // marked on the Attendance screen and not sent. Nissan Eber is left out on purpose: his number is not known yet.
+  attendanceReady: ['chaim_chaikin', 'yossi_gourarie', 'sholom_huebner', 'moshe_lapine', 'kehos_notik', 'yisroel_oirechman', 'berel_raichik', 'moshe_raichman',
+    'avrohom_rosenfeld', 'levi_rozmarin', 'arik_traxler', 'sholom_levertov', 'ari_greenberg', 'zev_rosenfeld', 'levi_schtroks', 'yisroel_aryeh_simmonds',
+    'leibel_vogel', 'leib_wolf'],
   // The text is also the class name Nigri knows. The Nigri class for B5 ET Morning is "B5 ET" (confirmed by the owner).
   // Both B5 ET classes are ONE class in Nigri, so both point at "B5 ET".
   classSections: {

@@ -361,7 +361,7 @@
   </div>
 </div>
 
-<script src="nigri-name-match.js?v=20261129-match"></script><script src="../record_pesukim/weekly-nigri-roster.js?v=20261223-b3names"></script><script src="nigri-failed-sends.js?v=20261225-codes"></script><script src="attendance-restore-core.js?v=20261221-restore"></script><script src="nigri-ids-core.js?v=20261206-ids"></script><script src="nigri-ids-setup.js?v=20261206-ids"></script>
+<script src="nigri-name-match.js?v=20261129-match"></script><script src="../record_pesukim/weekly-nigri-roster.js?v=20261225-attendance"></script><script src="nigri-failed-sends.js?v=20261225-codes"></script><script src="attendance-restore-core.js?v=20261221-restore"></script><script src="nigri-ids-core.js?v=20261206-ids"></script><script src="nigri-ids-setup.js?v=20261206-ids"></script>
 <script>
 // Attendance still uses the service's own Nigri account and the fixed B3 ET / WT lists, so only the owner may open it.
 // Teachers sync their own marks with their own Nigri login through School Marks.
@@ -413,29 +413,17 @@ const STATUS_OPTIONS = [
 // If every period lands in this set, he earns no Daily Points that day.
 const NON_ATTENDING_STATUSES = ["absent", "excused"];
 
+// The Nigri names come from the shared list (record_pesukim/weekly-nigri-roster.js), so a new boy is added in one place.
+// 'et' / 'wt' are the MORNING classes; an afternoon class has its own list (see nigriRoster).
+const NIGRI_LIST = window.WEEKLY_NIGRI_ROSTER || { rosters: {}, names: {}, attendanceReady: [] };
+function listNames(ids) { return (ids || []).map(id => NIGRI_LIST.names[id]); }
 const ROSTERS = {
-  "B3 WT": [
-    "Greenberg Ari",
-    "Rosenfeld Zev",
-    "Schtroks Levi",
-    "Simmonds Yisroel Aryeh",
-    "Vogel Leibel",
-    "Wolf Yisroel Arye Leib"
-  ],
-  "B3 ET": [
-    "Chaikin Mayer Chaim",
-    "Gourarie Yossi",
-    "Huebner Sholom DovBer",
-    "Lapine Moshe",
-    "Notik Kehos",
-    "Oirechman Yisroel",
-    "Raichik Berel",
-    "Raichman Moshe Tuvia",
-    "Rosenfeld Avrohom",
-    "Rozmarin Levi",
-    "Traxler Arik"
-  ]
+  "B3 WT": listNames(NIGRI_LIST.rosters.wt),
+  "B3 ET": listNames(NIGRI_LIST.rosters.et)
 };
+// Boys whose own Nigri number was checked in the sync service. The service stops the whole class at a name it has no number
+// for, so any other boy is marked on the screen and left out of the send. Never guessed.
+const NIGRI_READY = new Set(listNames(NIGRI_LIST.attendanceReady));
 
 const classSelect = document.getElementById("classSelect");
 const dateInput = document.getElementById("dateInput");
@@ -490,7 +478,7 @@ function saveCurrentDraft() {
   rows.forEach(r => {
     const lateMinutes = {};
     PERIOD_KEYS.forEach(key => { if (r.att[key] === "late" && String(r.late[key] || "").trim() !== "") lateMinutes[key] = String(r.late[key]).trim(); });
-    students[r.name] = { attendance: Object.assign({}, r.att), lateMinutes, ratings: Object.assign({}, dp.ready ? r.rating : r.draftRating), changedAt: r.changedAt || 0 };
+    students[r.name] = { attendance: Object.assign({}, r.att), lateMinutes, ratings: Object.assign({}, dp.ready ? r.rating : r.draftRating), changedAt: r.changedAt || 0, nigriSent: r.nigriSent || {}, nigriLeft: !!r.nigriLeft };
   });
   const drafts = loadAllDrafts();
   const key = draftKey(section, dateInput.value), before = drafts[key];
@@ -508,6 +496,35 @@ function markCurrentDraftSynced() {
   saveCurrentDraft();
   const drafts = loadAllDrafts(), d = drafts[draftKey(classSelect.value, dateInput.value)];
   if (d) { d.syncedAt = Date.now(); saveAllDrafts(drafts); }
+}
+// What Nigri has for each boy is kept boy by boy (nigriSent: period -> what was sent), because a send can leave a boy out.
+// nigriLeft: he was left out of a send that worked, and stays "not sent" (also after a refresh) until he really goes.
+function sentValue(r, key) { return r.att[key] + (r.att[key] === "late" ? ":" + String(r.late[key] || "").trim() : ""); }
+function hasNewForNigri(r, periods) { return periods.some(key => (r.nigriSent || {})[key] !== sentValue(r, key)); }
+// sent: { name: { period: value } }, leftNames: the boys left out. Kept with the class + date that was sent, also when the
+// teacher moved to another class or date while Nigri was saving.
+function recordNigriSent(key, sent, leftNames) {
+  const mark = (entry, name) => {
+    if (sent[name]) { entry.nigriSent = Object.assign({}, entry.nigriSent, sent[name]); entry.nigriLeft = false; }
+    else if (leftNames.includes(name)) entry.nigriLeft = true;
+  };
+  if (draftKey(classSelect.value, dateInput.value) === key) {
+    rows.forEach(r => mark(r, r.name));
+    markCurrentDraftSynced();
+    drawRows();
+    return;
+  }
+  const drafts = loadAllDrafts(), d = drafts[key];
+  if (!d) return;
+  Object.keys(d.students || {}).forEach(name => mark(d.students[name], name));
+  d.syncedAt = Date.now();
+  saveAllDrafts(drafts);
+}
+function notSentText() {
+  const left = rows.filter(r => r.nigriLeft);
+  if (!left.length) return "";
+  const can = left.filter(r => NIGRI_READY.has(r.name));
+  return `Not sent to Nigri yet: ${left.map(r => r.name).join(", ")}.` + (can.length ? ` ${can.map(r => r.name).join(", ")} can be sent now: tick the periods and press Sync. Boys already sent are not sent again.` : "");
 }
 // Whether the draft holds a change the teacher has not sent anywhere yet (not to Nigri, not to Student Rewards).
 function draftHasUnsent(draft) {
@@ -629,11 +646,13 @@ function rowHtml(idx) {
   const absent = isAllAbsent(r);
   const total = dayTotal(r);
   let note = "";
+  const noNumber = NIGRI_READY.has(r.name) ? "" : `<small class="warn no-nigri-number">No confirmed Nigri number: not sent to Nigri</small>`;
+  const notYet = r.nigriLeft && NIGRI_READY.has(r.name) ? `<small class="warn not-sent-yet">Not sent to Nigri yet</small>` : "";
   if (dp.ready && !r.sid) note = `<small class="warn">Not matched to a Student Rewards student</small>`;
   else if (dp.ready && r.saved) note = `<small>Saved: ${r.saved.points} pts${r.saved.absent ? " (absent)" : ""}</small>`;
   const totalHtml = !dp.ready || !r.sid ? "—" : `${total}<small>${absent ? "absent" : "points"}</small>`;
   return `<div class="student-row${absent ? " all-absent" : ""}" data-row="${idx}">
-      <div class="student-name">${esc(r.name)}${note}</div>
+      <div class="student-name">${esc(r.name)}${noNumber}${notYet}${note}</div>
       ${PERIOD_KEYS.map(key => periodSelectHtml(idx, key, r)).join("")}
       ${catCellsHtml(idx, r, absent)}
       <div class="dp-total">${totalHtml}</div>
@@ -677,9 +696,16 @@ function renderStudents(options) {
 
   applySyncDraft(draft);
   rows = makeRows(names, draft);
+  if (opts.nigri) {
+    rows.forEach(r => Object.assign(r, opts.nigri.get(r.name)));
+    if (rows.some(r => r.nigriLeft || Object.keys(r.nigriSent).length)) saveCurrentDraft();
+  }
   if (draftHasUnsent(draft)) {
     statusEl.className = "pending";
     statusEl.textContent = RESTORED_MSG;
+  } else if (notSentText()) {
+    statusEl.className = "pending";
+    statusEl.textContent = notSentText();
   }
   dp.draft = draft;
   // A new class or date starts a fresh Daily Points load (the first one is started once sign-in is known).
@@ -702,7 +728,7 @@ function makeRows(names, draft) {
     const draftRating = (saved && saved.ratings && typeof saved.ratings === "object") ? Object.assign({}, saved.ratings) : {};
     const R = window.NigriAttendanceRestore;
     const changedAt = saved ? (R ? R.changedAtOf(saved, draft) : Number(draft.savedAt) || 0) : 0;
-    return { name, att, late, sid: "", rating: {}, saved: null, draftRating, changedAt };
+    return { name, att, late, sid: "", rating: {}, saved: null, draftRating, changedAt, nigriSent: Object.assign({}, saved && saved.nigriSent), nigriLeft: !!(saved && saved.nigriLeft) };
   });
 }
 
@@ -750,7 +776,12 @@ classSelect.addEventListener("change", () => {
   renderStudents();
 });
 dateInput.addEventListener("change", () => renderStudents());
-resetBtn.addEventListener("click", () => { clearCurrentDraft(); renderStudents({ skipDraft: true }); });
+// "Reset to saved" drops what was changed on screen, but not the record of what Nigri already has.
+resetBtn.addEventListener("click", () => {
+  const nigri = new Map(rows.map(r => [r.name, { nigriSent: r.nigriSent, nigriLeft: r.nigriLeft }]));
+  clearCurrentDraft();
+  renderStudents({ skipDraft: true, nigri });
+});
 
 // --- Sync attendance to Nigri ------------------------------------------------
 syncBtn.addEventListener("click", async () => {
@@ -765,7 +796,29 @@ syncBtn.addEventListener("click", async () => {
   }
   const selectedPeriods = new Set(selectedFields.filter(key => PERIOD_KEYS.includes(key)));
 
-  const students = rows.map(r => {
+  const ready = rows.filter(r => NIGRI_READY.has(r.name)), left = rows.filter(r => !NIGRI_READY.has(r.name)).map(r => r.name);
+  const leftText = left.length ? `Not sent (no confirmed Nigri number): ${left.join(", ")}` : "";
+  if (!ready.length) {
+    statusEl.className = "error";
+    statusEl.textContent = rows.length ? "Nothing was sent to Nigri.\n" + leftText : "The class list did not load, so nothing was sent. Refresh the page.";
+    return;
+  }
+  // Only boys with something Nigri does not have yet, so sending a boy who was left out does not send the others a second time.
+  const periods = PERIOD_KEYS.filter(key => selectedPeriods.has(key));
+  let going = ready.filter(r => hasNewForNigri(r, periods));
+  if (!going.length) {
+    if (!confirm("Everyone who can be sent was already sent to Nigri for these periods, and nothing changed. Send them all again?")) {
+      statusEl.className = left.length ? "pending" : "";
+      statusEl.textContent = "Nothing was sent again." + (leftText ? "\n" + leftText : "");
+      return;
+    }
+    going = ready;
+  }
+  // What is sent is fixed here: a change made on screen while Nigri is saving stays unsent.
+  const sentNow = Object.fromEntries(going.map(r => [r.name, Object.fromEntries(periods.map(key => [key, sentValue(r, key)]))]));
+  const sentKey = draftKey(classSelect.value, date);
+  saveCurrentDraft();
+  const students = going.map(r => {
     const student = { name: r.name, attendance: {}, lateMinutes: {} };
     PERIOD_KEYS.forEach(key => {
       if (!selectedPeriods.has(key)) return;
@@ -801,10 +854,10 @@ syncBtn.addEventListener("click", async () => {
     const data = await res.json();
     if (res.ok && data.status === "success") {
       statusEl.className = "success";
-      statusEl.textContent = `✓ Synced successfully: ${selectedLabel}\n\n` + (data.detail || []).join("\n");
+      statusEl.textContent = `✓ Synced successfully: ${selectedLabel}${going.length < ready.length ? ` (${going.map(r => r.name).join(", ")} only; the others were already sent)` : ""}\n\n` + (data.detail || []).join("\n") + (leftText ? "\n\n" + leftText : "");
       // Sent: keep the draft (Nigri's per-period marks live only here) but mark it sent, so a refresh still shows
       // these periods without calling them unsaved.
-      markCurrentDraftSynced();
+      recordNigriSent(sentKey, sentNow, left);
     } else {
       statusEl.className = "error";
       statusEl.textContent = "Sync failed:\n" + JSON.stringify(data, null, 2);
@@ -943,7 +996,7 @@ async function dpLoad(keepMessage) {
       if (!out.unsaved) r.changedAt = 0; // a later save replaced his older change
     });
     const sentAt = (dp.draft && Number(dp.draft.syncedAt)) || 0;
-    if (statusEl.textContent === RESTORED_MSG && !rows.some(r => r.changedAt > sentAt)) { statusEl.className = ""; statusEl.textContent = ""; }
+    if (statusEl.textContent === RESTORED_MSG && !rows.some(r => r.changedAt > sentAt)) { statusEl.className = notSentText() ? "pending" : ""; statusEl.textContent = notSentText(); }
     dp.ready = true; dp.loading = false;
     drawRows();
     renderMatchBox();

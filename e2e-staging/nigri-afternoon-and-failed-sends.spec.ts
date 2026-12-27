@@ -27,6 +27,7 @@ const BOYS = [['s1', 'Ploni Testone', 'Testone Ploni'], ['s2', 'Almoni Testtwo',
 const PM = [['b3_et_afternoon', 'B3 ET'], ['b3_wt_afternoon', 'B3 WT']];
 const rosterFile = 'window.WEEKLY_NIGRI_ROSTER = ' + JSON.stringify({
   rosters: { et: ['s1'], wt: ['s2'], b3_et_afternoon: ['s1', 's2', 's3'], b3_wt_afternoon: ['s1', 's2'] }, names: Object.fromEntries(BOYS.map(b => [b[0], b[2]])),
+  attendanceReady: ['s1', 's2'],   // s3 is in the afternoon only and has no confirmed Nigri number: Attendance marks him and never sends him
   classSections: { et: 'B3 ET', wt: 'B3 WT', b3_et_afternoon: 'B3 ET', b3_wt_afternoon: 'B3 WT' },
   classTitles: { et: 'B3 ET', wt: 'B3 WT', b3_et_afternoon: 'B3 ET Afternoon', b3_wt_afternoon: 'B3 WT Afternoon' }, splitClasses: {}
 }) + ';';
@@ -155,7 +156,11 @@ test('Attendance: both afternoon classes go to Nigri\'s B3 ET / B3 WT with the a
     await expect(teacher.locator('#status')).toContainText('unauthorized', { timeout: 60000 });
     expect(sent.at(-1).path).toBe('/sync-points'); expect(sent.at(-1).body.class_section).toBe(section);
   }
-  expect(sent[0].body.students.map((s: any) => s.name)).toEqual(BOYS.map(b => b[2]));
+  expect(sent[0].body.students.map((s: any) => s.name)).toEqual([BOYS[0][2], BOYS[1][2]]);
+  expect(JSON.stringify(sent)).not.toContain(BOYS[2][2]);
+  await teacher.locator('#classSelect').selectOption('b3_' + PM[0][0]);
+  await expect(teacher.locator('#studentList .student-row').filter({ has: teacher.locator('.no-nigri-number') })).toHaveCount(1);
+  await expect(teacher.locator('#studentList .student-row').filter({ hasText: BOYS[2][2] })).toContainText('not sent to Nigri');
   await teacher.locator('#status').scrollIntoViewIfNeeded();
   await shot(teacher, '04-attendance-afternoon-class');
 });

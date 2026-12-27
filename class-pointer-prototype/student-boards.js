@@ -2336,19 +2336,24 @@
   }
   // How old is the picture on this tile? '' = it is the page he is looking at now. Otherwise the tile says why it is not, and how old it is.
   const agoText=ms=>ms<60000?Math.max(5,Math.floor(ms/5000)*5)+' sec ago':ms<3600000?Math.floor(ms/60000)+' min ago':Math.floor(ms/3600000)+' hr ago';
-  const OLD_MS=5000,LATE_MS=3000,LEAVING_MS=8000;
+  const OLD_MS=5000,LATE_MS=3000,LEAVING_MS=8000,SILENT_MS=8500,PART_MS=15000;
   function pictureAge(tile,m,now){
     const LM=window.ClassPointerLiveMirror;
     if(!m||isBlocked(m)||excluded(m,'screens')||streamOf(m)){tile.goodAt=now;return ''}
     const from=LM?.pictureFrom?LM.pictureFrom(m):'',held=tile.heldAt>0,quiet=!!m.lastPing&&now-m.lastPing>STALE_PING_MS,away=m.tabVisible===false;
-    if(from&&from===m.id&&!held&&!quiet&&!away){tile.goodAt=now;const late=LM.lagMs?LM.lagMs(m):0;return late>=LATE_MS?'⏳ '+Math.round(late/1000)+' sec behind':''}
-    if(!from)return held?'🔄 Reconnecting…':'';                      // nothing on show yet: the tile says "Connecting to their page…"
+    // His page answers every 4 seconds. Nothing for longer than that, a big picture still arriving, or a page that says it stopped sending:
+    // the picture may be old, and the tile never passes it off as live (27 Dec 2026).
+    const silent=m.lastPing?now-m.lastPing:0,coming=m.mirrorIn&&now-m.mirrorIn.at<PART_MS?m.mirrorIn:null,stopped=m.recOff>0&&now-m.recOff>6000;
+    const onWay=coming?'📥 New screen coming · '+Math.round(coming.got/coming.n*100)+'%':'';
+    if(from&&from===m.id&&!held&&!quiet&&!away&&!stopped){tile.goodAt=now;const late=Math.max(LM.lagMs?LM.lagMs(m):0,silent>SILENT_MS?silent:0,coming?now-coming.since:0);return late>=LATE_MS?'⏳ '+Math.round(late/1000)+' sec behind':''}
+    if(!from)return held?'🔄 Reconnecting…':coming&&now-coming.since>1500?onWay:'';                      // nothing on show yet: the tile says "Connecting to their page…"
     const age=now-(away&&from===m.id&&m.lookedAt?m.lookedAt:tile.goodAt||now);
     if(!tile.goodAt)tile.goodAt=now;
     if(held&&m.leavingAt&&now-tile.heldAt<LEAVING_MS&&tile.heldAt-m.leavingAt<20000)return '➡️ Opening next page…';
     // (a page he left behind pings only once in a while: that is not a lost connection, he is simply somewhere else)
     if(held||quiet&&!away)return '🔄 Reconnecting…'+(age>=OLD_MS?' · '+agoText(age):'');
-    if(age<OLD_MS)return '';
+    if(coming&&!away&&age>1500)return onWay+(age>=OLD_MS?' · '+agoText(age):'');
+    if(age<OLD_MS)return from!==m.id&&!away&&age>1000?'➡️ Opening next page…':'';
     return (away?'👀 Left sols.tools · ':'🕒 Old picture · ')+agoText(age);
   }
   function showAges(){
@@ -2839,9 +2844,10 @@
       if(want!=='off')any=true;
       if(want==='off'&&!p.mirrorLevel)continue;
       if(want!=='light')slow=false;
-      if(p.mirrorLevel===want&&!!p.mirrorSlow===slow&&(want==='off'||now-(p.mirrorSentAt||0)<5000))continue;
+      const fresh=want!=='off'&&!!LM.wantsFresh&&LM.wantsFresh(p);
+      if(!fresh&&p.mirrorLevel===want&&!!p.mirrorSlow===slow&&(want==='off'||now-(p.mirrorSentAt||0)<5000))continue;
       p.mirrorLevel=want;p.mirrorSlow=slow;p.mirrorSentAt=now;
-      try{B.send(p.connection,slow?{type:'mirror-ctl',level:want,slow:true}:{type:'mirror-ctl',level:want})}catch(_){}
+      try{B.send(p.connection,{type:'mirror-ctl',level:want,...(slow?{slow:true}:{}),...(fresh?{fresh:true}:{})})}catch(_){}
     }
     if(any)LM.preload();
   }

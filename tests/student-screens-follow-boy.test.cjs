@@ -72,7 +72,7 @@ test('an old picture says how old it is; a current one says nothing',()=>{
   const now=1e12,m={id:'new',lastPing:now,tabVisible:true},tile={goodAt:0,heldAt:0};
   assert.equal(age('new',tile,m,now),'');assert.equal(tile.goodAt,now);
   // He went to another page, and its picture has not come.
-  assert.equal(age('old',tile,m,now+2000),'','a normal page change is not called old');
+  assert.equal(age('old',tile,m,now+500),'');assert.equal(age('old',tile,m,now+2000),'➡️ Opening next page…','a normal page change is not called old, and not shown as live either');
   assert.equal(age('old',tile,{...m,lastPing:now+20000},now+20000),'🕒 Old picture · 20 sec ago');
   assert.equal(age('old',tile,{...m,lastPing:now+125000},now+125000),'🕒 Old picture · 2 min ago');
   assert.equal(age('new',tile,{...m,lastPing:now+130000},now+130000),'','the new page came');

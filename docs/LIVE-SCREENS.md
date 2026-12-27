@@ -20,7 +20,10 @@ Not video. The boys click nothing and get no share prompt.
   start over. While one boy is open large, the others' small tiles (not on show) send every 3 seconds (`mirror-ctl` with `slow:true`).
 - Each `mirror-data` carries `t` (sent) and `q` (how long its oldest change waited); the teacher's page works out how late it is and the tile says "N sec behind" from 3 seconds.
 - A boy opening another page sends `leaving`, so his tile says "Opening next page"; a connection that has not opened after about 3 seconds gets a second try with the same pass.
+- **Big pictures go in parts (27 Dec 2026):** a message over 12 KB is sent as `mirror-part`s, and the next part waits until at most about 24 KB is on the line, so the 4-second heartbeat always gets through. Before, the heartbeat waited behind the whole picture (Halacha: 660 KB), the boy's page took the connection for dead after 20 seconds and started again, for ever. The teacher's page says it can join parts in its `present` answer (`mirrorParts`), and joins them in `classroom.js` before anything else sees them.
+- **What a tile may show without a word:** only a picture of the page he is on, with a heartbeat in the last 8.5 seconds, no whole picture still arriving, and a page that says it is recording (`rec` in `tab-state`). Otherwise the tile says "New screen coming · 40%", "N sec behind", "Old picture" or "Reconnecting". A replay that breaks asks for a whole picture at once (`mirror-ctl` with `fresh:true`, at most 3 times).
 - Browser timing test: `e2e-staging/student-screens-latency.spec.ts` (students=8).
+- Reliability and load measurements: `e2e-staging/student-screens-reliability.spec.ts` (students=6 to 15).
 - Canvas games: rrweb samples canvases as pictures (2 per second light, 8 full).
 
 ## Privacy
@@ -74,3 +77,11 @@ Stays. It is for a boy to show something outside sols.tools. A boy who shares hi
 ## When the lesson is gone (23 Dec 2026)
 
 A Student Screens window (second teacher tab) shows the boys of the lesson in the other tab. When that lesson ends, or its tab goes silent for 15 seconds, the window takes the old tiles away and says "Your lesson is not open right now". A quick refresh of the lesson tab (under 12 seconds) keeps the last pictures. The next lesson on the same computer fills the window by itself.
+
+## What is left out of the picture (27 Dec 2026)
+
+A big part of the boy's page that is switched off (`display:none`, over about 8,000 characters) is sent as an empty element: its styles, frames and
+canvases stay, everything else inside stays on his computer. Halacha went from 662 KB to about 40 KB. Changes inside such a part are not sent either.
+When it is switched on, his page sends a fresh picture in place of that change, so the part is never on show empty. If a newer whole picture is ready
+while an older one is still on its way in parts, the older one is dropped (at most twice in a row). Tests: `tests/student-screens-reliability.test.cjs`,
+`e2e/student-screens-hidden-parts.spec.ts` (real recorder and replayer), `e2e-staging/student-screens-reliability.spec.ts` (measures it on staging).

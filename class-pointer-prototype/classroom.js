@@ -419,6 +419,8 @@ function receiveStudent(connection){
       }
       return;
     }
+    // Live Screens: a big picture comes in parts. From here on (other teacher tab, principal, Show to class, his tile) it is one message again.
+    if(message.type==='mirror-part'){if(!member?.presence||presence.get(member.id)!==member)return;message=window.ClassPointerLiveMirror?.join?.(member,message);if(!message)return}
     if(started&&member&&member.admitted)window.ClassPointerTeacherTabs?.fromStudent(member,message);
     if(member?.presence){
       if(presence.get(member.id)!==member)return;
@@ -504,6 +506,7 @@ function noteTabLook(member,message){
   if(visible&&ago){member.lookAt=ago;member.lookExact=true}
   member.lookedAt=visible?Date.now():(since(message.left)||(was===true?Date.now():member.lookedAt||0));
   member.tabVisible=visible;member.closed=message.closed===true;
+  member.recOff=message.rec===false?member.recOff||Date.now():0;   // his page says it is not sending its picture: his tile must not look live
   if(was!==visible||visible&&message.focused===true&&member.tabFocused!==true)window.ClassPointerTeacherTabs?.pushRoster();
   member.tabFocused=message.focused===true;
 }
@@ -515,7 +518,7 @@ function admitPresence(connection,verified,activity,parts){
   // the others), and the Students panel still lists him once.
   if(Array.from(presence.values()).filter(entry=>entry.studentId===studentId).length>=6||presence.size>=120){send(connection,{type:'full'});setTimeout(()=>connection.close(),300);return null}
   const entry={id:'presence:'+connection.peer,presence:true,admitted:true,studentId,name,activity:cleanActivity(activity),connection,connectedAt:Date.now(),parts:parts===true};
-  applyLevel(entry,savedLevel(name));presence.set(entry.id,entry);try{window.B3UsageLog?.join(studentId)}catch{}send(connection,{type:'present'});send(connection,{type:'lesson-tools',level:levelOf(entry)});send(connection,{type:'lesson-marks',points:state.points,strokes:highlightStore.strokes,members:state.members});sendActivityLesson(entry);
+  applyLevel(entry,savedLevel(name));presence.set(entry.id,entry);try{window.B3UsageLog?.join(studentId)}catch{}send(connection,{type:'present',mirrorParts:!!window.ClassPointerLiveMirror?.join});send(connection,{type:'lesson-tools',level:levelOf(entry)});send(connection,{type:'lesson-marks',points:state.points,strokes:highlightStore.strokes,members:state.members});sendActivityLesson(entry);
   sendZones(entry);window.ClassPointerBoards?.studentJoined(entry);window.ClassPointerPresent?.joined();roster();
   return entry;
 }

@@ -16,7 +16,7 @@ const SHOTS = process.env.FTT_STEADY_SHOTS || path.join('staging-results', 'stea
 fs.mkdirSync(SHOTS, { recursive: true });
 const credentials = loadCredentials();
 const teacher = credentials?.adultAccounts.find((a: any) => a.role === 'teacher' && a.classId === 'TEST-ALEF') as any;
-test.skip(!SITE || !teacher?.uid, 'Needs FTT_STEADY_PREVIEW and the staging credentials file.');
+test.skip(!SITE || !teacher?.uid || (!!process.env.CI && !process.env.ACCESS_TOKEN), 'NOT VERIFIED: needs FTT_STEADY_PREVIEW and the staging credentials file.');
 test.setTimeout(600000);
 test.use({ actionTimeout: 60000 });
 

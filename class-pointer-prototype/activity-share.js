@@ -259,7 +259,7 @@
     await loadRetry(new URL('class-pointer-prototype/interactive-view.js?v=20261223-word1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/board-tiles-core.js?v=20261226-style1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/board-pages-core.js?v=20261227-keep1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/student-boards.js?v=20261227-keep1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/student-boards.js?v=20261227-parts2',root).href).catch(()=>{});
     // Save and My files for the student's own whiteboard.
     await loadRetry(new URL('class-pointer-prototype/saved-work-core.js?v=20261215-copy1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/saved-work.js?v=20261227-keep1',root).href).catch(()=>{});
@@ -1338,14 +1338,15 @@
       }catch{}
     }
     // Live Screens (see live-mirror-student.js). Never on the sharing window, the classroom page or the teacher's own presentation view.
-    async function liveMirror(level,conn,slow){
+    let mirrorParts=false;   // the teacher's page can put a picture that comes in parts together again (it says so when it lets him in)
+    async function liveMirror(level,conn,slow,fresh){
       if(level!=='off')step('asked');
       if(persistentShareWindow||presentationView||!conn)return;
       try{
-        if(!window.ClassPointerLiveMirrorStudent){if(level==='off')return;await loadRetry(new URL('class-pointer-prototype/live-mirror-student.js?v=20261224-white1',root).href)}
+        if(!window.ClassPointerLiveMirrorStudent){if(level==='off')return;await loadRetry(new URL('class-pointer-prototype/live-mirror-student.js?v=20261227-small1',root).href)}
         const send=message=>{if(presenceConn===conn&&conn.open){step('picture');conn.send(message)}};
         const alive=max=>{const channel=conn.dataChannel;return !(channel&&channel.bufferedAmount>(max||1000000))};
-        await window.ClassPointerLiveMirrorStudent.ask(level,send,alive,slow);
+        await window.ClassPointerLiveMirrorStudent.ask(level,send,alive,slow,{parts:mirrorParts,line:conn,fresh:fresh===true});
       }catch{}
     }
     // Which of his sols.tools tabs the boy is looking at: the teacher's Student Screens shows that tab on his tile (and "2 tabs open").
@@ -1357,7 +1358,7 @@
     function sendTabState(){
       if(persistentShareWindow||!admitted||!presenceConn?.open)return;
       const now=Date.now();
-      try{presenceConn.send({type:'tab-state',visible:document.visibilityState==='visible',focused:typeof document.hasFocus==='function'&&document.hasFocus(),ago:lookFrom?now-lookFrom:null,left:lookEnd?now-lookEnd:null,closed:window.B3GameGate?.isLocked?.()===true})}catch{}
+      try{presenceConn.send({type:'tab-state',visible:document.visibilityState==='visible',focused:typeof document.hasFocus==='function'&&document.hasFocus(),ago:lookFrom?now-lookFrom:null,left:lookEnd?now-lookEnd:null,closed:window.B3GameGate?.isLocked?.()===true,rec:window.ClassPointerLiveMirrorStudent?.state?.().recording===true})}catch{}
     }
     function looked(){if(tabVisible()){lookFrom=Date.now();lookEnd=0}else if(lookFrom&&!lookEnd)lookEnd=Date.now();sendTabState()}
     if(!persistentShareWindow){
@@ -1507,7 +1508,7 @@
           if(typeof message.type==='string'&&message.type.startsWith('present-')){if(admitted)void presentStudent(message,conn);return}
           // Interactive: the teacher's live activity, shown full screen; only the boy given control can tap it (interactive-view.js).
           if(typeof message.type==='string'&&message.type.startsWith('ia-')){if(admitted)window.ClassPointerInteractiveView?.fromTeacher(message);return}
-          if(message.type==='present'){noteReached(room);admitted=true;connectingSince=0;reportScriptFailures();step('admitted');everConnected=true;presenceDelay=0;presenceFailures=0;classLink('ok','Connected to class (lesson …'+String(room).slice(-4)+')'+(latestSession?.studentScreenSharing===true?' – screen sharing is ON':''));setAsked(false);sendTabState();void presentStudent(null,conn);return}
+          if(message.type==='present'){noteReached(room);admitted=true;connectingSince=0;reportScriptFailures();step('admitted');everConnected=true;presenceDelay=0;presenceFailures=0;classLink('ok','Connected to class (lesson …'+String(room).slice(-4)+')'+(latestSession?.studentScreenSharing===true?' – screen sharing is ON':''));mirrorParts=message.mirrorParts===true;setAsked(false);sendTabState();void presentStudent(null,conn);return}
           if(typeof message.type==='string'&&message.type.startsWith('board-')){
             if(admitted)window.ClassPointerBoards?.fromTeacher(message);
             return;
@@ -1525,7 +1526,7 @@
           if(message.type==='share-quality'){if(admitted&&['light','full','paused'].includes(message.level)){if(stream)applyQuality(message.level);else if(holderState?.open)tell({type:'quality',level:message.level})}return}
           if(message.type==='share-stop'){if(admitted&&holderState?.open)tell({type:'stop'});return}
           // Live Screens: the teacher has the Student Screens grid open and asks this page to stream its own changes (light, full or off).
-          if(message.type==='mirror-ctl'){if(admitted)void liveMirror(message.level,conn,message.slow===true);sendTabState();return}
+          if(message.type==='mirror-ctl'){if(admitted)void liveMirror(message.level,conn,message.slow===true,message.fresh===true).then(sendTabState);sendTabState();return}
           // Ask to share: the teacher asked this boy to share his screen, so his Share My Screen button is shown (see setAsked).
           if(message.type==='share-ask'){if(admitted&&!persistentShareWindow)setAsked(message.on===true);return}
           if(message.type==='removed'){try{sessionStorage.setItem('classPointerRemovedRoom',room)}catch{}if(holderState?.open)tell({type:'stop'});stopPresence();classLink('bad','Can’t connect – your teacher removed you from this lesson.');showRemovedNotice();return}

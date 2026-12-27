@@ -133,7 +133,11 @@
   // resize). When the bar is at its tightest the tag takes two short lines, and in a small window it takes the place of the page's name.
   const CSS='#cpWatchTag{flex:0 0 auto;white-space:nowrap;font:700 12px/1.4 system-ui,sans-serif;color:#172033;background:#fde68a;border-radius:999px;padding:2px 9px}'
     +'.cp-topbar.cp-fit3 #cpWatchTag{white-space:normal;width:82px;box-sizing:border-box;font-size:10.5px;line-height:1.15;text-align:center;border-radius:10px;padding:3px 4px}'
-    +'@media(max-width:1300px){.cp-topbar.cp-fit3:has(#cpWatchTag) .cp-topbar-title h1{display:none}}';
+    +'@media(max-width:1300px){.cp-topbar.cp-fit3:has(#cpWatchTag) .cp-topbar-title h1{display:none}}'
+    // 1024 wide: with Back and Home in the bar too, Full screen was cut off beside the tag (27 Dec 2026). Every button stays, with less empty room in it.
+    +'@media(max-width:1100px){body.teacher-view .cp-topbar.cp-fit3:has(#cpWatchTag) .cp-topbar-btn{padding:2px}'
+    +'body.teacher-view .cp-topbar.cp-fit3:has(#cpWatchTag) .pointer-class-picker select{max-width:96px}'
+    +'.cp-topbar.cp-fit3:has(#cpWatchTag) #b3BackNav .b3-nav-btn{padding:0 5px!important;font-size:12px!important;gap:2px}}';
   let styled=false;
   function refit(){try{window.dispatchEvent(new Event('resize'))}catch{}}
   function showTag(on){

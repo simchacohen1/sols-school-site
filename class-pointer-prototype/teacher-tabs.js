@@ -83,7 +83,7 @@
   }
   function snapshot(){
     const b=B(),out=[];if(!b)return out;
-    const add=(m,presence)=>{if(m&&m.admitted&&m.connection&&m.connection.open)out.push({id:m.id,studentId:m.studentId||'',name:String(m.name||'').slice(0,60),activity:String(m.activity||'').slice(0,40),presence,connectedAt:m.connectedAt||0,rtt:m.rtt||0,weak:m.weak===true,lastPing:m.lastPing||0,lookAt:m.lookAt||0,lookedAt:m.lookedAt||0,lookExact:m.lookExact===true,tabVisible:m.tabVisible,leavingAt:m.leavingAt||0})};
+    const add=(m,presence)=>{if(m&&m.admitted&&m.connection&&m.connection.open)out.push({id:m.id,studentId:m.studentId||'',name:String(m.name||'').slice(0,60),activity:String(m.activity||'').slice(0,40),presence,connectedAt:m.connectedAt||0,rtt:m.rtt||0,weak:m.weak===true,lastPing:m.lastPing||0,lookAt:m.lookAt||0,lookedAt:m.lookedAt||0,lookExact:m.lookExact===true,tabVisible:m.tabVisible,leavingAt:m.leavingAt||0,recOff:m.recOff||0,mirrorIn:m.mirrorIn?{n:m.mirrorIn.n,got:m.mirrorIn.got,since:m.mirrorIn.since,at:m.mirrorIn.at}:null})};
     for(const m of b.members().values())add(m,false);
     if(b.presence)for(const m of b.presence().values())add(m,true);
     return out.slice(0,200);
@@ -133,7 +133,7 @@
       p={id,admitted:true,proxy:true,connection:{open:true,peer:id,close(){},send(msg){if(msg&&SEND_OK(msg.type))post({t:'send',id,msg})}}};
       proxies.set(id,p);
     }
-    Object.assign(p,{studentId:row.studentId,name:row.name,activity:row.activity,presence:row.presence===true,connectedAt:row.connectedAt,rtt:row.rtt,weak:row.weak,lastPing:row.lastPing||0,lookAt:row.lookAt||0,lookedAt:row.lookedAt||0,lookExact:row.lookExact===true,tabVisible:row.tabVisible,leavingAt:row.leavingAt||0});
+    Object.assign(p,{studentId:row.studentId,name:row.name,activity:row.activity,presence:row.presence===true,connectedAt:row.connectedAt,rtt:row.rtt,weak:row.weak,lastPing:row.lastPing||0,lookAt:row.lookAt||0,lookedAt:row.lookedAt||0,lookExact:row.lookExact===true,tabVisible:row.tabVisible,leavingAt:row.leavingAt||0,recOff:row.recOff||0,mirrorIn:row.mirrorIn||null});
     return p;
   }
   function applyRoster(list){

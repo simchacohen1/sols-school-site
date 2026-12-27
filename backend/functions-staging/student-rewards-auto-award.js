@@ -1355,8 +1355,8 @@ async function chayusMeter(req,res,body,action){
   return res.status(result.ok?200:(result.status||400)).json(result.ok?result:{error:result.error});
 }
 
-// Live Chazara (the new Chazara cycle page): 1 point per completed minute of detected speaking, at most
-// chazaraLive.MAX_POINTS_PER_DAY a day (chazara-live-core.cjs holds the rules). The page reports one number per
+// Live Chazara (the new Chazara cycle page): chazaraLive.POINTS_PER_MINUTE (3) points per completed minute of detected
+// speaking, for at most chazaraLive.MAX_MINUTES_PER_DAY minutes a day (chazara-live-core.cjs holds the rules). The page reports one number per
 // session, its counted speaking seconds; no audio is ever sent. Gated by the Chazara tool like the Chazara page.
 // Quick off-switch: studentRewards/settings/chazaraLivePointsEnabled=false.
 async function chazaraLivePoints(req,res,body,action){
@@ -1372,9 +1372,9 @@ async function chazaraLivePoints(req,res,body,action){
   const result=await chazaraLive.report({
     enabled,noRewardRow:!rewardStudentId,store:chayusStore,studentId:practice.studentId,sessionId,
     reportedSeconds:body.countedSeconds,
-    award:({requestId,minute,day})=>awardMilestoneImmediately({
-      requestId,rewardStudentId,studentId:practice.studentId,source:chazaraLive.SOURCE,amount:1,
-      reason:`Chazara — minute ${minute} of reviewing aloud`,
+    award:({requestId,minute,points,day})=>awardMilestoneImmediately({
+      requestId,rewardStudentId,studentId:practice.studentId,source:chazaraLive.SOURCE,amount:points,
+      reason:`Chazara — minute ${minute} of reviewing aloud (${points} points)`,
       record:{chazaraLiveDay:day,chazaraLiveMinute:minute,chazaraLiveSession:sessionId},reviewedBy:'Chazara (automatic)'
     })
   });

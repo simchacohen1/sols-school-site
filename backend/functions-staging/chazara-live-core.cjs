@@ -1,6 +1,10 @@
 'use strict';
-// Live Chazara points: 1 point per completed minute of detected speaking in a session, at most MAX_POINTS_PER_DAY a
-// school day (New York time).
+// Live Chazara points: POINTS_PER_MINUTE (3) points per completed minute of detected speaking in a session, for at
+// most MAX_MINUTES_PER_DAY (20) paid minutes a school day (New York time), so at most MAX_POINTS_PER_DAY (60).
+// Owner, 27 Dec 2026: 3 points a minute (5 minutes = 15). Only the rate changed: the minutes that pay, and every
+// safeguard below, are as before. Each session keeps the points it was really paid (awardedPoints), so minutes paid
+// at 1 point before the change still count as 1 (sessions without awardedPoints are 1 point a minute). Nothing is
+// paid again or topped up for earlier minutes.
 //
 // The boy's own page listens with the Chayus Meter's sound detection and reports ONE number per session: the
 // session's counted speaking seconds so far. It never sends sound. The server does not trust that number blindly,
@@ -9,14 +13,16 @@
 //     can never count more seconds than have really passed since then;
 //   * the day's total can only grow by the real time since the last report (from any tab or session), so two tabs
 //     cannot count double;
-//   * a session counts at most MAX_SESSION_SECONDS, and a day pays at most MAX_POINTS_PER_DAY;
+//   * a session counts at most MAX_SESSION_SECONDS, and a day pays at most MAX_MINUTES_PER_DAY minutes;
 //   * each minute pays once, under a fixed request id (chazaralive_<student>_<day>_<session>_M<n>), and the minute
 //     is claimed in the record before it is paid, so retries, two tabs or a replayed request never pay twice.
 // The points go through Student Rewards like the other automatic awards (a pointRequests entry plus rewardBalance),
 // so teachers see them and can undo them from the normal history.
 const SR = 'studentRewards';
 const SOURCE = 'chazara-live';
-const MAX_POINTS_PER_DAY = 20;
+const POINTS_PER_MINUTE = 3;
+const MAX_MINUTES_PER_DAY = 20;
+const MAX_POINTS_PER_DAY = MAX_MINUTES_PER_DAY * POINTS_PER_MINUTE;
 const MAX_SESSION_SECONDS = 20 * 60 + 30;
 const MAX_SESSION_WALL_MS = 3 * 60 * 60 * 1000;
 const MAX_SESSIONS_PER_DAY = 40;
@@ -33,16 +39,25 @@ const validSession = value => typeof value === 'string' && /^[A-Za-z0-9_-]{6,40}
 const requestIdFor = (studentId, day, sessionId, minute) => `chazaralive_${safeId(studentId)}_${day}_${sessionId}_M${minute}`;
 const dayPath = (studentId, day) => `${SR}/chazaraLive/${safeId(studentId)}/${day}`;
 const round1 = n => Math.round(n * 10) / 10;
-const paidToday = record => Object.values((record && record.sessions) || {}).reduce((sum, s) => sum + Math.max(0, Math.floor(Number(s && s.awardedMinutes) || 0)), 0);
+const whole = v => Math.max(0, Math.floor(Number(v) || 0));
+// Minutes paid today (the daily limit counts these).
+const paidToday = record => Object.values((record && record.sessions) || {}).reduce((sum, s) => sum + whole(s && s.awardedMinutes), 0);
+// Points a session really paid: awardedPoints, or 1 a minute for sessions paid before 27 Dec 2026.
+const sessionPointsOf = s => (s && Number.isFinite(Number(s.awardedPoints)) && s.awardedPoints !== null) ? whole(s.awardedPoints) : whole(s && s.awardedMinutes);
+const pointsToday = record => Object.values((record && record.sessions) || {}).reduce((sum, s) => sum + sessionPointsOf(s), 0);
 
 function summary(record, sessionId) {
   const s = sessionId && record && record.sessions ? record.sessions[sessionId] : null;
   return {
     dayCountedSeconds: round1(Math.max(0, Number(record && record.countedSeconds) || 0)),
-    dayPoints: paidToday(record),
+    dayPoints: pointsToday(record),
+    dayMinutesPaid: paidToday(record),
     maxPoints: MAX_POINTS_PER_DAY,
+    maxMinutes: MAX_MINUTES_PER_DAY,
+    pointsPerMinute: POINTS_PER_MINUTE,
     sessionCountedSeconds: s ? round1(Number(s.countedSeconds) || 0) : 0,
-    sessionPoints: s ? Math.max(0, Math.floor(Number(s.awardedMinutes) || 0)) : 0
+    sessionPoints: sessionPointsOf(s),
+    sessionMinutesPaid: s ? whole(s.awardedMinutes) : 0
   };
 }
 
@@ -70,7 +85,7 @@ async function start({ store, studentId, sessionId, nowMs = Date.now(), enabled 
 
 // Records the session's counted seconds and pays any newly completed minutes.
 //   store.tx(path, fn) -> RTDB-style transaction; store.get(path) -> value
-//   award({requestId, minute, day, sessionId}) -> {ok, newlyAwarded?}   (pays 1 point, idempotent by requestId)
+//   award({requestId, minute, points, day, sessionId}) -> {ok, newlyAwarded?}   (pays `points`, idempotent by requestId)
 // noRewardRow: no Student Rewards row for this boy yet. His time is saved; the minutes wait unpaid and are paid by a
 // later report of the same session once a row exists.
 async function report({ store, award, studentId, sessionId, reportedSeconds, nowMs = Date.now(), enabled = true, noRewardRow = false }) {
@@ -115,20 +130,20 @@ async function report({ store, award, studentId, sessionId, reportedSeconds, now
         const paid = Math.max(0, Math.floor(Number(s.awardedMinutes) || 0));
         const done = Math.floor((Number(s.countedSeconds) || 0) / 60);
         if (paid >= done) { why = 'none'; return cur; }
-        if (paidToday(cur) >= MAX_POINTS_PER_DAY) { why = 'cap'; return cur; }
+        if (paidToday(cur) >= MAX_MINUTES_PER_DAY) { why = 'cap'; return cur; }
         why = ''; minute = paid + 1;
-        return { ...cur, sessions: { ...cur.sessions, [sessionId]: { ...s, awardedMinutes: minute } } };
+        return { ...cur, sessions: { ...cur.sessions, [sessionId]: { ...s, awardedMinutes: minute, awardedPoints: sessionPointsOf(s) + POINTS_PER_MINUTE } } };
       });
       if (why === 'cap') { capped = true; break; }
       if (why || !minute) break;
-      const result = await award({ requestId: requestIdFor(studentId, day, sessionId, minute), minute, day, sessionId });
+      const result = await award({ requestId: requestIdFor(studentId, day, sessionId, minute), minute, points: POINTS_PER_MINUTE, day, sessionId });
       if (!result || !result.ok) {
         awardError = (result && result.error) || 'Could not add the Chazara point.';
         // Give the minute back so the next report pays it.
         await store.tx(path, cur => {
           const s = cur && cur.sessions && cur.sessions[sessionId];
           if (!s || Number(s.awardedMinutes) !== minute) return cur === undefined ? null : cur;
-          return { ...cur, sessions: { ...cur.sessions, [sessionId]: { ...s, awardedMinutes: minute - 1 } } };
+          return { ...cur, sessions: { ...cur.sessions, [sessionId]: { ...s, awardedMinutes: minute - 1, awardedPoints: Math.max(0, sessionPointsOf(s) - POINTS_PER_MINUTE) } } };
         });
         break;
       }
@@ -164,7 +179,7 @@ async function classWeek({ get, students, nowMs = Date.now() }) {
     for (const day of days) {
       const r = rows && rows[day];
       if (!r || typeof r !== 'object') continue;
-      const s = Math.max(0, Number(r.countedSeconds) || 0), p = paidToday(r), n = Object.keys(r.sessions || {}).length;
+      const s = Math.max(0, Number(r.countedSeconds) || 0), p = pointsToday(r), n = Object.keys(r.sessions || {}).length;
       seconds += s; points += p; sessions += n;
       byDay[day] = { minutes: Math.round(s / 6) / 10, points: p, sessions: n };
     }
@@ -187,7 +202,7 @@ async function classWeek({ get, students, nowMs = Date.now() }) {
       reviewsWeek, reviewsTotal, reviewCounts: Object.fromEntries(countKeys.map(k => [k, counts[k]]))
     };
   }));
-  return { days, maxPointsPerDay: MAX_POINTS_PER_DAY, students: out };
+  return { days, maxPointsPerDay: MAX_POINTS_PER_DAY, maxMinutesPerDay: MAX_MINUTES_PER_DAY, pointsPerMinute: POINTS_PER_MINUTE, students: out };
 }
 const SEFER_ORDER = ['Bereishis', 'Shemos', 'Vayikra', 'Bamidbar', 'Devarim'];
 function order(key) {
@@ -195,4 +210,4 @@ function order(key) {
   return m ? SEFER_ORDER.indexOf(m[1]) * 1000000 + Number(m[2]) * 1000 + Number(m[3]) : Infinity;
 }
 
-module.exports = { start, report, classWeek, weekDays, nyDay, requestIdFor, validSession, paidToday, SOURCE, MAX_POINTS_PER_DAY, MAX_SESSION_SECONDS, MAX_SESSIONS_PER_DAY, SLACK_SECONDS };
+module.exports = { start, report, classWeek, weekDays, nyDay, requestIdFor, validSession, paidToday, pointsToday, sessionPointsOf, SOURCE, POINTS_PER_MINUTE, MAX_MINUTES_PER_DAY, MAX_POINTS_PER_DAY, MAX_SESSION_SECONDS, MAX_SESSIONS_PER_DAY, SLACK_SECONDS };

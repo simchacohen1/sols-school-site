@@ -104,7 +104,7 @@ tr.detail td{background:#f7fbff;padding:8px 12px 12px}
  <div class="tableWrap"><table><thead><tr>
   <th data-sort="name">Student</th><th data-sort="size">Pesukim in cycle</th><th data-sort="place">Place in cycle</th><th data-sort="reviews" title="Pesukim he ticked after his sessions (cycle and extra practice). Tap a boy to see each pasuk.">Pesukim reviewed<br><span style="text-transform:none">week · all-time</span></th><th data-sort="minutes">Minutes this week</th><th data-sort="points">Points this week</th><th class="nosort">Sun – Sat (minutes)</th>
  </tr></thead><tbody id="rows"><tr><td colspan="7" class="muted">—</td></tr></tbody></table></div>
- <p class="muted">Minutes are only the time the microphone heard the boy reviewing aloud (short pauses are fine). 1 point per completed minute, up to <span id="cap">20</span> a day. A boy's place moves forward only when he ticks his next pasuk after a session; extra practice does not move it.</p>
+ <p class="muted">Minutes are only the time the microphone heard the boy reviewing aloud (short pauses are fine). <span id="ppm">3 points</span> per completed minute, for up to <span id="capMin">20</span> minutes a day (<span id="cap">60</span> points). A boy's place moves forward only when he ticks his next pasuk after a session; extra practice does not move it.</p>
 </main>
 <script>
 (function(){
@@ -210,7 +210,7 @@ async function loadClass(){
   if(res.status===401||res.status===403)throw new Error("Chazara may not be turned on for this class, or your sign-in expired. Try Refresh.");
   if(!res.ok||!body.ok)throw new Error(body.error||("Error "+res.status));
   data=body;rows=Object.entries(data.students).map(([id,s])=>({id,...s}));
-  $("cap").textContent=data.maxPointsPerDay;
+  $("cap").textContent=data.maxPointsPerDay;{const ppm=Number(data.pointsPerMinute)||1;$("ppm").textContent=ppm===1?"1 point":ppm+" points";$("capMin").textContent=data.maxMinutesPerDay||data.maxPointsPerDay}
   $("weekLabel").textContent="Week of "+long(data.days[0])+" – "+long(data.days[6]);
   summary();draw();
   $("status").textContent=c.name+" — "+rows.filter(r=>r.cycleSize).length+" of "+rows.length+" boys have a Chazara cycle";

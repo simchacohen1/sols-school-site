@@ -6,7 +6,8 @@
  *   posukPractice/chazara/students/<student>/cycle   his cycle (see cycle-core.js). Written by the boy's own page,
  *                                                     under the rule that already lets him write his own Chazara record.
  *   Points: never written here. The page reports one number per session (counted speaking seconds) to the Student
- *   Rewards server ("chazara-live-start" / "chazara-live-report"), which decides and pays 1 point per completed minute.
+ *   Rewards server ("chazara-live-start" / "chazara-live-report"), which decides and pays the points: 3 per completed minute
+ *   (owner, 27 Dec 2026). The page shows the rate the server sends (pointsPerMinute), so it always matches what is paid.
  * Sound never leaves the computer: the microphone feeds only the Chayus Meter's local sound detection.
  */
 (function () {
@@ -15,6 +16,7 @@
   const $ = id => document.getElementById(id);
   const SCREENS = ['loading', 'signedOut', 'start', 'live', 'after', 'pesukim', 'choose'];
   const REPORT_EVERY_MS = 15000;
+  const POINTS_PER_MINUTE = 3;   // until the server says otherwise (its pointsPerMinute); teacher preview uses this
   const state = {
     sid: '', name: '', preview: false, db: null, full: CC.normalize(null), cycle: CC.normalize(null), minutes: 5, extraKey: null,
     mic: null, live: null, lastSession: null, choice: null
@@ -295,7 +297,7 @@
     const live = state.live = {
       sessionId: newSessionId(), minutes, elapsedMs: 0, lastTick: t0, paused: false, pausedBy: '',
       keys: viewKeys(), index: 0, viewed: new Set(), meter: CC.sessionMeter(METER, warm, t0), speak: CC.speakCounter(),
-      points: 0, serverOk: !state.preview, serverMessage: state.preview ? 'Teacher preview: no points are saved.' : '',
+      points: 0, ppm: POINTS_PER_MINUTE, serverOk: !state.preview, serverMessage: state.preview ? 'Teacher preview: no points are saved.' : '',
       capped: false, heardEver: false, reportBusy: false, reportAgain: false, lastReportAt: Date.now(), reportedMinute: 0, finished: false,
       startPromise: Promise.resolve()
     };
@@ -314,6 +316,7 @@
       live.startPromise = server({ action: 'chazara-live-start', sessionId: live.sessionId }).catch(e => ({ ok: false, error: e && e.message }));
       const r = await live.startPromise;
       if (state.live !== live) return;
+      if (r && Number(r.pointsPerMinute) > 0) live.ppm = Number(r.pointsPerMinute);
       if (!r || r.ok === false || r.error) { live.serverOk = false; live.serverMessage = 'Points are not being saved: ' + ((r && r.error) || 'no answer from the server') + '.'; }
       else if (r.paused) { live.serverOk = false; live.serverMessage = 'Chazara points are switched off right now.'; }
       paintLiveFoot();
@@ -400,9 +403,9 @@
     live.lastTick = now;
     const elapsed = live.elapsedMs / 1000;
     $('timer').textContent = CC.clock(elapsed);
-    const pts = live.serverOk ? live.points : Math.floor(counted() / 60);
+    const pts = live.serverOk ? live.points : Math.floor(counted() / 60) * live.ppm;
     $('livePoints').textContent = plural(pts, 'point', 'points');
-    $('nextPoint').textContent = live.capped ? "Today's points limit reached" : 'Next point at ' + CC.clock(CC.nextPointAt(elapsed, counted()));
+    $('nextPoint').textContent = live.capped ? "Today's points limit reached" : (live.ppm > 1 ? 'Next ' + live.ppm + ' points at ' : 'Next point at ') + CC.clock(CC.nextPointAt(elapsed, counted()));
     if (!live.paused && Date.now() - live.lastReportAt > REPORT_EVERY_MS) report();
     if (elapsed >= live.minutes * 60 && !live.ending) finishLive('time');
   }
@@ -422,6 +425,7 @@
       const r = await server({ action: 'chazara-live-report', sessionId: live.sessionId, countedSeconds: Math.round(seconds * 10) / 10 });
       if (r && r.ok) {
         const before = live.points;
+        if (Number(r.pointsPerMinute) > 0) live.ppm = Number(r.pointsPerMinute);
         live.points = Math.max(live.points, Number(r.sessionPoints) || 0);
         live.reportedMinute = Math.max(live.reportedMinute, Math.floor(seconds / 60));
         live.capped = !!r.capped;
@@ -492,7 +496,7 @@
       }
     }
     $('finishBtn').disabled = false;
-    state.lastSession = { elapsed: live.elapsedMs / 1000, counted: seconds, points: live.serverOk ? live.points : (state.preview ? Math.floor(seconds / 60) : live.points), serverOk: live.serverOk, heard: live.heardEver || seconds > 0, message: live.serverMessage, viewed: [...live.viewed], keys: live.keys.slice(), shown: state.view === 'one' ? live.keys[live.index] : null, timeUp: why === 'time' };
+    state.lastSession = { elapsed: live.elapsedMs / 1000, counted: seconds, points: live.serverOk ? live.points : (state.preview ? Math.floor(seconds / 60) * live.ppm : live.points), ppm: live.ppm, serverOk: live.serverOk, heard: live.heardEver || seconds > 0, message: live.serverMessage, viewed: [...live.viewed], keys: live.keys.slice(), shown: state.view === 'one' ? live.keys[live.index] : null, timeUp: why === 'time' };
     state.live = null;
     openAfter();
   }
@@ -510,7 +514,7 @@
     $('sumSound').classList.toggle('none', !heard);
     $('sumSoundText').textContent = heard ? 'Sound detected' : 'No sound detected';
     $('sumPoints').textContent = plural(s.points, 'point', 'points') + ' earned';
-    $('sumNote').textContent = state.preview ? 'Teacher preview: no points are saved.' : s.serverOk ? '(one point per completed minute)' : (s.message || 'Points could not be saved this time.');
+    $('sumNote').textContent = state.preview ? 'Teacher preview: no points are saved.' : s.serverOk ? '(' + plural(s.ppm || POINTS_PER_MINUTE, 'point', 'points') + ' per completed minute)' : (s.message || 'Points could not be saved this time.');
     const list = $('reviewList'); list.innerHTML = '';
     // The pesukim he had in front of him during the session (still listed if his cycle changed on another computer meanwhile).
     const keys = (s.keys && s.keys.length ? s.keys : viewKeys()).filter(k => CC.parseKey(k));

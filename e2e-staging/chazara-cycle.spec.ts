@@ -4,9 +4,10 @@ import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
 
 // The new Chazara (cycle) page, chazara-cycle/index.html, on a staging preview with fictional accounts and the run's OWN temporary class.
-// Two boys each build their own cycle in My pesukim (any order, kept in Torah order), run a short live session with a fake
-// microphone, then "Which pesukim did you review?" (first and last pasuk, prefilled): saving from his place moves the place;
-// at the end of the cycle it starts again. The teacher report lists each boy. The tool is closed when the class has no grant.
+// Owner, 27 Dec 2026: the teacher chooses the perakim and pesukim the class learned; every boy's list fills itself (no "I know
+// this"). In a live session, Next saves his place right away (no mic check: review progress is not points) (a reload resumes there); there is nothing to tick
+// afterwards. The teacher report shows the list size, each boy's place, minutes, points and his sessions. A class with
+// nothing chosen says so. The tool is closed when the class has no grant. Key screens at 1366x768 and 1920x1080.
 // Run the workflow with -f students=3: boy 1 is Test Student A3, so the run's class needs three boys (A1, A2, A3).
 //   FTT_CHAZARA_CYCLE_PREVIEW = the preview address, FTT_CHAZARA_CYCLE_CLASS = the temporary class (TEST-...).
 // Points and the teacher report need the staging studentRewardsAutoAward function with the chazara-live actions; until it has
@@ -27,6 +28,7 @@ const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher'
 const PAGE = '/chazara-cycle/index.html';
 const FUNCTION = 'https://us-central1-fun-torah-tools-staging.cloudfunctions.net/studentRewardsAutoAward';
 const GRANT = (c: string) => 'b3Games/workspaces/b3-2026/classes/' + c + '/toolGrants/chazara';
+const CHOICE = (c: string) => 'b3Games/workspaces/b3-2026/classes/' + c + '/access/chazaraPerakim';
 
 let n = 0;
 const shot = async (page: Page, name: string) => { n += 1; await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
@@ -81,22 +83,37 @@ const callServer = (page: Page, body: Record<string, unknown>) => page.evaluate(
   return { status: r.status, data: await r.json().catch(() => ({})) as any };
 }, { url: FUNCTION, b: body });
 
+// How many Chazara payments (pointRequests chazaralive_<boy>_<today>_...) this boy has today. The owner may read these.
+async function chazaraPayments(page: Page) {
+  const sid = await page.evaluate(async () => (await (window as any).firebase.auth().currentUser.getIdTokenResult()).claims.b3StudentId);
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const pre = 'chazaralive_' + sid + '_' + day + '_';
+  return owner.evaluate(pre => (window as any).firebase.database().ref('studentRewards/pointRequests').orderByKey().startAt(pre).endAt(pre + '\uf8ff').once('value').then((s: any) => Object.keys(s.val() || {}).length), pre);
+}
 async function openPage(page: Page) {
   await page.goto(SITE + PAGE, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#start')).toBeVisible({ timeout: 45000 });
 }
-async function addPesukim(page: Page, pesukim: number[]) {
-  await page.locator('#myPesukimBtn').click();
-  await expect(page.locator('#pesukim')).toBeVisible();
-  await page.locator('#seferPick').selectOption('Bereishis');
-  await page.locator('#perekPick').selectOption('1');
-  await expect(page.locator('#pesukimList .prow').nth(30)).toBeVisible({ timeout: 45000 });
-  // Full Hebrew with nekudos (the first pasuk starts with בְּרֵאשִׁית).
-  await expect(page.locator('#pesukimList .prow').first().locator('.hebrew')).toHaveText(/[א-ת][ְ-ּ]/);
-  for (const p of pesukim) await page.locator('#pesukimList .prow').nth(p - 1).locator('.know').click();
+// Every key screen at a laptop and a big screen (owner: test at 1366x768 and 1920x1080).
+async function shot2(page: Page, name: string) {
+  await shot(page, name + '-1366x768');
+  await page.setViewportSize({ width: 1920, height: 1080 }); await page.waitForTimeout(600);
+  await shot(page, name + '-1920x1080');
+  await page.setViewportSize({ width: 1366, height: 768 }); await page.waitForTimeout(300);
+}
+async function openTeacherReport(teacher: Page) {
+  await teacher.goto(SITE + '/chazara-cycle/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' });
+  const sel = teacher.getByLabel('Choose a class');
+  await sel.or(teacher.locator('#classTabs button')).first().waitFor({ timeout: 45000 });
+  if (await sel.isVisible()) {
+    await sel.selectOption(CLASS, { timeout: 15000 });
+    await teacher.getByRole('button', { name: 'Open this class' }).click();
+  }
+  await expect(teacher.locator('#classTabs button.on')).toHaveAttribute('data-c', CLASS, { timeout: 45000 });
+  await expect(teacher.locator('html')).not.toHaveClass(/b3-loading/, { timeout: 20000 });
 }
 
-let boy1: Page, boy2: Page, owner: Page;
+let boy1: Page, boy2: Page, owner: Page, teacher: Page;
 let serverReady = false;
 
 test.describe.configure({ mode: 'serial' });
@@ -107,6 +124,7 @@ test.beforeAll(async ({ browser }) => {
   owner = await newPage(browser);
   await signInAdult(owner, ownerAccount!, SITE);
   await owner.evaluate(p => (window as any).firebase.database().ref(p).set(true), GRANT(CLASS));
+  await owner.evaluate(p => (window as any).firebase.database().ref(p).remove(), CHOICE(CLASS));   // nothing chosen yet
   boy1 = await newPage(browser, true); boy2 = await newPage(browser, true);
   await signInStudent(boy1, boys[0]); await signInStudent(boy2, boys[1]);
   await openPage(boy1); await clearCycle(boy1);
@@ -119,248 +137,213 @@ test.beforeAll(async ({ browser }) => {
 
 test.afterAll(async () => {
   for (const p of [boy1, boy2]) { if (p) await clearCycle(p).catch(() => undefined); }
+  if (owner) await owner.evaluate(p => (window as any).firebase.database().ref(p).remove(), CHOICE(CLASS)).catch(() => undefined);
   for (const c of contexts) await c.close().catch(() => undefined);
 });
 
-test('boy 1: My pesukim in any order, kept in Torah order, place starts at the first pasuk (0 of 3 reviewed)', async () => {
+test('nothing chosen yet: the boy is told plainly, and cannot start', async () => {
   await boy1.reload(); await expect(boy1.locator('#start')).toBeVisible({ timeout: 45000 });
   await expect(boy1.locator('#startPlace')).toHaveText('My cycle is empty');
-  // An empty cycle cannot start: no Start button, "Add pesukim to your cycle first" and a way to My pesukim.
   await expect(boy1.locator('#startBtn')).toBeHidden();
-  await expect(boy1.locator('#emptyStart')).toContainText('Add pesukim to your cycle first');
-  await expect(boy1.locator('#emptyToPesukim')).toBeVisible();
-  await shot(boy1, 'boy1-start-empty-cycle');
-  await addPesukim(boy1, [3, 1, 2]);
-  await expect(boy1.locator('#cycleCount')).toHaveText('📘 3 pesukim in my cycle');
-  // Hebrew pickers, and the pasuk numbers in Hebrew letters on the right of each pasuk.
-  await expect(boy1.locator('#seferPick option:checked')).toHaveText('בראשית');
-  await expect(boy1.locator('#perekPick option:checked')).toHaveText('א׳');
-  await expect(boy1.locator('#pesukimList .prow').nth(2).locator('.pnum b')).toHaveText('ג׳');
-  await shot(boy1, 'boy1-my-pesukim-added-3');
-  await boy1.locator('#pesukimDone').click();
-  await expect(boy1.locator('#startPlace')).toHaveText('My cycle · 0 of 3');
-  await expect(boy1.locator('#startAtRef')).toHaveText('פרק א׳ פסוק א׳');
-  await expect(boy1.locator('#startBtn')).toBeVisible();
-  const saved = await readCycle(boy1);
-  expect(Object.keys(saved.items).sort()).toEqual(['Bereishis_1_1', 'Bereishis_1_2', 'Bereishis_1_3']);
-  // Saved in his database place, and it survives a reload.
-  await boy1.reload(); await expect(boy1.locator('#startPlace')).toHaveText('My cycle · 0 of 3', { timeout: 45000 });
+  await expect(boy1.locator('#emptyStart')).toContainText('Nothing to review yet. Your teacher will choose the pesukim you learned in class.');
+  await expect(boy1.locator('#emptyToPesukim')).toHaveCount(0);
+  await shot2(boy1, 'boy1-start-nothing-chosen-yet');
 });
 
-test('boy 1: mic check, live session with the next pasuk large, points by the server', async () => {
-  await expect(boy1.locator('#startBtn')).toBeDisabled();
-  await boy1.locator('#micTitle').click();   // anywhere on the big mic bar
+test('teacher: Choose pesukim — perek א׳ pesukim 1–5 (typed) and perek ב׳ pasuk 1 (tapped)', async ({ browser }) => {
+  teacher = await newPage(browser);
+  await signInAdult(teacher, teacherAccount!, SITE);
+  await openTeacherReport(teacher);
+  await expect(teacher.locator('#choiceLabel')).toHaveText('Nothing chosen yet');
+  await teacher.locator('#choiceBtn').click();
+  await expect(teacher.locator('#choiceDlg')).toBeVisible();
+  await expect(teacher.locator('#choiceTitle')).toHaveText('What did the class learn?');
+  await teacher.locator('#choiceSefer').selectOption('Bereishis');
+  await teacher.locator('#choiceGrid button', { hasText: /^א׳$/ }).click();
+  await teacher.locator('#choiceGrid button', { hasText: /^ב׳$/ }).click();
+  // Perek א׳: typed range.
+  await teacher.locator('#choicePesRows input[data-n="1"]').fill('1-5');
+  await teacher.locator('#choicePesRows input[data-n="1"]').press('Tab');
+  await expect(teacher.locator('#choicePesRows')).toContainText('5 of 31 pesukim');
+  // Perek ב׳: tap the numbers. All 25 start on; tap ב׳..כ״ה off is long, so type 1 then check the grid shows only א׳ on.
+  await teacher.locator('#choicePesRows button.tap[data-n="2"]').click();
+  await expect(teacher.locator('#choicePesRows .pesgrid[data-n="2"] button.on')).toHaveCount(25);
+  await teacher.locator('#choicePesRows input[data-n="2"]').fill('1-2');
+  await teacher.locator('#choicePesRows input[data-n="2"]').press('Tab');
+  await expect(teacher.locator('#choicePesRows .pesgrid[data-n="2"] button.on')).toHaveCount(2);
+  await teacher.locator('#choicePesRows .pesgrid[data-n="2"] button', { hasText: /^ב׳$/ }).click();   // tap pasuk 2 off
+  await expect(teacher.locator('#choicePesRows .pesgrid[data-n="2"] button.on')).toHaveCount(1);
+  await expect(teacher.locator('#choicePesRows input[data-n="2"]')).toHaveValue('1');
+  await shot2(teacher, 'teacher-choose-pesukim-learned');
+  await teacher.locator('#choiceSave').click();
+  await expect(teacher.locator('#choiceDlg')).toBeHidden();
+  await expect(teacher.locator('#choiceLabel')).toHaveText('בראשית א׳ (א׳–ה׳), ב׳ (א׳)');
+  const saved = await owner.evaluate(p => (window as any).firebase.database().ref(p).once('value').then((s: any) => s.val()), CHOICE(CLASS));
+  expect(saved.perakim).toEqual({ p1: true, p2: true });
+  expect(saved.taught).toEqual({ p1: '1-5', p2: '1' });
+  await shot2(teacher, 'teacher-pesukim-saved');
+});
+
+test('boy 1: his list filled itself (6 pesukim), nothing to tick, starts at the first', async () => {
+  await expect(boy1.locator('#startPlace')).toHaveText('My cycle · 0 of 6', { timeout: 30000 });   // live, no reload
+  await expect(boy1.locator('#startAtRef')).toHaveText('פרק א׳ פסוק א׳');
+  await expect(boy1.locator('#startBtn')).toBeVisible();
+  await shot2(boy1, 'boy1-start-list-filled-itself');
+  await boy1.locator('#myPesukimBtn').click();
+  await expect(boy1.locator('#perekChips .perek-tab')).toHaveText(['בראשית פרק א׳', 'בראשית פרק ב׳']);
+  await expect(boy1.locator('#perekChips .perek-tab.on')).toHaveText('בראשית פרק ב׳');   // the class is on ב׳ now
+  await expect(boy1.locator('#pesukimList .prow')).toHaveCount(1, { timeout: 45000 });
+  await boy1.locator('#perekChips .perek-tab', { hasText: 'א׳' }).click();
+  await expect(boy1.locator('#pesukimList .prow')).toHaveCount(5, { timeout: 45000 });
+  await expect(boy1.locator('#pesukimList .prow').first().locator('.hebrew')).toHaveText(/[א-ת][ְ-ּ]/);
+  await expect(boy1.locator('#pesukimList .prow.here .pnum b')).toHaveText('א׳');
+  await expect(boy1.locator('#pesukimList .know')).toHaveCount(0);
+  // Every row is laid out alike: the Hebrew fills most of the row (not squeezed into the narrow tag column).
+  const share = await boy1.locator('#pesukimList .prow').evaluateAll(rows => rows.map(r => r.querySelector('.hebrew')!.getBoundingClientRect().width / r.getBoundingClientRect().width));
+  expect(Math.min(...share), 'Hebrew width share in every row: ' + share.map(x => x.toFixed(2)).join(' ')).toBeGreaterThan(0.5);
+  await expect(boy1.locator('#teacherChoice')).toContainText('בראשית א׳ (א׳–ה׳), ב׳ (א׳)');
+  await shot2(boy1, 'boy1-my-pesukim-filled-nothing-to-tick');
+  await boy1.locator('#pesukimDone').click();
+  // Nothing was written into his record just for being shown.
+  expect(await readCycle(boy1)).toBeNull();
+});
+
+test('boy 1: live session — reads, presses Next, his place is saved; points by the server; a reload resumes', async () => {
+  await boy1.locator('#micTitle').click();
   await expect(boy1.locator('#micTitle')).toHaveText('Mic is on ✓', { timeout: 20000 });
   await boy1.locator('#minuteButtons .chip', { hasText: '2 minutes' }).click();
-  await shot(boy1, 'boy1-start-mic-on-2-minutes');
   await boy1.locator('#startBtn').click();
   await expect(boy1.locator('#live')).toBeVisible();
+  if (await boy1.locator('#viewOne').getAttribute('aria-pressed') !== 'true') await boy1.locator('#viewOne').click();
   await expect(boy1.locator('#liveRef')).toContainText('פרק א׳ פסוק א׳');
   await expect(boy1.locator('#listen')).toHaveAttribute('data-heard', '1', { timeout: 30000 });
-  await shot(boy1, 'boy1-live-sound-detected');
+  await shot2(boy1, 'boy1-live-reading-pasuk-1');
+  await boy1.locator('#nextPasuk').click();   // no waiting: moving forward is his review (owner, 27 Dec 2026)
+  await expect(boy1.locator('#livePlace')).toHaveText('My cycle · 1 of 6 reviewed this round', { timeout: 20000 });
+  await expect.poll(async () => (await readCycle(boy1))?.next, { timeout: 20000 }).toBe('Bereishis_1_2');
+  await boy1.locator('#nextPasuk').click();   // no waiting: moving forward is his review (owner, 27 Dec 2026)
+  await expect(boy1.locator('#livePlace')).toHaveText('My cycle · 2 of 6 reviewed this round', { timeout: 20000 });
+  // Back and forward again: nothing more is saved or counted.
+  await boy1.locator('#prevPasuk').click(); await boy1.locator('#nextPasuk').click();
+  await expect(boy1.locator('#liveRef')).toContainText('פרק א׳ פסוק ג׳');
+  await expect(boy1.locator('#livePlace')).toHaveText('My cycle · 2 of 6 reviewed this round');
+  await boy1.locator('#viewMany').click();
+  await expect(boy1.locator('#liveMany .mrow.cur .mref')).toContainText('פרק א׳ פסוק ג׳');
+  await shot2(boy1, 'boy1-live-many-pesukim-marked-row');
+  await boy1.locator('#viewOne').click();
   if (serverReady) {
-    // Two minutes of nonstop (fake) speaking must pay exactly 2 points, through the server (the page never writes points).
+    // Two minutes of nonstop (fake) speaking pays exactly 6 points through the server: 3 a minute, live since 27 Dec 2026
+    // (#1568). This work must not change that.
     await expect(boy1.locator('#after')).toBeVisible({ timeout: 200000 });
-    await expect(boy1.locator('#sumPoints')).toHaveText(/^2 points earned$/, { timeout: 30000 });
-    await shot(boy1, 'boy1-after-session-points-from-server');
+    await expect(boy1.locator('#sumPoints')).toHaveText('6 points earned', { timeout: 30000 });
+    await expect(boy1.locator('#sumNote')).toHaveText('(3 points per completed minute)');
   } else {
-    test.info().annotations.push({ type: 'NOT VERIFIED', description: 'Points: the staging studentRewardsAutoAward function does not have the chazara-live actions yet (needs the staging function deploy).' });
+    test.info().annotations.push({ type: 'NOT VERIFIED', description: 'Points: the staging studentRewardsAutoAward function does not have the chazara-live actions.' });
     await boy1.waitForTimeout(5000);
     await boy1.locator('#finishBtn').click();
     await expect(boy1.locator('#after')).toBeVisible();
   }
   await expect(boy1.locator('#sumSoundText')).toHaveText('Sound detected');
-});
-
-test('boy 1: first and last pasuk are prefilled; saving his one pasuk moves his place', async () => {
-  await expect(boy1.locator('#reviewList .pbox')).toHaveCount(3);
-  await expect(boy1.locator('#reviewList .pbox').first().locator('.pbox-num')).toHaveText('א׳');
-  await expect(boy1.locator('#rangeFirstRef')).toHaveText('פרק א׳ פסוק א׳');
-  await expect(boy1.locator('#rangeLastRef')).toHaveText('פרק א׳ פסוק א׳');
-  await expect(boy1.locator('#saveReviewed')).toHaveText('Save 1 pasuk ›');
-  expect(await boy1.evaluate(() => document.querySelector('.save-row + .muted')!.getBoundingClientRect().top - document.getElementById('saveReviewed')!.getBoundingClientRect().bottom), 'gap under Save').toBeGreaterThanOrEqual(6);
-  await shot(boy1, 'boy1-which-pesukim-first-and-last-prefilled');
-  await boy1.locator('#saveReviewed').click();
-  await expect(boy1.locator('#start')).toBeVisible();
-  await expect(boy1.locator('#startPlace')).toHaveText('My cycle · 1 of 3');
-  await expect(boy1.locator('#startAtRef')).toHaveText('פרק א׳ פסוק ב׳');
-  await expect(boy1.locator('#notice')).toContainText('moved forward 1 pasuk');
-  // One pasuk counted once: his totals at the top of the page.
-  await expect(boy1.locator('#reviewStats')).toHaveText('📖 Pesukim reviewed: 1 this week · 1 all-time');
-  expect(await boy1.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById('reviewStats')!); return document.querySelector('.cycle-text')!.getBoundingClientRect().right - r.getBoundingClientRect().right; }), 'review totals end before the divider').toBeGreaterThanOrEqual(4);
-  await shot(boy1, 'boy1-start-place-moved-1-of-3');
-  const saved = await readCycle(boy1);
-  expect(saved.next).toBe('Bereishis_1_2');
-  expect(saved.started).toBe(true);
-  // He can change where he starts: Change, tap Pasuk ג, and his saved place moves there.
-  await boy1.locator('#changeStart').click();
-  await expect(boy1.locator('#chooseTitle')).toHaveText('Where do you want to start?');
-  await boy1.locator('#chooseList .pbox').nth(2).click();
+  await expect(boy1.locator('#reviewedTitle')).toHaveText('📖 You went through 2 pesukim');
+  await expect(boy1.locator('#reviewList .done-chip')).toHaveText(['פרק א׳ פסוק א׳', 'פרק א׳ פסוק ב׳']);
+  // He was still on ג׳ when the time ran out: not counted (he did not move on from it), no question; he starts there next time.
+  await expect(boy1.locator('#lastPasukRow')).toHaveCount(0);
+  await expect(boy1.locator('#afterNext')).toContainText('פרק א׳ פסוק ג׳');
+  await shot2(boy1, 'boy1-summary-2-pesukim-saved');
+  await boy1.locator('#afterDone').click();
+  await expect(boy1.locator('#startPlace')).toHaveText('My cycle · 2 of 6');
+  await expect(boy1.locator('#reviewStats')).toHaveText('📖 Pesukim reviewed: 2 this week · 2 all-time');
+  // A reload starts at the next pasuk.
+  await openPage(boy1);
+  await expect(boy1.locator('#startPlace')).toHaveText('My cycle · 2 of 6', { timeout: 30000 });
   await expect(boy1.locator('#startAtRef')).toHaveText('פרק א׳ פסוק ג׳');
-  await expect(boy1.locator('#startPlace')).toHaveText('My cycle · 2 of 3');
-  await shot(boy1, 'boy1-start-changed-to-pasuk-3');
-  expect((await readCycle(boy1)).next).toBe('Bereishis_1_3');
+  const saved = await readCycle(boy1);
+  expect(saved.next).toBe('Bereishis_1_3');
+  expect(Object.keys(saved.items).sort(), 'only his own pesukim saved, not the whole list').toEqual(['Bereishis_1_1', 'Bereishis_1_2', 'Bereishis_1_3']);
+  const sessions = Object.values(saved.sessions || {}) as any[];
+  expect(sessions.length).toBe(1);
+  expect(sessions[0].keys).toEqual(['Bereishis_1_1', 'Bereishis_1_2']);
+  expect(sessions[0].secs).toBeGreaterThan(100);
+  await shot2(boy1, 'boy1-reload-resumes-at-pasuk-3');
 });
 
-test('boy 2: his own cycle; at the end of the cycle it starts again', async () => {
-  await boy2.reload(); await expect(boy2.locator('#start')).toBeVisible({ timeout: 45000 });
-  await expect(boy2.locator('#startPlace')).toHaveText('My cycle is empty');
-  await addPesukim(boy2, [5]);
-  await boy2.locator('#pesukimDone').click();
-  await expect(boy2.locator('#startPlace')).toHaveText('My cycle · 0 of 1');
-  await boy2.locator('#micBtn').click();
-  await expect(boy2.locator('#micTitle')).toHaveText('Mic is on ✓', { timeout: 20000 });
-  await boy2.locator('#minuteButtons .chip', { hasText: '2 minutes' }).click();
-  await boy2.locator('#startBtn').click();
-  await expect(boy2.locator('#liveRef')).toContainText('פרק א׳ פסוק ה׳');
-  await expect(boy2.locator('#listen')).toHaveAttribute('data-heard', '1', { timeout: 30000 });
-  await boy2.waitForTimeout(3000);
-  await boy2.locator('#finishBtn').click();
-  await expect(boy2.locator('#after')).toBeVisible();
-  await expect(boy2.locator('#saveReviewed')).toHaveText('Save 1 pasuk ›');
-  await boy2.locator('#saveReviewed').click();
-  await expect(boy2.locator('#notice')).toContainText(/start|again|round/i);
-  await expect(boy2.locator('#startPlace')).toHaveText('My cycle · 0 of 1');
-  await shot(boy2, 'boy2-cycle-finished-starts-again');
-  // Boy 1's cycle was not touched by boy 2 (still where he chose to start: 2 of 3).
-  await boy1.reload(); await expect(boy1.locator('#startPlace')).toHaveText('My cycle · 2 of 3', { timeout: 45000 });
-});
-
-test('boy 2: the mic is on but he says nothing for a whole minute: no points, his place stays', async () => {
+test('boy 2: silent for a whole minute but presses Next once: his review progress counts, and he earns no points', async () => {
   test.skip(!serverReady, 'NOT VERIFIED: the staging server does not have the chazara-live actions');
-  await boy2.reload(); await expect(boy2.locator('#startPlace')).toHaveText('My cycle · 0 of 1', { timeout: 45000 });
+  await boy2.reload(); await expect(boy2.locator('#startPlace')).toHaveText('My cycle · 0 of 6', { timeout: 45000 });
   await boy2.evaluate(() => { (window as any).__silentBoy = true; });
+  const paymentsBefore = await chazaraPayments(boy2);
   await boy2.locator('#micBtn').click();
   await expect(boy2.locator('#micTitle')).toHaveText('Mic is on ✓', { timeout: 20000 });
   await boy2.locator('#minuteButtons .chip', { hasText: /^1 minute/ }).click();
   await boy2.locator('#startBtn').click();
+  await expect(boy2.locator('#live')).toBeVisible();
+  await boy2.locator('#nextPasuk').click();   // review progress is not points: moving forward counts, with or without sound
   await expect(boy2.locator('#after')).toBeVisible({ timeout: 120000 });
   await expect(boy2.locator('#sumTime')).toHaveText('01:00');
   await expect(boy2.locator('#sumSoundText')).toHaveText('No sound detected');
   await expect(boy2.locator('#sumPoints')).toHaveText('0 points earned');
-  await shot(boy2, 'boy2-silent-minute-no-points');
-  // He reviewed nothing: "I didn't review any" saves no pasuk (nothing is counted just from the prefilled pasuk).
-  await boy2.locator('#noneReviewed').click();
-  await boy2.locator('#confirmYes').click();
-  await expect(boy2.locator('#startPlace')).toHaveText('My cycle · 0 of 1');
+  await expect(boy2.locator('#reviewedTitle')).toHaveText('📖 You went through 1 pasuk');
+  await expect(boy2.locator('#reviewList .done-chip')).toHaveText(['פרק א׳ פסוק א׳']);
+  await shot2(boy2, 'boy2-silent-minute-progress-counts-no-points');
+  await boy2.locator('#afterDone').click();
+  await expect(boy2.locator('#startPlace')).toHaveText('My cycle · 1 of 6');
+  // The server paid him nothing for the silent minute: no new payment record (owner-readable pointRequests).
+  expect(await chazaraPayments(boy2), 'no new Chazara payment for the silent minute').toBe(paymentsBefore);
 });
 
-test('teacher report: each boy\'s cycle size, place, minutes and points this week', async ({ browser }) => {
-  const teacher = await newPage(browser);
-  await signInAdult(teacher, teacherAccount!, SITE);
-  await teacher.goto(SITE + '/chazara-cycle/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' });
-  // "Which class?" (class-confirm-gate): pick our temporary class and open it.
-  const sel = teacher.getByLabel('Choose a class');
-  await sel.or(teacher.locator('#classTabs button')).first().waitFor({ timeout: 45000 });
-  if (await sel.isVisible()) {
-    const options = await sel.locator('option').evaluateAll(os => os.map(o => (o as HTMLOptionElement).value + '=' + o.textContent));
-    console.log('Which class? options:', options.join(' | '));
-    await sel.selectOption(CLASS, { timeout: 15000 });
-    await teacher.getByRole('button', { name: 'Open this class' }).click();
-  }
-  await expect(teacher.locator('#classTabs button.on')).toHaveAttribute('data-c', CLASS, { timeout: 45000 });
-  await expect(teacher.locator('html')).not.toHaveClass(/b3-loading/, { timeout: 20000 });
-  await shot(teacher, 'teacher-report-class-chosen');
+test('teacher report: list size from what the class learned, each boy\'s place, minutes, points and sessions', async () => {
+  await openTeacherReport(teacher);
   if (!serverReady) {
-    test.info().annotations.push({ type: 'NOT VERIFIED', description: 'Teacher report: the staging function does not have the chazara-live-class-week action yet.' });
-    await shot(teacher, 'teacher-report-server-not-deployed');
+    test.info().annotations.push({ type: 'NOT VERIFIED', description: 'Teacher report: the staging function does not have the chazara-live-class-week action.' });
     return;
   }
-  const row1 = teacher.locator('#rows tr', { hasText: boys[0].name });
+  const row1 = teacher.locator('#rows tr.boy', { hasText: boys[0].name });
   await expect(row1).toBeVisible({ timeout: 45000 });
-  await expect(row1).toContainText('3');
-  await expect(row1).toContainText('2 of 3');
-  await expect(teacher.locator('#rows tr', { hasText: boys[1].name })).toContainText('0 of 1');
-  // The teacher really sees it: the page's loading cover is gone, and the row shows minutes and points from the server.
-  await expect(teacher.locator('html')).not.toHaveClass(/b3-loading/, { timeout: 20000 });
-  await expect(row1.locator('td').nth(4)).toContainText(/[1-9]/);   // minutes this week
-  await expect(row1.locator('td').nth(5)).toContainText(/[1-9]/);   // points this week
-  if ((await row1.locator('td').nth(3).innerText()).trim() === '—') {
-    test.info().annotations.push({ type: 'NOT VERIFIED', description: 'Teacher report review counts: the staging function does not send them yet (needs the updated studentRewardsAutoAward on staging).' });
-  } else {
-  await expect(row1.locator('td').nth(3)).toHaveText('1 · 1');      // pesukim reviewed: this week · all-time (first = last = א׳)
-  // Tap the boy: how many times he reviewed each pasuk.
+  await expect(row1.locator('td').nth(1)).toHaveText('6');
+  await expect(row1).toContainText('2 of 6');
+  const row2 = teacher.locator('#rows tr.boy', { hasText: boys[1].name });
+  await expect(row2).toContainText('1 of 6');   // the silent boy's Next counted as progress
+  await expect(row2.locator('td').nth(5)).toHaveText('⭐ 0');   // and the server gave him no points
+  await expect(row1.locator('td').nth(4)).toContainText(/[1-9]/);   // minutes this week (server)
+  await expect(row1.locator('td').nth(5)).toContainText(/[1-9]/);   // points this week (server)
+  await expect(row1.locator('td').nth(3)).toHaveText('2 · 2');
+  // Bird's-eye tiles (owner, 27 Dec 2026): progress and speaking are counted apart. Boy 1 spoke 2 minutes and moved through
+  // 2 pesukim (6 points); boy 2 was silent and moved through 1 pasuk (0 points). So 2 boys moved, 3 pesukim, 2 mic-heard
+  // minutes from 1 boy, 6 points.
+  await expect(teacher.locator('#statMoved')).toContainText('2Boys who moved through pesukim this week');
+  await expect(teacher.locator('#statPesukim')).toContainText('3Pesukim moved through with Next this week');
+  await expect(teacher.locator('#statHeard')).toContainText('2Mic-heard minutes this week · 1 boy');
+  await expect(teacher.locator('#statPoints')).toContainText('⭐ 6');
+  // The whole table fits at 1366 wide: no side-scrolling to reach Fri/Sat.
+  expect(await teacher.locator('.tableWrap').evaluate(e => e.scrollWidth - e.clientWidth), 'class report table fits without side-scrolling').toBeLessThanOrEqual(1);
   await row1.click();
   const detail = teacher.locator('#rows tr.detail');
-  await expect(detail).toContainText('פרק א׳ פסוק א׳');
-  await expect(detail.locator('.chip')).toHaveCount(1);
-  await expect(detail.locator('.chip i').first()).toHaveText('×1');
-  await shot(teacher, 'teacher-report-review-counts');
-  }
-  await shot(teacher, 'teacher-report-two-boys');
+  await expect(detail.locator('.chip')).toHaveCount(2);
+  // His sessions: date and time, time on the timer, minutes heard, and the pesukim he went through.
+  await expect(detail.locator('.sess .s')).toHaveCount(1, { timeout: 20000 });
+  await expect(detail.locator('.sess .s')).toContainText('2 pesukim');
+  await expect(detail.locator('.sess .s .r')).toHaveText('פרק א׳ פסוק א׳ – פרק א׳ פסוק ב׳');
+  await expect(detail.locator('.sess .s')).toContainText('on the timer');
+  await shot2(teacher, 'teacher-report-sessions-and-places');
 
-  // The teacher chooses which perakim this class's boys can add from: בראשית א׳–ב׳.
+  // The class learns more: the teacher adds all of perek ג׳. Boy 1's list grows (6 + 24 = 30); his place stays.
   await teacher.locator('#choiceBtn').click();
-  await expect(teacher.locator('#choiceDlg')).toBeVisible();
-  await teacher.locator('#choiceSefer').selectOption('Bereishis');
-  await teacher.locator('#choiceGrid button', { hasText: /^א׳$/ }).click();
-  await teacher.locator('#choiceGrid button', { hasText: /^ב׳$/ }).click();
-  await shot(teacher, 'teacher-choose-perakim');
+  await teacher.locator('#choiceGrid button', { hasText: /^ג׳$/ }).click();
   await teacher.locator('#choiceSave').click();
-  await expect(teacher.locator('#choiceDlg')).toBeHidden();
-  await expect(teacher.locator('#choiceLabel')).toHaveText('בראשית א׳–ב׳');
-  await shot(teacher, 'teacher-perakim-chosen');
-  // Boy 1's My pesukim shows only those perakim; ספר on the right, פרק on the left.
-  await openPage(boy1); await boy1.locator('#myPesukimBtn').click();
-  await expect(boy1.locator('#seferPick option')).toHaveText(['בראשית']);
-  await expect(boy1.locator('#perekPick option')).toHaveText(['א׳', 'ב׳']);
-  await expect(boy1.locator('#teacherChoice')).toContainText('בראשית א׳–ב׳');
-  // It opens on the perek the class is learning now: the newest one the teacher opened (owner, 22 Dec 2026).
-  await expect(boy1.locator('#perekPick')).toHaveValue('2');
-  // Big perek buttons instead of the drop-downs (owner, 22 Dec 2026), only the perakim the teacher opened.
-  await expect(boy1.locator('#perekChips .perek-tab')).toHaveText(['בראשית פרק א׳', 'בראשית פרק ב׳']);
-  await expect(boy1.locator('#perekPick')).toBeHidden();
-  await boy1.locator('#perekChips .perek-tab', { hasText: 'א׳' }).click();
-  await expect(boy1.locator('#pesukimList .prow').nth(20)).toBeAttached({ timeout: 45000 });
-  // "×1" on the one pasuk he reviewed (first = last = א׳), nothing on the others: nothing counts just from being shown.
-  await expect(boy1.locator('#pesukimList .prow').nth(0).locator('.times')).toHaveText('×1');
-  await expect(boy1.locator('#pesukimList .prow').nth(1).locator('.times')).toBeHidden();
-  await expect(boy1.locator('#pesukimList .prow').nth(2).locator('.times')).toBeHidden();
-  const aBox = await boy1.locator('#perekChips .perek-tab').nth(0).boundingBox(), bBox = await boy1.locator('#perekChips .perek-tab').nth(1).boundingBox();
-  expect(aBox!.x, 'פרק א׳ is to the right of פרק ב׳ (right to left)').toBeGreaterThan(bBox!.x);
-  await shot(boy1, 'boy1-my-pesukim-teacher-perakim');
-  // He adds פרק ב׳ פסוק א׳ too, so his cycle has pesukim in two perakim.
-  await boy1.locator('#perekChips .perek-tab', { hasText: 'ב׳' }).click();
-  await expect(boy1.locator('#pesukimList .prow').nth(5)).toBeVisible({ timeout: 45000 });
-  await boy1.locator('#pesukimList .prow').nth(0).locator('.know').click();
-  await expect.poll(async () => Object.keys((await readCycle(boy1))?.items || {}).sort(), { timeout: 20000 })
-    .toEqual(['Bereishis_1_1', 'Bereishis_1_2', 'Bereishis_1_3', 'Bereishis_2_1']);
-  // The teacher closes perek א: his perek א pesukim are HIDDEN from him everywhere (owner, 21 Dec 2026), but kept saved.
-  await teacher.locator('#choiceBtn').click();
-  await expect(teacher.locator('#choiceDlg')).toContainText('hidden from him');
-  await teacher.locator('#choiceGrid button', { hasText: /^א׳$/ }).click();
-  await teacher.locator('#choiceSave').click();
-  await expect(teacher.locator('#choiceLabel')).toHaveText('בראשית ב׳');
-  await expect(boy1.locator('#perekPick option')).toHaveText(['ב׳'], { timeout: 20000 });
-  await boy1.locator('#pesukimDone').click();
-  // Start: only the one open pasuk, and he starts there.
-  await expect(boy1.locator('#startPlace')).toHaveText(/of 1$/, { timeout: 20000 });
-  await expect(boy1.locator('#startAtRef')).toHaveText('פרק ב׳ פסוק א׳');
-  await shot(boy1, 'boy1-start-only-open-perek');
-  // Choose a pasuk (extra practice) and "Change" list only the open pasuk.
-  await boy1.locator('#extraBtn').click();
-  await expect(boy1.locator('#chooseList .pbox')).toHaveCount(1);
-  await expect(boy1.locator('#chooseList')).toContainText('א׳');
-  await shot(boy1, 'boy1-choose-pasuk-only-open-perek');
-  await boy1.locator('#chooseBack').click();
-  await boy1.locator('#changeStart').click();
-  await expect(boy1.locator('#chooseList .pbox')).toHaveCount(1);
-  await boy1.locator('#chooseBack').click();
-  // After a reload too.
-  await openPage(boy1);
-  await expect(boy1.locator('#startPlace')).toHaveText(/of 1$/, { timeout: 20000 });
-  // Nothing was deleted: all four pesukim are still saved in his cycle.
-  expect(Object.keys((await readCycle(boy1)).items).sort()).toEqual(['Bereishis_1_1', 'Bereishis_1_2', 'Bereishis_1_3', 'Bereishis_2_1']);
-  // "Show every perek": no choice, every perek again, and his perek א pesukim are back.
+  await expect(teacher.locator('#choiceLabel')).toHaveText('בראשית א׳ (א׳–ה׳), ב׳ (א׳), ג׳');
+  await expect(boy1.locator('#startPlace')).toHaveText('My cycle · 2 of 30', { timeout: 30000 });
+  await expect(boy1.locator('#startAtRef')).toHaveText('פרק א׳ פסוק ג׳');
+  await shot2(boy1, 'boy1-list-grew-place-kept');
+
+  // Clear: nothing chosen. Nothing he did is lost: he sees the pesukim already saved for him, with a plain note.
+  teacher.once('dialog', d => d.accept());
   await teacher.locator('#choiceBtn').click();
   await teacher.locator('#choiceAll').click();
-  await expect(teacher.locator('#choiceLabel')).toHaveText('All perakim');
-  await expect(boy1.locator('#startPlace')).toHaveText(/of 4$/, { timeout: 20000 });
-  await shot(boy1, 'boy1-every-perek-again-all-back');
-  await boy1.locator('#myPesukimBtn').click();
-  await expect(boy1.locator('#perekPick option')).toHaveCount(50, { timeout: 20000 });
-  await expect(boy1.locator('#seferPick option')).toHaveCount(5);
-  await boy1.locator('#pesukimDone').click();
+  await expect(teacher.locator('#choiceLabel')).toHaveText('Nothing chosen yet');
+  await expect(boy1.locator('#startPlace')).toHaveText('My cycle · 2 of 3', { timeout: 30000 });
+  await expect(boy1.locator('#ownListNote')).toBeVisible();
+  await expect(boy1.locator('#reviewStats')).toHaveText('📖 Pesukim reviewed: 2 this week · 2 all-time');
+  await shot2(boy1, 'boy1-nothing-chosen-keeps-his-pesukim');
 });
 
 test('closed by default: without the class grant the page is closed', async () => {

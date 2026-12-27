@@ -26,7 +26,7 @@
 <title>Chazara | SOLS Tools</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&family=Noto+Serif+Hebrew:wght@500;700&display=swap">
-<link rel="stylesheet" href="chazara-cycle.css?v=20261226-range2">
+<link rel="stylesheet" href="chazara-cycle.css?v=20261227-taught4">
 <script src="../vendor/firebase/10.7.1/firebase-app-compat.js"></script>
 <script src="../vendor/firebase/10.7.1/firebase-auth-compat.js"></script>
 <script src="../vendor/firebase/10.7.1/firebase-database-compat.js"></script>
@@ -56,7 +56,7 @@
   <h1 class="title"><span class="spark" aria-hidden="true">✦</span> Start Chazara <span class="spark" aria-hidden="true">✦</span></h1>
   <section class="card">
     <div class="cycle-box" id="startCycle">
-      <div class="cycle-text"><b id="startPlace">My cycle</b><div class="cycle-bar"><div class="bar"><i id="startBar"></i></div><b id="startFrac"></b></div><span id="reviewStats" class="review-stats" title="Pesukim you ticked after your Chazara sessions (cycle and extra practice)"></span></div>
+      <div class="cycle-text"><b id="startPlace">My cycle</b><div class="cycle-bar"><div class="bar"><i id="startBar"></i></div><b id="startFrac"></b></div><span id="reviewStats" class="review-stats" title="Pesukim you read aloud and then moved on from with Next"></span></div>
       <div class="start-at" id="startAt" hidden>
         <span class="start-at-label">You'll start at <small id="startAtNote"></small></span>
         <b id="startAtRef" class="start-at-ref" lang="he" dir="rtl"></b>
@@ -79,9 +79,9 @@
     </div>
     <button type="button" id="startBtn" class="btn primary big" disabled>▶&nbsp; Start</button>
     <div class="empty-start" id="emptyStart" hidden>
-      <b>Add pesukim to your cycle first</b>
-      <button type="button" id="emptyToPesukim" class="btn primary">📖 Go to My pesukim</button>
+      <b id="emptyStartText">Nothing to review yet. Your teacher will choose the pesukim you learned in class.</b>
     </div>
+    <div class="muted small center" id="ownListNote" hidden>Your teacher has not chosen the pesukim yet, so you review the pesukim already in your list.</div>
     <div class="bottom-row">
       <button type="button" id="extraBtn" class="btn outline">📖 Choose a pasuk (extra practice)</button>
       <button type="button" id="myPesukimBtn" class="btn outline">📖 My pesukim</button>
@@ -115,7 +115,7 @@
       <button type="button" id="pauseBtn" class="btn outline">⏸ Pause</button>
       <button type="button" id="finishBtn" class="btn green">✔ Finish review</button>
     </div>
-    <p class="muted center italic" id="liveFoot">After you finish, you'll pick the first and last pasuk you reviewed.</p>
+    <p class="muted center italic" id="liveFoot">Each time you press Next, your place is saved.</p>
   </section>
 </main>
 
@@ -140,21 +140,10 @@
     </section>
   </div>
   <section class="card">
-    <h2 class="h2">📖 Which pesukim did you review?</h2>
-    <!-- Owner, 25 Dec 2026: he names the first and last pasuk, everything between counts once. No tick per pasuk. -->
-    <div class="range-row" id="rangeRow">
-      <button type="button" id="rangeFirst" class="rchip"><span>First pasuk</span><b id="rangeFirstRef" lang="he" dir="rtl"></b></button>
-      <span class="range-to" aria-hidden="true">to</span>
-      <button type="button" id="rangeLast" class="rchip"><span>Last pasuk</span><b id="rangeLastRef" lang="he" dir="rtl"></b></button>
-      <button type="button" id="rangeAll" class="rchip all" aria-pressed="false"><span>🔁 All pesukim</span><b>the whole round</b></button>
-    </div>
-    <div class="muted center" id="rangeHint"></div>
+    <!-- Owner, 27 Dec 2026: nothing to tick. The pesukim he moved on from with Next are already saved. -->
+    <h2 class="h2" id="reviewedTitle">📖 You went through</h2>
     <div class="list" id="reviewList"></div>
-    <div class="save-row">
-      <button type="button" id="noneReviewed" class="btn outline">I didn't review any</button>
-      <button type="button" id="saveReviewed" class="btn primary">Save reviewed pesukim ›</button>
-    </div>
-    <div class="muted small center">Extra practice is welcome and won't move your place in the cycle.</div>
+    <div class="save-row"><span></span><button type="button" id="afterDone" class="btn primary">Done ›</button></div>
   </section>
 </main>
 
@@ -166,15 +155,13 @@
       <h1 class="title inline">My pesukim</h1>
       <!-- Right to left like a chumash: ספר on the right, פרק on the left. -->
       <div class="pickers" dir="rtl">
-        <label class="pick" id="seferPickLabel" lang="he" dir="rtl">ספר: <select id="seferPick" aria-label="Sefer"></select></label>
-        <label class="pick" id="perekPickLabel" lang="he" dir="rtl">פרק: <select id="perekPick" aria-label="Perek"></select></label>
         <div class="perek-chips" id="perekChips" role="group" aria-label="Perek" hidden></div>
       </div>
     </div>
-    <div class="hint-pill">Tap ‘I know this’ for each pasuk you can read and translate.<span id="teacherChoice" hidden></span></div>
+    <div class="hint-pill" id="teacherChoice"></div>
     <div class="list" id="pesukimList"></div>
     <div class="footer-row">
-      <b id="cycleCount">0 pesukim in my cycle</b>
+      <b id="cycleCount">0 pesukim to review</b>
       <button type="button" id="pesukimDone" class="btn primary">Done</button>
     </div>
   </section>
@@ -184,7 +171,7 @@
 <main id="choose" class="screen" hidden>
   <section class="card tall">
     <h1 class="title inline" id="chooseTitle">Choose a pasuk</h1>
-    <div class="hint-pill" id="chooseHint">Extra practice: pick any pasuk from your cycle. Your place in the cycle stays where it is.</div>
+    <div class="hint-pill" id="chooseHint">Extra practice: pick any pasuk from your list. Your place stays where it is.</div>
     <div class="list" id="chooseList"></div>
     <div class="footer-row"><span></span><button type="button" id="chooseBack" class="btn outline">Back</button></div>
   </section>
@@ -195,9 +182,9 @@
 </div>
 
 <script src="../chayus-meter/core.js?v=20261215-fullminute"></script>
-<script src="cycle-core.js?v=20261226-range1"></script>
+<script src="cycle-core.js?v=20261227-taught4"></script>
 <script src="pesukim-text.js?v=20261210-cycle1"></script>
-<script src="app.js?v=20261226-range1"></script>
+<script src="app.js?v=20261227-taught4"></script>
 <script defer src="../class-pointer-prototype/activity-share.js?v=20261215-parts1"></script>
 </body>
 </html>

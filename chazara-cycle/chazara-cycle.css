@@ -289,3 +289,16 @@ body,.btn,.notice,.pill-blue,.strip-next,.ref{font-family:'Nunito','Noto Sans He
 .many-list[hidden],.range-row[hidden],.pasuk-head[hidden],.save-row .btn[hidden]{display:none}
 /* The Many box scrolls: a thin line and a little room under it, so its cut-off last line never looks like it runs into the note. */
 .many-list{border-bottom:2px solid #dbe6f4;margin-bottom:4px;padding-bottom:6px}
+/* Owner, 27 Dec 2026: Next saves his place. Many pesukim marks the one pasuk that counts. */
+.mrow.cur{background:#fff8dc;border-radius:12px;box-shadow:inset 4px 0 0 #f5b301}
+.mrow.cur .mref::after{content:' · read this one, then Next';font-weight:800;color:#8a5a00}
+/* Session summary: the pesukim he went through, as small chips (wrapping, never a long list). */
+.done-chips{display:flex;flex-wrap:wrap;gap:8px;direction:rtl;justify-content:center;padding:4px}
+.done-chip{background:var(--green-s);color:#14532d;border:1px solid #9edcaf;border-radius:999px;padding:3px 12px;font:700 18px 'Noto Serif Hebrew','Times New Roman',serif}
+/* My pesukim: nothing to tick; where he starts is marked. */
+.here-tag{font:800 14px 'Nunito',Arial,sans-serif;color:#8a5a00;background:var(--gold-s);border:1px solid #f3d27a;border-radius:999px;padding:3px 10px;justify-self:start}
+/* Invisible on every row but his place, yet it keeps its column: a hidden (display:none) tag would let the Hebrew slide
+   into the narrow tag column (seen on staging, 27 Dec 2026). Not the hidden attribute: [hidden] is display:none!important. */
+.here-tag.off{visibility:hidden}
+.prow.here{border-color:#f3d27a;background:#fffcf0}
+#teacherChoice{display:block}

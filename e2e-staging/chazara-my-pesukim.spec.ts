@@ -41,7 +41,7 @@ async function signInStudent(page: Page, student: { name: string; passcode: stri
   if (await pick.isVisible()) await pick.click();
   await expect(page.locator('#studentBar')).toBeVisible({ timeout: 45000 });
 }
-const myPesukimButton = (page: Page) => page.locator('#myPesukimBtn:visible, #emptyToPesukim:visible').first();
+const myPesukimButton = (page: Page) => page.locator('#myPesukimBtn:visible').first();
 async function openMyPesukim(page: Page) {
   await page.goto(SITE + PAGE, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#start')).toBeVisible({ timeout: 45000 });
@@ -91,8 +91,11 @@ for (const [w, h, atLeast] of [[1366, 768, 7], [1920, 1080, 12]] as const) {
   test(`${w}x${h}: My pesukim opens on the class's perek and the list fills the screen (${atLeast}+ pesukim at once)`, async () => {
     await boyPage.setViewportSize({ width: w, height: h });
     await openMyPesukim(boyPage);
-    await expect(boyPage.locator('#perekPick')).toHaveValue('3');
-    await expect(boyPage.locator('#perekPick option')).toHaveText(['א׳', 'ב׳', 'ג׳']);
+    await expect(boyPage.locator('#perekChips .perek-tab.on')).toContainText('פרק ג׳');
+    await expect(boyPage.locator('#perekChips .perek-tab')).toHaveText(['בראשית פרק א׳', 'בראשית פרק ב׳', 'בראשית פרק ג׳']);
+    // His list filled itself from what the class learned (owner, 27 Dec 2026): every pasuk of perek ג׳, nothing to tick.
+    await expect(boyPage.locator('#pesukimList .prow')).toHaveCount(24);
+    await expect(boyPage.locator('#pesukimList .know')).toHaveCount(0);
     const m = await measure(boyPage);
     console.log(`${w}x${h} My pesukim:`, JSON.stringify(m));
     await shot(boyPage, `my-pesukim-${w}x${h}-opens-perek-gimmel`);
@@ -114,12 +117,12 @@ test('a perek he picks himself stays for this visit; next visit opens on the cla
   await expect(boyPage.locator('#pesukimList .prow').nth(5)).toBeAttached({ timeout: 45000 });
   await boyPage.locator('#pesukimDone').click();
   await myPesukimButton(boyPage).click();
-  await expect(boyPage.locator('#perekPick')).toHaveValue('2');
+  await expect(boyPage.locator('#perekChips .perek-tab.on')).toContainText('פרק ב׳');
   await openMyPesukim(boyPage); // a new visit (page reload)
-  await expect(boyPage.locator('#perekPick')).toHaveValue('3');
+  await expect(boyPage.locator('#perekChips .perek-tab.on')).toContainText('פרק ג׳');
   // The teacher opens פרק ד׳ too: My pesukim moves to it, the perek the class is learning now.
   await owner.evaluate(p => (window as any).firebase.database().ref(p + '/access/chazaraPerakim/perakim/p4').set(true), CLASS_PATH(CLASS));
   await openMyPesukim(boyPage);
-  await expect(boyPage.locator('#perekPick')).toHaveValue('4');
+  await expect(boyPage.locator('#perekChips .perek-tab.on')).toContainText('פרק ד׳');
   await shot(boyPage, 'my-pesukim-teacher-opened-perek-daled');
 });

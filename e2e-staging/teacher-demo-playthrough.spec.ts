@@ -155,7 +155,7 @@ test('Chazara: a teacher reviews for over a minute and saves; no cycle, time or 
   if (await yes.isVisible().catch(() => false)) await yes.click();
   await expect(page.locator('#sumNote')).toContainText('no points are saved', { timeout: 20000 });
   await shot(page, 'chazara-2-summary');
-  await page.locator('#saveReviewed').click();
+  await page.locator('#afterDone').click();   // nothing to tick any more (owner, 27 Dec 2026): Next already saved, in preview only on the page
   await page.waitForTimeout(3000);
   const { writes, posts } = check('Chazara', log);
   expect(await boyRecords()).toEqual(nothing);

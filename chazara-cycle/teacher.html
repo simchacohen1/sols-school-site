@@ -78,10 +78,27 @@ tr.detail td{background:#f7fbff;padding:8px 12px 12px}
 .pactions button{border:0;border-radius:999px;padding:8px 16px;font-weight:800;cursor:pointer;font-family:inherit;background:#e6f0fc;color:#12306b}
 .pactions button.go{background:#1f6fe5;color:#fff}
 .pmsg{min-height:18px;font-weight:800;font-size:13px;color:#8a3a3a}
+/* Pesukim learned in each chosen perek (owner, 27 Dec 2026): empty = the whole perek; type ranges or tap the numbers. */
+.pes{border-top:1px solid #e3ecf7;margin-top:8px;padding-top:6px}
+.pes h3{margin:2px 0 4px;font-size:15px}
+.pesrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:4px 0}
+.pesrow .pk{font:700 18px 'Noto Serif Hebrew','Times New Roman',serif;min-width:74px;direction:rtl}
+.pesrow input{width:190px;border:2px solid #c9dcf3;border-radius:10px;padding:5px 9px;font:700 15px 'Nunito',Arial,sans-serif;color:#12306b}
+.pesrow input:focus{border-color:#1f6fe5;outline:0}
+.pesrow .tap{border:0;border-radius:999px;padding:5px 12px;background:#e6f0fc;color:#12306b;font-weight:800;cursor:pointer;font-family:inherit}
+.pesgrid{display:grid;grid-template-columns:repeat(15,1fr);gap:4px;direction:rtl;margin:2px 0 6px}
+.pesgrid button{border:2px solid #c9dcf3;background:#fff;border-radius:8px;padding:2px 0;font:700 14px 'Noto Serif Hebrew','Times New Roman',serif;color:#12306b;cursor:pointer}
+.pesgrid button.on{background:#1fae4f;border-color:#1fae4f;color:#fff}
+/* A boy's recent sessions (from his own Chazara record). */
+.sess{margin-top:8px;display:grid;gap:3px;font-size:13px}
+.sess .s{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline}
+.sess .s b{min-width:150px}
+.sess .r{font:600 14px 'Noto Serif Hebrew','Times New Roman',serif;direction:rtl}
+.sess button{justify-self:start;border:0;background:none;color:#1f6fe5;font-weight:800;cursor:pointer;padding:0;font-family:inherit}
 </style>
 <script src="../shared/report-view.js?v=20261222-reports1"></script><script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script><script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"></script><script src="../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
 <script src="../firebase-config.js"></script><script src="../class-confirm-gate.js"></script><script src="../site-settings.js?v=20261215-day1"></script>
-<script src="cycle-core.js?v=20261226-range1"></script>
+<script src="cycle-core.js?v=20261227-taught4"></script>
 <script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script>
 </head>
 <body>
@@ -91,20 +108,21 @@ tr.detail td{background:#f7fbff;padding:8px 12px 12px}
  <div id="status" class="status">Checking teacher access…</div>
  <div id="classTabs" class="classTabs"></div>
  <div class="toolbar"><button type="button" id="refresh">↻ Refresh</button><span class="muted" id="weekLabel"></span><span class="muted" id="updated"></span>
-  <span class="choice" id="choiceBar" hidden>📖 Boys see: <b id="choiceLabel">All perakim</b><button type="button" id="choiceBtn">Choose perakim</button></span></div>
+  <span class="choice" id="choiceBar" hidden>📖 Learned in class: <b id="choiceLabel">Nothing chosen yet</b><button type="button" id="choiceBtn">Choose pesukim</button></span></div>
  <div class="pdlg" id="choiceDlg" hidden role="dialog" aria-modal="true" aria-labelledby="choiceTitle"><div class="pcard">
-  <h2 id="choiceTitle">Which perakim can the boys see?</h2>
-  <div class="muted">Boys see only these perakim, everywhere in Chazara. Choose none to show every perek. Pesukim a boy already added from other perakim are hidden from him, and come back if you open that perek again.</div>
-  <div class="row"><label for="choiceSefer"><b>Sefer</b></label><select id="choiceSefer"></select><span class="muted">Tap each perek to open or close it.</span></div>
+  <h2 id="choiceTitle">What did the class learn?</h2>
+  <div class="muted">Every boy in this class reviews exactly these pesukim, in order. Their lists fill in by themselves; the boys choose nothing. Being in the review list does not mean a boy knows the pasuk.</div>
+  <div class="row"><label for="choiceSefer"><b>Sefer</b></label><select id="choiceSefer"></select><span class="muted">Tap each perek the class learned.</span></div>
   <div class="pgrid" id="choiceGrid"></div>
+  <div class="pes" id="choicePes" hidden><h3>Pesukim learned in each perek</h3><div class="muted">Leave a perek empty if the class learned all of it. Otherwise type the pesukim, like <b>1-12, 15</b>, or tap them.</div><div id="choicePesRows"></div></div>
   <div class="pmsg" id="choiceMsg"></div>
-  <div class="pactions"><button type="button" id="choiceAll">Show every perek</button><button type="button" id="choiceCancel">Cancel</button><button type="button" id="choiceSave" class="go">Save</button></div>
+  <div class="pactions"><button type="button" id="choiceAll">Clear: nothing chosen</button><button type="button" id="choiceCancel">Cancel</button><button type="button" id="choiceSave" class="go">Save</button></div>
  </div></div>
  <div id="summary" class="summary"></div>
  <div class="tableWrap"><table><thead><tr>
-  <th data-sort="name">Student</th><th data-sort="size">Pesukim in cycle</th><th data-sort="place">Place in cycle</th><th data-sort="reviews" title="Pesukim he ticked after his sessions (cycle and extra practice). Tap a boy to see each pasuk.">Pesukim reviewed<br><span style="text-transform:none">week · all-time</span></th><th data-sort="minutes">Minutes this week</th><th data-sort="points">Points this week</th><th class="nosort">Sun – Sat (minutes)</th>
+  <th data-sort="name">Student</th><th data-sort="size">Pesukim to review</th><th data-sort="place">Place in cycle</th><th data-sort="reviews" title="Pesukim he moved through with Next. Not proof of reading or mastery. Tap a boy to see each pasuk and his sessions.">Moved through<br><span style="text-transform:none">week · all-time</span></th><th data-sort="minutes" title="Minutes the microphone heard him reading aloud">Mic-heard<br><span style="text-transform:none">minutes · week</span></th><th data-sort="points">Points this week</th><th class="nosort">Sun – Sat (minutes)</th>
  </tr></thead><tbody id="rows"><tr><td colspan="7" class="muted">—</td></tr></tbody></table></div>
- <p class="muted">Minutes are only the time the microphone heard the boy reviewing aloud (short pauses are fine). <span id="ppm">3 points</span> per completed minute, for up to <span id="capMin">20</span> minutes a day (<span id="cap">60</span> points). A boy's place moves forward only when he ticks his next pasuk after a session; extra practice does not move it.</p>
+ <p class="muted">Minutes are only the time the microphone heard the boy reviewing aloud (short pauses are fine). <span id="ppm">3 points</span> per completed minute, for up to <span id="capMin">20</span> minutes a day (<span id="cap">60</span> points). A boy's place moves forward each time he presses Next to move on from a pasuk. “Reviewed” means he went through the pasuk, not that he knows it.</p>
 </main>
 <script>
 (function(){
@@ -157,37 +175,87 @@ function draw(){
   const chips=counts.length?'<div class="chips">'+counts.map(([k,n])=>'<span class="chip">'+esc(CC.hebRef(k,new Set(counts.map(([x])=>x.split("_")[0])).size>1))+'<i>×'+n+'</i></span>').join("")+'</div>':'<span class="muted">'+(only?'Nothing reviewed in '+only.perek+(only.pasuk?':'+only.pasuk:'')+' yet.':'No pesukim reviewed yet.')+'</span>';
   const open=R?counts.length>0&&!openRows.has(r.id):openRows.has(r.id);
   return '<tr class="boy '+(r.cycleSize||r.weekMinutes||r.reviewsTotal?'':'none')+'" data-id="'+esc(r.id)+'" aria-expanded="'+open+'" title="Tap to see how many times he reviewed each pasuk"><td><b>'+(open?'▾ ':'▸ ')+esc(r.name)+'</b></td><td>'+r.cycleSize+'</td><td>'+place+'</td><td class="rv">'+(r.reviewsTotal==null?'<span title="The server does not send review counts yet">—</span>':'<b>'+(r.reviewsWeek||0)+'</b> <span>· '+r.reviewsTotal+'</span>')+'</td><td>'+r.weekMinutes+'</td><td>⭐ '+r.weekPoints+'</td><td><div class="week">'+week+'</div></td></tr>'+
-   (open?'<tr class="detail" data-for="'+esc(r.id)+'"><td colspan="7">'+chips+'</td></tr>':'');
+   (open?'<tr class="detail" data-for="'+esc(r.id)+'"><td colspan="7">'+chips+sessionsHtml(r.id)+'</td></tr>':'');
  }).join("")||'<tr><td colspan="7" class="muted">'+(R&&rows.length?esc(R.emptyText()):'No students in this class yet.')+'</td></tr>';
  $("rows").querySelectorAll("tr.boy").forEach(tr=>tr.onclick=()=>{const id=tr.dataset.id;openRows.has(id)?openRows.delete(id):openRows.add(id);draw()});
 }
-function summary(){
- const withCycle=rows.filter(r=>r.cycleSize).length,active=rows.filter(r=>r.weekMinutes>0).length;
- const minutes=Math.round(rows.reduce((s,r)=>s+r.weekMinutes,0)*10)/10,points=rows.reduce((s,r)=>s+r.weekPoints,0);
- $("summary").innerHTML='<div class="stat"><div class="v">'+withCycle+' / '+rows.length+'</div><div class="l">Boys with a cycle</div></div>'+
-  '<div class="stat"><div class="v">'+active+'</div><div class="l">Boys who reviewed this week</div></div>'+
-  '<div class="stat"><div class="v">'+rows.reduce((s,r)=>s+(r.reviewsWeek||0),0)+'</div><div class="l">Pesukim reviewed this week (whole class)</div></div>'+
-  '<div class="stat"><div class="v">'+minutes+'</div><div class="l">Minutes this week (whole class)</div></div>'+
-  '<div class="stat"><div class="v">⭐ '+points+'</div><div class="l">Points this week (whole class)</div></div>';
+// A boy's recent sessions, read from his own Chazara record (his teacher may read it). Loaded when his row opens.
+let sessions={};const allSess=new Set();
+function sessionsHtml(id){
+ if(!(id in sessions)){sessions[id]=null;db.ref("posukPractice/chazara/students/"+id+"/cycle/sessions").once("value").then(s=>{sessions[id]=CC.normalizeSessions(s.val());draw()}).catch(e=>{console.warn(e);sessions[id]={error:true};draw()})}
+ const got=sessions[id];
+ if(got===null)return '<div class="sess muted">Loading his sessions…</div>';
+ if(got.error)return '<div class="sess muted">His sessions could not be loaded.</div>';
+ const list=Object.values(got).sort((a,b)=>b.at-a.at);
+ if(!list.length)return '<div class="sess muted">No sessions saved yet (sessions are saved from 27 Dec 2026).</div>';
+ const many=new Set(list.flatMap(x=>x.keys).map(k=>k.split("_")[0])).size>1;
+ const shown=allSess.has(id)?list:list.slice(0,5);
+ return '<div class="sess"><b>Sessions</b>'+shown.map(x=>{
+  const when=new Date(x.at).toLocaleString(undefined,{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+  const range=x.keys.length?CC.hebRef(x.keys[0],many)+(x.keys.length>1?' – '+CC.hebRef(x.keys[x.keys.length-1],many):''):'';
+  return '<div class="s"><b>'+esc(when)+'</b><span>'+esc(CC.clock(x.secs))+' on the timer · '+esc(String(Math.round(x.heard/6)/10))+' min heard</span><span>'+(x.keys.length?x.keys.length+' pesukim: <span class="r">'+esc(range)+'</span>':'<span class="muted">no pesukim moved on from</span>')+'</span></div>';
+ }).join("")+(list.length>5?'<button type="button" data-more="'+esc(id)+'">'+(allSess.has(id)?"Show fewer":"Show all "+list.length)+'</button>':'')+'<span class="muted">Pesukim: the ones he moved through with Next; not proof of reading or mastery. Minutes heard: his own computer\'s mic (points use the server\'s own count).</span></div>';
 }
-// ---- Which perakim this class's boys may add from (access/chazaraPerakim; none = every perek) ----
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("button[data-more]");if(!b)return;e.stopPropagation();const id=b.dataset.more;allSess.has(id)?allSess.delete(id):allSess.add(id);draw()},true);
+function summary(){
+ // Owner, 27 Dec 2026: progress (moving through pesukim with Next) and speaking (minutes the mic heard) are counted
+ // separately. Neither is proof of reading or mastery.
+ const withCycle=rows.filter(r=>r.cycleSize).length,moved=rows.filter(r=>(r.reviewsWeek||0)>0).length,heard=rows.filter(r=>r.weekMinutes>0).length;
+ const minutes=Math.round(rows.reduce((s,r)=>s+r.weekMinutes,0)*10)/10,points=rows.reduce((s,r)=>s+r.weekPoints,0);
+ $("summary").innerHTML='<div class="stat"><div class="v">'+(choice?CC.taughtKeys(choice).length:withCycle+' / '+rows.length)+'</div><div class="l">'+(choice?'Pesukim learned in class':'Boys with pesukim to review')+'</div></div>'+
+  '<div class="stat" id="statMoved"><div class="v">'+moved+'</div><div class="l">Boys who moved through pesukim this week</div></div>'+
+  '<div class="stat" id="statPesukim"><div class="v">'+rows.reduce((s,r)=>s+(r.reviewsWeek||0),0)+'</div><div class="l">Pesukim moved through with Next this week (whole class)</div></div>'+
+  '<div class="stat" id="statHeard"><div class="v">'+minutes+'</div><div class="l">Mic-heard minutes this week · '+heard+' '+(heard===1?'boy':'boys')+'</div></div>'+
+  '<div class="stat" id="statPoints"><div class="v">⭐ '+points+'</div><div class="l">Points this week (whole class)</div></div>';
+}
+// ---- What the class learned (access/chazaraPerakim; none = nothing chosen yet). Every boy reviews exactly those pesukim. ----
 let choice=null,draft=null;
+// With a choice, each boy's list is the learned pesukim: its size is the same for the whole class, and his place is his saved
+// next pasuk (or the first learned pasuk after it), the same rule as the boys' page (CC.visibleCycle).
+function applyChoice(){
+ const keys=CC.taughtKeys(choice);
+ rows.forEach(r=>{
+  if(!choice){r.cycleSize=r.serverSize;r.next=r.serverNext;r.place=r.serverPlace;return}
+  const v=CC.visibleCycle(r.serverNext?{items:{[r.serverNext]:{addedAt:1}},next:r.serverNext,started:true}:null,choice);
+  r.cycleSize=keys.length;r.next=v.next;r.place=Math.max(0,keys.indexOf(v.next));
+ });
+}
 const choicePath=id=>"b3Games/workspaces/"+ws+"/classes/"+id+"/access/chazaraPerakim";
 async function loadChoice(){
  $("choiceBar").hidden=false;$("choiceLabel").textContent="…";
  try{choice=CC.perakimChoice((await db.ref(choicePath(current)).once("value")).val())}catch(e){console.error(e);choice=null}
- $("choiceLabel").textContent=choice?CC.perakimLabel(choice):"All perakim";
- if(R&&data)draw();
+ $("choiceLabel").textContent=choice?CC.taughtLabel(choice):"Nothing chosen yet";
+ if(data){applyChoice();summary();draw()}
 }
 function drawGrid(){
  const n=CC.seferInfo(draft.sefer).perakim;
  $("choiceGrid").innerHTML=Array.from({length:n},(_,i)=>'<button type="button" data-p="'+(i+1)+'" aria-pressed="'+(draft.perakim.has(i+1))+'" class="'+(draft.perakim.has(i+1)?"on":"")+'">'+CC.hebNum(i+1)+'</button>').join("");
  $("choiceGrid").querySelectorAll("button").forEach(b=>b.onclick=()=>{const p=+b.dataset.p;draft.perakim.has(p)?draft.perakim.delete(p):draft.perakim.add(p);drawGrid()});
+ drawPes();
+}
+// One line per chosen perek: empty = the whole perek; typed ranges or tapped numbers = only those pesukim (draft.part[n]).
+const tapOpen=new Set();
+function drawPes(){
+ const list=[...draft.perakim].sort((a,b)=>a-b);
+ $("choicePes").hidden=!list.length;
+ $("choicePesRows").innerHTML=list.map(n=>{
+  const max=CC.pesukimIn(draft.sefer,n),part=draft.part[n];
+  const grid=tapOpen.has(n)?'<div class="pesgrid" data-n="'+n+'">'+Array.from({length:max},(_,i)=>'<button type="button" data-v="'+(i+1)+'" class="'+(!part||part.has(i+1)?"on":"")+'" aria-pressed="'+(!part||part.has(i+1))+'">'+CC.hebNum(i+1)+'</button>').join("")+'</div>':'';
+  return '<div class="pesrow"><span class="pk">פרק '+esc(CC.hebNum(n))+'</span><input type="text" data-n="'+n+'" placeholder="all '+max+' pesukim" value="'+esc(part?CC.rangesText([...part]).replace(/,/g,", "):"")+'" aria-label="Pesukim learned in perek '+n+'"><span class="muted">'+(part?part.size+' of '+max:'all '+max)+' pesukim</span><button type="button" class="tap" data-n="'+n+'">'+(tapOpen.has(n)?"Hide numbers":"Tap pesukim")+'</button></div>'+grid;
+ }).join("");
+ $("choicePesRows").querySelectorAll("input").forEach(inp=>inp.onchange=()=>{const n=+inp.dataset.n,max=CC.pesukimIn(draft.sefer,n),ps=CC.parseRanges(inp.value,max);draft.part[n]=inp.value.trim()&&ps.length<max?new Set(ps):null;if(inp.value.trim()&&!ps.length)draft.part[n]=new Set();drawPes()});
+ $("choicePesRows").querySelectorAll("button.tap").forEach(b=>b.onclick=()=>{const n=+b.dataset.n;tapOpen.has(n)?tapOpen.delete(n):tapOpen.add(n);drawPes()});
+ $("choicePesRows").querySelectorAll(".pesgrid button").forEach(b=>b.onclick=()=>{
+  const n=+b.parentNode.dataset.n,v=+b.dataset.v,max=CC.pesukimIn(draft.sefer,n);
+  const set=draft.part[n]?new Set(draft.part[n]):new Set(Array.from({length:max},(_,i)=>i+1));
+  set.has(v)?set.delete(v):set.add(v);draft.part[n]=set.size===max?null:set;drawPes();
+ });
 }
 $("choiceSefer").innerHTML=CC.SEFORIM.map(s=>'<option value="'+s.id+'">'+esc(s.hebrew)+'</option>').join("");
-$("choiceSefer").onchange=()=>{draft={sefer:$("choiceSefer").value,perakim:new Set()};drawGrid()};
+$("choiceSefer").onchange=()=>{draft={sefer:$("choiceSefer").value,perakim:new Set(),part:{}};tapOpen.clear();drawGrid()};
 $("choiceBtn").onclick=()=>{
- draft={sefer:choice?choice.sefer:"Bereishis",perakim:new Set(choice?choice.perakim:[])};
+ const part={};if(choice)Object.entries(choice.taught||{}).forEach(([n,ps])=>{part[n]=new Set(ps)});
+ draft={sefer:choice?choice.sefer:"Bereishis",perakim:new Set(choice?choice.perakim:[]),part};tapOpen.clear();
  $("choiceSefer").value=draft.sefer;$("choiceMsg").textContent="";drawGrid();$("choiceDlg").hidden=false;$("choiceSave").focus();
 };
 $("choiceCancel").onclick=()=>{$("choiceDlg").hidden=true};
@@ -197,8 +265,15 @@ async function saveChoice(record){
  catch(e){console.error(e);$("choiceMsg").textContent="Could not save. Please try again.";return}
  $("choiceDlg").hidden=true;await loadChoice();
 }
-$("choiceSave").onclick=()=>saveChoice(CC.perakimRecord(draft.sefer,[...draft.perakim],Date.now()));
-$("choiceAll").onclick=()=>saveChoice(null);
+$("choiceSave").onclick=()=>{
+ const taught={};Object.entries(draft.part).forEach(([n,set])=>{if(set&&draft.perakim.has(+n))taught[n]=[...set]});
+ const empty=[...draft.perakim].filter(n=>taught[n]&&!taught[n].length);
+ if(empty.length&&!confirm("No pesukim are marked in perek "+empty.join(", ")+". Leave "+(empty.length>1?"those perakim":"that perek")+" out?"))return;
+ const record=CC.perakimRecord(draft.sefer,[...draft.perakim],Date.now(),taught);
+ if(!record&&!confirm("Nothing is chosen. The boys will have no new pesukim to review. Save anyway?"))return;
+ saveChoice(record);
+};
+$("choiceAll").onclick=()=>{if(confirm("Clear what the class learned? The boys will have no new pesukim to review until you choose again. What they already reviewed stays saved."))saveChoice(null)};
 async function loadClass(){
  const c=classes.find(x=>x.id===current);if(!c)return;
  loadChoice();
@@ -209,7 +284,7 @@ async function loadClass(){
   const body=await res.json().catch(()=>({}));
   if(res.status===401||res.status===403)throw new Error("Chazara may not be turned on for this class, or your sign-in expired. Try Refresh.");
   if(!res.ok||!body.ok)throw new Error(body.error||("Error "+res.status));
-  data=body;rows=Object.entries(data.students).map(([id,s])=>({id,...s}));
+  data=body;rows=Object.entries(data.students).map(([id,s])=>({id,...s,serverSize:s.cycleSize,serverNext:s.next,serverPlace:s.place}));sessions={};applyChoice();
   $("cap").textContent=data.maxPointsPerDay;{const ppm=Number(data.pointsPerMinute)||1;$("ppm").textContent=ppm===1?"1 point":ppm+" points";$("capMin").textContent=data.maxMinutesPerDay||data.maxPointsPerDay}
   $("weekLabel").textContent="Week of "+long(data.days[0])+" – "+long(data.days[6]);
   summary();draw();

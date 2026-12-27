@@ -38,3 +38,13 @@ test('without allowAll a multi-class teacher must still choose one class (server
 test('in "All my classes" a record from any of the student\'s roster classes is allowed, other classes are not',async()=>{const d=multi(),scope=await scopeApi.roster(async p=>d[p],{authorized:true,role:'teacher',classIds:['alpha','beta']},'','chazara',{allowAll:true});assert.equal(scopeApi.recordAllowed(scope,'mine',{workspaceClassId:'alpha'}),true);assert.equal(scopeApi.recordAllowed(scope,'mine',{workspaceClassId:'beta'}),true);assert.equal(scopeApi.recordAllowed(scope,'mine',{workspaceClassId:'b3_beta'}),true);assert.equal(scopeApi.recordAllowed(scope,'mine',{workspaceClassId:'gamma'}),false);assert.equal(scopeApi.recordAllowed(scope,'other',{workspaceClassId:'alpha'}),false);assert.equal(scopeApi.recordAllowed(scope,'mine',{}),false,'classless record with two memberships stays ambiguous')});
 test('a selected class still limits a multi-class student to that class',async()=>{const d=multi(),scope=await scopeApi.roster(async p=>d[p],{authorized:true,role:'teacher',classIds:['alpha','beta']},'alpha');assert.deepEqual(scope.students.mine.classIds,['alpha']);assert.equal(scopeApi.recordAllowed(scope,'mine',{workspaceClassId:'beta'}),false)});
 test('Chazara page asks for all classes only when the teacher picks "All my classes" and sends each request\'s own class',()=>{const html=fs.readFileSync('chazara/teacher.html','utf8');assert.match(html,/'chazara',\{allowAll:chosenClass==='all'\}/);assert.match(html,/classId:classOverride!==undefined\?classOverride:apiClassFor\(extra\)/);assert.match(html,/classIdsOf\(x\.id\)\.includes\(f\)/);assert.match(html,/teacher-class-scope\.js\?v=/)});
+
+test('Class report: progress (moved through with Next) and mic-heard speaking are separate tiles; no mastery claim', () => {
+  const t = fs.readFileSync(require('node:path').join(__dirname, '..', 'chazara-cycle', 'teacher.html'), 'utf8');
+  assert.match(t, /moved=rows\.filter\(r=>\(r\.reviewsWeek\|\|0\)>0\)\.length/);
+  assert.match(t, /Boys who moved through pesukim this week/);
+  assert.match(t, /Mic-heard minutes this week/);
+  assert.match(t, /not proof of reading or mastery/);
+  assert.doesNotMatch(t, /Boys who reviewed this week/);
+  assert.doesNotMatch(t, /read aloud and moved on from with Next/);
+});

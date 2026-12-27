@@ -28,6 +28,9 @@ const WEEK = '2026-12-13';                       // Sun Dec 13 - Sat Dec 19
 test('missed recordings count as 0 from attendance, the comment says so, and each boy gets a parents\' PDF', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   await ctx.route(/nigrisync\.onrender\.com/, route => route.abort());          // never reach Nigri
+  // The parsha lookup is mocked (Shabbos 19 Dec 2026 is Vayigash), as the calendar site answers.
+  let parsha: string | null = 'Parshas Vayigash', asked = 0;
+  await ctx.route('https://www.hebcal.com/**', r => { asked++; return parsha === null ? r.abort() : r.fulfill({ json: { items: parsha ? [{ category: 'parashat', title: parsha, date: '2026-12-19' }] : [] } }); });
   const page = await ctx.newPage();
   page.on('dialog', d => d.accept().catch(() => undefined));
   page.on('pageerror', e => console.log('PAGE-JS-ERROR', String(e).slice(0, 300)));
@@ -108,10 +111,12 @@ test('missed recordings count as 0 from attendance, the comment says so, and eac
     const beis = posuk.students.find((s: any) => s.name === 'Testboy Beis');
     // Posuk Practice goes as a Quiz, with a short name that fits Nigri's 30 letters; the form shows the same.
     expect(posuk.type).toBe('quiz');
-    expect(posuk.test_name).toBe('Posuk Practice Dec 13-19');
+    expect(posuk.test_name).toBe('Posuk Practice Vayigash');
+    expect(posuk.description).toBe('Posuk Practice average for the week ג׳–ט׳ טבת.');
+    expect(posuk.date).toBe('2026-12-18');   // the Date field stays the ordinary Friday date
     const form = page.locator('.wpn-form[data-kind="posuk"]');
     await expect(form.locator('select[data-f="type"]')).toHaveValue('quiz');
-    await expect(form.locator('input[data-f="test_name"]')).toHaveValue('Posuk Practice Dec 13-19');
+    await expect(form.locator('input[data-f="test_name"]')).toHaveValue('Posuk Practice Vayigash');
     await expect(form.locator('input[data-f="test_name"]')).toHaveAttribute('maxlength', '30');
     await expect(page.locator('.wpn-form[data-kind="chidon"] select[data-f="type"]')).toHaveValue('classwork');
     await expect(page.locator('.wpn-form[data-kind="rashi"] select[data-f="type"]')).toHaveValue('classwork');
@@ -143,6 +148,40 @@ test('missed recordings count as 0 from attendance, the comment says so, and eac
     expect(opened).toBe('application/pdf %PDF-');
     // The send button stays off on staging (nothing goes to Nigri).
     await expect(page.locator('button[data-kind="posuk"]')).toBeDisabled();
+
+    // The other cases, each on a freshly opened page (an answer is remembered while the page is open).
+    const reopen = async () => {
+      const before = asked;
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('#wpnBox button[data-week]', { timeout: 60000 });
+      await page.evaluate(boys => (window as any).eval('studentsMap = ' + JSON.stringify(boys)), BOYS);
+      await page.locator('#wpnDate').fill(WEEK);
+      await page.locator('#wpnDate').dispatchEvent('change');
+      await expect(page.locator('#wpnOut table').first()).toContainText('Testboy Beis', { timeout: 60000 });
+      expect(asked).toBeGreaterThan(before);
+      return (await page.evaluate(() => (window as any).__WEEKLY_NIGRI_TEST__.bodies())).find((x: any) => x.kind === 'posuk').body;
+    };
+    parsha = 'Parshas Achrei Mos-Kedoshim';                       // the longest double parsha
+    const long = await reopen();
+    expect([long.test_name, long.description, long.date]).toEqual(['Posuk Achrei Mos-Kedoshim', 'Posuk Practice average for the week ג׳–ט׳ טבת.', '2026-12-18']);
+    await expect(form.locator('input[data-f="test_name"]')).toHaveValue('Posuk Achrei Mos-Kedoshim');
+    await form.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(SHOTS, '5-longest-double-parsha.png') });
+
+    // No parsha that week (Yom Tov), then a lookup that fails: no name is made up, the teacher is asked for one and what he types is used.
+    for (const none of ['', null]) {
+      parsha = none;
+      const nb = await reopen();
+      expect([nb.test_name, nb.description]).toEqual(['', 'Posuk Practice average for the week ג׳–ט׳ טבת.']);
+      await expect(form.locator('.wpn-noname')).toContainText('Please type a name for this mark');
+      await expect(form.locator('input[data-f="test_name"]')).toHaveValue('');
+    }
+    await form.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(SHOTS, '6-no-parsha-teacher-types-the-name.png') });
+    await form.locator('input[data-f="test_name"]').fill('Posuk Practice Chanukah');
+    expect((await page.evaluate(() => (window as any).__WEEKLY_NIGRI_TEST__.bodies())).find((x: any) => x.kind === 'posuk').body.test_name).toBe('Posuk Practice Chanukah');
+    const overlapNoName = await overlapsAtEverySize(page);
+    expect(overlapNoName, 'Things overlap on Weekly marks (no name):\n  ' + overlapNoName.join('\n  ')).toEqual([]);
   } finally {
     if (seeded) {
       await page.evaluate(async ({ boys, cls }) => {

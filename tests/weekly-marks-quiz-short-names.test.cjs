@@ -13,24 +13,15 @@ test('Posuk Practice goes as Quiz; Chidon and Rashi as Classwork', () => {
   assert.deepEqual(C.nigriBodies(rows, r, 'B3 ET', { a: 'Boy A' }).map(b => [b.kind, b.body.type]), [['posuk', 'quiz'], ['chidon', 'classwork'], ['rashi', 'classwork']]);
 });
 
-test('the owner\'s example name, and a week that crosses a month', () => {
-  assert.equal(C.markName('posuk', C.weekRange('2026-12-13')), 'Posuk Practice Dec 13-19');
-  assert.equal(C.markName('chidon', C.weekRange('2026-12-13')), 'Chumash Chidon Dec 13-19');
-  assert.equal(C.markName('rashi', C.weekRange('2026-12-13')), 'Rashi Reading Dec 13-19');
-  assert.equal(C.markName('posuk', C.weekRange('2026-12-27')), 'Posuk Practice Dec 27-Jan 2');
+test('the name is the parsha (the owner, 26 Dec 2026), with the short tool name when it is too long', () => {
+  const r = Object.assign(C.weekRange('2026-12-20'), { parsha: 'Vayechi' });
+  assert.deepEqual(C.KIND_ORDER.map(k => C.markName(k, r)), ['Posuk Practice Vayechi', 'Chumash Chidon Vayechi', 'Rashi Reading Vayechi']);
+  assert.equal(C.markName('posuk', Object.assign({}, r, { parsha: 'Nitzavim-Vayeilech' })), 'Posuk Nitzavim-Vayeilech');
 });
 
-test('every name, and every retry name, fits in 30 characters for every week of two years', () => {
-  let day = '2026-08-30';
-  for (let i = 0; i < 104; i++, day = C.addDays(day, 7)) {
-    const r = C.weekRange(day);
-    for (const k of C.KIND_ORDER) {
-      const n = C.markName(k, r);
-      assert.ok(n.length <= 30, n);
-      assert.ok(C.retryName(n).length <= 30, C.retryName(n));
-      assert.ok(C.retryName(n).startsWith(n), 'a retry keeps the whole short name: ' + C.retryName(n));
-    }
-  }
+test('a retry keeps the whole name and fits in 30 (every parsha is in weekly-marks-hebrew-dates.test.cjs)', () => {
+  const r = Object.assign(C.weekRange('2026-12-20'), { parsha: 'Achrei Mos-Kedoshim' });
+  for (const k of C.KIND_ORDER) { const n = C.markName(k, r); assert.equal(C.retryName(n), n + ' #2'); assert.ok(C.retryName(n).length <= 30); }
   assert.equal(C.NAME_MAX, 30);
   // a long name the teacher typed is shortened so the retry still fits
   assert.equal(C.retryName('A very long mark name typed by hand'), 'A very long mark name typed #2');
@@ -44,5 +35,5 @@ test('page: a name over 30 is refused before sending, the box stops at 30, and a
   assert.match(ui, /JSON\.stringify\(\{ v: 2, class_section/);
   assert.match(ui, /type ' \+ typeLabel/, 'the Save question says which type');
   const page = fs.readFileSync(__dirname + '/../sync-to-nigri/weekly-marks.html', 'utf8');
-  assert.ok(page.includes('weekly-practice-marks-core.js?v=20261221-pasuk') && page.includes('weekly-nigri.js?v=20261221-pasuk'), 'new versions so no old copy runs');
+  assert.ok(page.includes('weekly-practice-marks-core.js?v=20261226-parsha2') && page.includes('weekly-nigri.js?v=20261226-parsha2'), 'new versions so no old copy runs');
 });

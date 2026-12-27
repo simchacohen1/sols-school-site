@@ -267,6 +267,21 @@
     return Object.assign({ classes: Array.from(new Set(classKeys().map(classLabel))), topics: C.TOPICS.slice(), types: C.TYPES.map(t => t.slice()) }, own || {});
   }
 
+  // The parsha of that week's Shabbos, for the mark's name, from the same calendar site the Chossid Lamdan page uses (only the date is
+  // sent). '' when it does not answer in time or that Shabbos has no parsha. An answer is remembered while the page is open.
+  const parshas = {};
+  async function parshaOf(range) {
+    if (parshas[range.end] !== undefined) return parshas[range.end];
+    try {
+      const stop = new AbortController(), t = setTimeout(() => stop.abort(), 6000);
+      try {
+        const res = await fetch('https://www.hebcal.com/hebcal?v=1&cfg=json&s=on&i=off&lg=a&start=' + range.end + '&end=' + range.end, { signal: stop.signal });
+        if (!res.ok) return '';
+        return (parshas[range.end] = C.parshaFrom(await res.json(), range));
+      } finally { clearTimeout(t); }
+    } catch (e) { return ''; }
+  }
+
   async function preview(again) {
     const out = $('wpnOut'), cls = $('wpnClass').value, dateVal = $('wpnDate').value, range = C.weekRange(dateVal);
     if (!range) { out.innerHTML = '<p class="wpn-err">Choose a date.</p>'; return; }
@@ -275,6 +290,7 @@
     out.textContent = 'Loading…';
     try {
       if (!Object.keys(studentsMap || {}).length && typeof loadStudents === 'function') await loadStudents();
+      const parsha = parshaOf(range);   // asked for now, so it is usually here by the time the marks are
       // Which practice students belong to the chosen class, and their Nigri names.
       const nigriNames = ROSTER ? ROSTER.names : Object.assign({}, studentsMap);
       const people = []; const leftover = [];
@@ -298,6 +314,7 @@
         result: C.collectStudent({ submissions: subVal[p.id], attempts: attVal[p.id], rashi: (rashi.byStudent[p.id] || {}).graded,
           rashiPending: (rashi.byStudent[p.id] || {}).pending, missed: missed.byBoy[p.id] || [], excusals: excusals.byStudent[p.id] || {} }, range,
           typeof effComprehensionScore === 'function' ? { chidonScore: effComprehensionScore } : {}) }));
+      range.parsha = await parsha;
       const fields = {}; C.KIND_ORDER.forEach(k => { fields[k] = Object.assign(C.defaultFields(k, range, classLabel(cls)), recalled(cls, k)); });
       const attendanceDays = new Set(); Object.values(attendance.presence).forEach(d => Object.keys(d).forEach(x => attendanceDays.add(x)));
       state = { cls, range, rows, nigriNames, pending, unmatched, sent: (sent && sent.val()) || {}, rashiError: rashi.error, excusalsError: excusals.error, fields,
@@ -421,8 +438,9 @@
       '<label>Class / grade<input data-f="class_section" list="' + id('c') + '" value="' + esc(f.class_section) + '"></label>' +
       '<label>Topic<input data-f="topic" list="' + id('t') + '" value="' + esc(f.topic) + '"></label>' +
       '<label>Type<select data-f="type">' + L.types.map(t => '<option value="' + esc(t[1]) + '"' + (t[1] === f.type ? ' selected' : '') + '>' + esc(t[0]) + '</option>').join('') + '</select></label>' +
-      '<label>Mark name <span class="wpn-none">(Nigri keeps 30 letters)</span><input data-f="test_name" maxlength="' + C.NAME_MAX + '" value="' + esc(f.test_name) + '"></label>' +
+      '<label>Mark name <span class="wpn-none">(Nigri keeps 30 letters)</span><input data-f="test_name" maxlength="' + C.NAME_MAX + '" value="' + esc(f.test_name) + '"' + (C.markName(k, state.range) ? '' : ' placeholder="Type a name"') + '></label>' +
       '<label>Date<input type="date" data-f="date" value="' + esc(f.date) + '"></label>' +
+      (C.markName(k, state.range) ? '' : '<div class="wpn-warn wpn-noname" style="grid-column:1/-1;margin:0">No parsha was found for this week. Please type a name for this mark.</div>') +
       dl('c', L.classes) + dl('t', L.topics) + '</div>';
   }
   function kindHtml(k, count) {
@@ -599,7 +617,7 @@
     if (!b.topic) return 'Choose the topic.';
     if (!C.TYPES.some(t => t[1] === b.type)) return 'Choose the type (Quiz, Test / Project, Classwork or Homework).';
     if (!b.test_name) return 'Give the mark a name.';
-    if (b.test_name.length > C.NAME_MAX) return 'The mark name is too long: Nigri keeps only ' + C.NAME_MAX + ' letters. Shorten it (for example "' + C.markName('posuk', state.range) + '").';
+    if (b.test_name.length > C.NAME_MAX) return 'The mark name is too long: Nigri keeps only ' + C.NAME_MAX + ' letters. Shorten it' + (C.markName('posuk', state.range) ? ' (for example "' + C.markName('posuk', state.range) + '")' : '') + '.';
     if (!C.parseIso(b.date)) return 'Choose a valid date.';
     return '';
   }

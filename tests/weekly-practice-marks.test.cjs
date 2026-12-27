@@ -198,14 +198,14 @@ test('defaults: Posuk Practice quiz, Chidon and Rashi classwork, Chumash Transla
 });
 test('edited fields change what is sent; a blank field falls back to the default; no subject is ever sent', () => {
   const rows = [{ sid: 'a', result: { posuk: { mark: 80, n: 1 }, chidon: { mark: 90, n: 1 }, rashi: { mark: null, n: 0 } } }];
-  const names = { a: 'Boy A' }, r = C.weekRange('2026-11-18');
+  const names = { a: 'Boy A' }, r = Object.assign(C.weekRange('2026-11-18'), { parsha: 'Vayetzei' });
   const plain = C.nigriBodies(rows, r, 'B3 ET', names);
   assert.ok(!('subject' in plain[0].body));
   const edited = C.nigriBodies(rows, r, 'B3 ET', names, { posuk: { class_section: ' B3 WT ', subject: 'Chumash', topic: 'Chumash', type: 'quiz', test_name: 'My quiz', date: '2026-11-19' }, chidon: { topic: '', test_name: '  ' } });
   const p = edited.find(b => b.kind === 'posuk').body, c = edited.find(b => b.kind === 'chidon').body;
   assert.deepEqual([p.class_section, p.topic, p.type, p.test_name, p.date], ['B3 WT', 'Chumash', 'quiz', 'My quiz', '2026-11-19']);
   assert.ok(!('subject' in p), 'even an old remembered subject is never sent');
-  assert.deepEqual([c.topic, c.type, c.test_name], ['Chumash Comprehension', 'classwork', 'Chumash Chidon Nov 15-21']);
+  assert.deepEqual([c.topic, c.type, c.test_name], ['Chumash Comprehension', 'classwork', 'Chumash Chidon Vayetzei']);
 });
 test('a score keeps the results behind it: date, item, score, and how many were counted', () => {
   const r = C.weekRange('2026-11-18');

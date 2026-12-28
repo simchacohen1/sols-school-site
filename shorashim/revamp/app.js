@@ -40,7 +40,7 @@
   const clock = window.ShorashimActive.watch(window.ShorashimActive.create(), document);   // time he really practised
   const RIGHT_PAUSE = 1000, BIG_PAUSE = 1500, RACE_PAUSE = { right: 700, wrong: 1400, end: 2600 };   // a right answer: a quick celebration, then the next question on its own
 
-  const st = { demo: false, bank: null, store: null, readOnly: false, day: '', words: {}, profile: null, teacher: null, summary: null, hist: [], sinceMaint: 0, sinceGame: 0, answered: 0, right: 0, points: 0, masteredNow: 0, seconds: 0, locked: false, events: [], tot: { planned: 0, done: 0, right: 0, seconds: 0, points: 0 }, secSaved: 0, pointsTotal: 0, mode: 'learn', pl: null, plQ: null, streak: 0, bestStreak: 0, unlocked: {}, pictures: {}, deco: {}, allWords: {}, borrowed: {}, main: null, side: '', levelQueue: [], round: null, stopGame: null, autoTimer: 0, act: '', resolved: false, shSeen: {}, again: null };
+  const st = { demo: false, bank: null, store: null, readOnly: false, day: '', words: {}, profile: null, teacher: null, summary: null, hist: [], sinceMaint: 0, sinceGame: 0, answered: 0, right: 0, points: 0, masteredNow: 0, seconds: 0, locked: false, events: [], tot: { planned: 0, done: 0, right: 0, seconds: 0, points: 0 }, secSaved: 0, pointsTotal: 0, stars: { mark: '', base: 0, saved: 0, wait: 0, timer: 0 }, mode: 'learn', pl: null, plQ: null, streak: 0, bestStreak: 0, unlocked: {}, pictures: {}, deco: {}, allWords: {}, borrowed: {}, main: null, side: '', levelQueue: [], round: null, stopGame: null, autoTimer: 0, act: '', resolved: false, shSeen: {}, again: null };
 
   /* the natural voice (shared/natural-voice.js). Only English is ever read aloud, never the Hebrew (owner 2026-12-27) */
     function speak(text) { if (window.SolsVoice) window.SolsVoice.speak(text, { buttons: [...document.querySelectorAll('[data-say]')].filter(b => b.dataset.say === text) }); }
@@ -176,7 +176,23 @@
   const themeOk = key => R.THEMES.some(t => t.key === key && (t.at === 0 || st.pointsTotal >= t.at || st.unlocked[R.keyOf('theme', t.key)]));
   const applyTheme = key => { document.body.dataset.theme = themeOk(key) ? key : 'classic'; };
   const rewardState = () => ({ total: st.pointsTotal, mastered: (w => Object.keys(w).filter(id => E.statusOf(w[id]) === 'mastered' && !w[id].pk && w[id] !== st.borrowed[id]).length)(Object.assign({}, st.allWords, st.words)) /* every tab counts */, bestStreak: st.bestStreak, completed: ((st.profile && st.profile.completed) || []).length });
-  function savePoints() { if (!st.readOnly) st.store.savePoints({ total: st.pointsTotal, unlocked: st.unlocked }).catch(() => {}); }
+  /* Stars. What this open page earned = pointsTotal - stars.base; stars.saved = how much of that is known to be saved, under this page's own mark (store.js starsAfter).
+     Every save sends all of it, so a save that failed is made good by the next one; when none comes, it is tried again by itself (5 seconds, then longer, at most a minute). */
+  function starsFrom(p) { const s = st.stars; clearTimeout(s.timer); Object.assign(s, { mark: S.newMark(st.day), base: S.starsOf(p), saved: 0, wait: 0, timer: 0 }); st.pointsTotal = s.base; }
+  function savePoints() {
+    if (st.readOnly || !st.store) return;
+    const s = st.stars; if (S.markAge(s.mark) > 20) { s.base += s.saved; s.saved = 0; s.mark = S.newMark(); }   // a page left open for weeks: a new mark, before the old one is cleared away
+    const mark = s.mark, sent = st.pointsTotal - s.base; clearTimeout(s.timer); s.timer = 0;
+    st.store.savePoints({ mark, sent, unlocked: st.unlocked }).then(() => { if (s.mark === mark) s.saved = Math.max(s.saved, sent); s.wait = 0; },
+      () => { if (s.timer) return; s.wait = Math.min(60000, s.wait ? s.wait * 2 : 5000); s.timer = setTimeout(savePoints, s.wait); });
+  }
+  /* he comes back to a tab that was left open: show what he earned elsewhere meanwhile (never in the middle of a round) */
+  async function freshStars() {
+    const idle = () => st.store && !st.demo && !st.readOnly && st.mode === 'learn' && !st.round && !st.speed; if (!idle()) return;
+    const s = st.stars, p = await st.store.readPoints(); if (!p || !idle()) return;
+    const mine = st.pointsTotal - s.base, there = Number((p.unlocked || {})[s.mark]) || 0;   // what is still on its way is not in the saved total yet
+    st.pointsTotal = S.starsOf(p) + Math.max(0, mine - there); s.base = st.pointsTotal - mine; st.unlocked = Object.assign({}, st.unlocked, p.unlocked || {}); hud();
+  }
   /* items he has just earned: remembered (never taken back) and announced */
   function checkUnlocks() {
     const fresh = R.newlyUnlocked(st.unlocked, rewardState());
@@ -1321,6 +1337,7 @@
     $('friendsBack').onclick = () => { window.ShorashimFriends.leave(); renderHome(); };
     st.openFriends = openFriends;
     $('rwBack').onclick = () => renderHome();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) freshStars().catch(() => {}); });
     // a tap on Weekly booklet in the middle of something does not throw him out of it
     $('solsLink').addEventListener('click', ev => {
       const busy = st.mode === 'speed' ? 'Finish your speed run first.' : st.mode === 'review' ? 'Finish your Quick review first.' : st.mode === 'cards' ? 'Finish your review first.' : st.mode === 'place' || st.round ? 'Finish your game first.' : '';
@@ -1356,6 +1373,7 @@
       const weekly = key === 'booklet';   // the class's own list is the Booklet: it goes by week too, with no word check and no levels
       st.list = act; st.listKey = key; tagRoots(act.bank); const bank = st.bank = weekly ? await bookletBank() : act.bank;
       st.store = st.demo ? S.forDemo() : S.forStudent(db, info.workspaceId, info.classId, studentId);
+      if (!st.demo && !st.readOnly) await st.store.finishPoints();   // stars of a tab that was closed right after an answer
       const data = await st.store.load();
       st.pictures = await S.readPictures(db).catch(() => ({}));
       st.allWords = {}; Object.keys(data.words || {}).forEach(id => { const n = E.normalizeWord(data.words[id]); if (n) st.allWords[id] = n; });
@@ -1366,7 +1384,8 @@
       st.profile = E.updateProfile(bank, st.words, weekly ? { start: 1, theme: res.profile.theme, totalActiveSeconds: res.profile.totalActiveSeconds } : res.profile).profile;
       st.main = { key: act.key, bank, full: act.bank.entries, profile: st.profile, saved: kept ? Object.assign({}, data.profile) : null, needTest: res.needTest }; st.side = '';
       st.teacher = data.teacher || {};
-      st.summary = data.summary || {}; st.pointsTotal = (data.points && data.points.total) || 0; st.unlocked = Object.assign({}, (data.points && data.points.unlocked) || {});
+      st.summary = data.summary || {}; starsFrom(data.points); st.unlocked = Object.assign({}, (data.points && data.points.unlocked) || {});
+      $('topPts').textContent = '⭐ ' + st.pointsTotal;   // every first screen shows his stars, the word check too (it used to say 0)
       const td = (data.daily || {})[st.day];
       if (td) st.tot = { planned: td.planned || 0, done: td.done || 0, right: td.right || 0, seconds: td.seconds || 0, points: td.points || 0 };
       clock.reset(); st.secSaved = st.tot.seconds;

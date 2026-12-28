@@ -432,7 +432,16 @@ body.teacher-view .boards-bar button[title^="Put the students in small groups"]{
 .cp-mode-btn:last-child{border-right:0}
 .cp-mode-btn:hover:not(:disabled){background:#eff6ff}
 .cp-mode-btn.cp-mode-on{background:#1d4ed8;color:#fff}
-.cp-mode-btn:disabled{opacity:.5;cursor:not-allowed}
+.cp-mode-btn:disabled,.cp-tiles-btn:disabled{opacity:.5;cursor:not-allowed}
+.cp-tiles-btn{min-height:44px;padding:0 14px;border:2px solid #1d4ed8;border-radius:12px;background:#fff;color:#1e3a8a;font:700 15px system-ui,sans-serif;white-space:nowrap;cursor:pointer}
+/* Gone the moment the student boards open, not at the next check of the page: they have a Hebrew tiles button of their own. */
+.cp-tiles-btn[hidden]{display:none}
+body:has(#boardsView:not([hidden])) .cp-tiles-btn{display:none}
+.cp-tiles-btn:hover:not(:disabled){background:#eff6ff}
+/* The Hebrew tiles window is the teacher's only, so these are here and not in student-boards.css, which every student's page loads.
+   While words are checked, the rows that do not belong to it step aside, so all the words fit. */
+.boards-tiles-words{max-height:clamp(110px,calc(100vh - 560px),230px)}
+:is(.boards-tiles-row,strong):has(~.boards-tiles-activities>.boards-tiles-editor:not([hidden])){display:none}
 
 /* The class being taught is the big coloured class tag on this page too (colour = the class, set by the teacher bar script). */
 body.teacher-view .cp-topbar .pointer-class-picker{flex:0 0 auto}

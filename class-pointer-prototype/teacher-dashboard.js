@@ -403,13 +403,19 @@ function init(){
  modeButtons.get('pdf').addEventListener('click',()=>{const lib=$('pointerPdfLibrary')||$('openPdf');if(lib&&!lib.disabled)lib.click()});
  modeButtons.get('worksheet').addEventListener('click',()=>{const w=$('pointerWorksheet');if(w&&!w.disabled)w.click()});
  if(tabs)tabs.after(modeSwitch);else tabsRow.append(modeSwitch);
+ /* 🔤 Hebrew tiles right from My Whiteboard: the words, a private practice board and a list of boards. It never opens the student
+    whiteboards and tells no student anything; only its own Send button does, and that asks first (openToSend in student-boards.js). */
+ const tilesBtn=el('button','cp-tiles-btn','🔤 Hebrew tiles');tilesBtn.type='button';tilesBtn.id='cpHebrewTiles';
+ tilesBtn.title='Words of a pasuk or Mishnah on your own whiteboard, or an activity to try yourself. Students see nothing until you send it';
+ tilesBtn.addEventListener('click',()=>window.ClassPointerBoards?.pickWords?.());
+ modeSwitch.after(tilesBtn);
  function syncModeSwitch(){
   const pdf=window.ClassPointerPdf,onTeach=!document.body.classList.contains('boards-on')&&!document.body.classList.contains('screens-on')&&(!window.ClassPointerBoards?.workspace||['teach',undefined,null].includes(window.ClassPointerBoards.workspace()));
-  modeSwitch.hidden=!onTeach;
+  modeSwitch.hidden=!onTeach;tilesBtn.hidden=!onTeach||!window.ClassPointerBoards?.pickWords;
   const editor=document.getElementById('fttWsEditor'),sheet=!!editor&&editor.getBoundingClientRect().width>0;
   const mode=sheet?'worksheet':pdf?.isBoardOpen?.()?'board':pdf?.isDocOpen?.()?'pdf':'';
   for(const [id,b] of modeButtons){b.setAttribute('aria-pressed',String(id===mode));b.classList.toggle('cp-mode-on',id===mode)}
-  const started=!!$('openWhiteboard')&&!$('openWhiteboard').disabled;for(const b of modeButtons.values())b.disabled=!started;
+  const started=!!$('openWhiteboard')&&!$('openWhiteboard').disabled;for(const b of [...modeButtons.values(),tilesBtn])b.disabled=!started;
   try{syncShareBar()}catch{}
  }
  setInterval(syncModeSwitch,400);document.addEventListener('class-pointer-workspace',()=>setTimeout(syncModeSwitch,50));document.addEventListener('classpointer:board-share',syncModeSwitch);

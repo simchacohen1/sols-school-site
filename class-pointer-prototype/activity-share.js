@@ -252,14 +252,14 @@
     // Shared drawing toolbar: shown only while this student shares his screen or has his whiteboard open.
     // The whiteboard's fonts (a student sees the teacher's words in the font the teacher chose).
     await loadRetry(new URL('class-pointer-prototype/classroom-core.js?v=20261127-rt1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/annotation-toolbar.js?v=20261227-notice1',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/annotation-toolbar.js?v=20261227-cursor1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/poll-core.js?v=3',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/poll.js?v=20261222-tabs1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/interactive-core.js?v=20261223-word1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/interactive-view.js?v=20261223-word1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/board-tiles-core.js?v=20261226-style1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/board-pages-core.js?v=20261227-keep1',root).href).catch(()=>{});
-    await loadRetry(new URL('class-pointer-prototype/student-boards.js?v=20261227-parts2',root).href).catch(()=>{});
+    await loadRetry(new URL('class-pointer-prototype/student-boards.js?v=20261227-entry1',root).href).catch(()=>{});
     // Save and My files for the student's own whiteboard.
     await loadRetry(new URL('class-pointer-prototype/saved-work-core.js?v=20261215-copy1',root).href).catch(()=>{});
     await loadRetry(new URL('class-pointer-prototype/saved-work.js?v=20261227-keep1',root).href).catch(()=>{});
@@ -656,6 +656,7 @@
       viewOnly.title=lessonLevel==='none'?'Your teacher has not turned on pointing or drawing for you.':'Pick a tool, then use it on the lesson. Everyone sees it.';
       undo.hidden=lessonLevel==='none';clear.hidden=lessonLevel==='none';for(const button of [...colorButtons,...sizeButtons])button.disabled=lessonLevel==='none';colorSelect.style.display=sizeSelect.style.display=lessonLevel==='none'?'none':'flex';
       hitLayer.style.pointerEvents=lessonLevel==='none'?'none':'auto';
+      hitLayer.style.cursor=({select:'default',text:'text',eraser:'cell'})[lessonTool]||'crosshair';
       if(lessonTool!=='text')finishTextEditor(true);
       if(lessonTool!=='select'){selIds=[];selDrag=null;selPreview=new Map()}
       textOptions.style.display=lessonLevel!=='none'&&lessonTool==='text'&&allowedMode('text')?'flex':'none';

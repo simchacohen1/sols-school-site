@@ -30,9 +30,9 @@ function page(bridge,teacher){
   const ctx={window,document,Event:E,CustomEvent:E,PointerEvent:E,ResizeObserver:Observer,MutationObserver:Observer,URL,URLSearchParams,console,Promise,Image:class{},
     getComputedStyle:()=>({columnGap:'10px',paddingLeft:'0px',paddingRight:'0px',paddingTop:'0px',paddingBottom:'0px'}),requestAnimationFrame:f=>setTimeout(f,0),setTimeout,clearTimeout,
     setInterval:(f,ms)=>{const t=setInterval(f,ms);t.unref();return t},clearInterval,location:{search:teacher?'?dashboard=teacher&class=et':'',href:'https://example.test/class-pointer-prototype/classroom.html'},
-    firebase:{auth:()=>({currentUser:{getIdToken:async()=>'t'}})},fetch:async()=>({ok:true,status:200,json:async()=>({ok:true})}),confirm:()=>true,crypto:{randomUUID:()=>'send-'+Math.random().toString(36).slice(2,12)}};
+    firebase:{auth:()=>({currentUser:{getIdToken:async()=>'t'}})},fetch:async()=>({ok:true,status:200,json:async()=>({ok:true})}),confirm:text=>window.onAsk?window.onAsk(text):true,crypto:{randomUUID:()=>'send-'+Math.random().toString(36).slice(2,12)}};
   vm.createContext(ctx);
-  for(const file of ['board-pages-core.js','board-tiles-core.js',...(teacher?['board-posuk-core.js']:[]),'student-boards.js'])vm.runInContext(read(file).replace('sendPages,sendPieces,','sendPages,sendPieces,sendActivity,'),ctx);
+  for(const file of ['board-pages-core.js','board-tiles-core.js',...(teacher?['board-posuk-core.js']:[]),'student-boards.js'])vm.runInContext(read(file).replace('sendPages,sendPieces,','sendPages,sendPieces,sendActivity,openToSend,'),ctx);
   return{window,created,boards:window.ClassPointerBoards,button:(text,at=0)=>created.filter(n=>n.tag==='button'&&n.textContent===text)[at]};
 }
 const tick=()=>new Promise(r=>setTimeout(r,25));
@@ -161,7 +161,25 @@ test('the teacher’s practice board sends nothing and touches no student until 
   assert.ok(demo.length>500);
   assert.doesNotMatch(demo,/B\.send|sendBoard\(|sendMode|sendActivity|boards\.(get|set|clear)|boardFor|tileAnswers/);
   assert.equal((demo.match(/sendPieces/g)||[]).length,1);
-  assert.match(demo,/button\('✓ Send to students'[\s\S]*await sendPieces\(list\)/);
+  assert.match(demo,/button\('✓ Send to students'[\s\S]*const ready=await openToSend\(\);if\(!ready\)[\s\S]*await sendPieces\(list,/);
+});
+
+test('from My Whiteboard: preparing tells no student anything; Send asks, and a no changes nothing',async()=>{
+  const l=await lesson(['Arik','Beni']),m=made();
+  await l.teacher.boards.sendPieces([{made:m}]);await tick();fill(l.boys[0],m,0);await tick();
+  l.teacher.boards.navigateWorkspace('teach');await tick();
+  const before=l.boys.map(b=>JSON.stringify(saved(b)));l.down.length=0;
+  const asked=[];l.teacher.window.onAsk=text=>{asked.push(text);return false};
+  assert.equal(await l.teacher.boards.openToSend(),false);await tick();
+  assert.equal(asked.length,1);assert.match(asked[0],/every student/);
+  assert.equal(l.down.length,0,'no message to any student');assert.deepEqual(l.boys.map(b=>JSON.stringify(saved(b))),before);
+  l.teacher.window.onAsk=text=>{asked.push(text);return true};
+  assert.equal(await l.teacher.boards.openToSend(),'asked');assert.equal(l.teacher.boards.workspace(),'boards');
+  const two=made([['יוֹם','day'],['לַיְלָה','night']]);
+  assert.equal(await l.teacher.boards.sendPieces([{made:two}],{confirmed:true}),true);await tick();
+  assert.equal(asked.length,2,'asked once, not twice');
+  for(const boy of l.boys)assert.match(JSON.stringify(saved(boy)),/night/);
+  assert.equal(await l.teacher.boards.openToSend(),true,'open already: no question here');assert.equal(asked.length,2);
 });
 
 test('Style: a board\u2019s own look goes to every boy, is saved and reopened, and changes no word or answer',async()=>{

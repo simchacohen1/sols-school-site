@@ -691,11 +691,11 @@
     mount();
     const s=surface(),show=visible()&&mode!=='hidden';
     root.hidden=!show;
-    if(!show){capture.hidden=true;scheduleRender();return}
+    if(!show){capture.hidden=true;pageCursor(lastSurface,'');scheduleRender();return}
     const fresh=lastSurface!==s;
     if(fresh){
       // A different surface: keep the tool when it works there, otherwise use the surface's own starting tool.
-      if(lastSurface&&lastSurface!==s){selected=null;draft=null;laser=null;finishEditor(true);try{lastSurface.live?.(null,null)}catch{}}
+      if(lastSurface&&lastSurface!==s){pageCursor(lastSurface,'');selected=null;draft=null;laser=null;finishEditor(true);try{lastSurface.live?.(null,null)}catch{}}
       // The first time a surface is in use, start with its own tool (Pen on a whiteboard, Hand on a page).
       if(!seen.has(s)){seen.add(s);if(mode==='open'&&s.defaultTool&&supports(s,s.defaultTool))st.tool=s.defaultTool}
       lastSurface=s;
@@ -842,7 +842,7 @@
     const on=mode==='open'&&!s.bare&&!isDelegate(s)&&CAPTURES.has(st.tool)&&!!r;
     capture.hidden=!on;capture.dataset.tool=st.tool;
     // Select lets every click through to the page except one on a mark (see the document pointerdown below).
-    if(pid===null)capture.style.pointerEvents=st.tool==='select'?'none':'';
+    if(pid===null){capture.style.pointerEvents=st.tool==='select'?'none':'';setCursor(s,'')}
     if(on){
       const key=[r.left,r.top,r.width,r.height].map(Math.round).join();
       if(key!==lastRectKey){lastRectKey=key;Object.assign(capture.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'})}
@@ -861,6 +861,32 @@
     tip.style.left=Math.round(right?Math.max(4,r.left-270):r.right+10)+'px';tip.style.top=Math.max(8,Math.round(r.top+70))+'px';
     clearTimeout(showTip.timer);showTip.timer=setTimeout(()=>{tip.hidden=true},4500);
   }
+
+  // ---------- The mouse arrow ----------
+  // Each drawing tool has its own (the .fa-capture rules above). With Select the drawing layer lets the mouse through, so the board
+  // under it shows the arrow: a surface that is a drawing board of its own has cursor(name), and '' gives it back its own.
+  // Over something that can be picked up: move for a mark, a double arrow for its corner, a hand for a word tile.
+  function pageCursor(s,name){try{s?.cursor?.(name)}catch(e){console.warn('Drawing tools:',e)}}
+  function setCursor(s,over){
+    capture.style.cursor=over;
+    pageCursor(s,mode==='open'&&['select','pointer'].includes(st.tool)?over||'default':'');
+  }
+  const HANDLE_CURSOR={nw:'nwse-resize',se:'nwse-resize',ne:'nesw-resize',sw:'nesw-resize',n:'ns-resize',s:'ns-resize',e:'ew-resize',w:'ew-resize'};
+  function cursorOver(e,s){
+    if(st.tool==='select'){
+      const found=markUnder(e);if(!found)return'';
+      return found.kind==='handle'?HANDLE_CURSOR[found.handle]||'move':found.kind==='tile'?'grab':'move';
+    }
+    const p=s.grab?.hit&&insideSurface(e,s)&&rel(e,s);let tile=false;
+    try{tile=!!p&&!!s.grab.hit({x:p.x,y:p.y})}catch{}
+    return tile?'grab':'';
+  }
+  let hoverFrame=0,hoverAt=null;
+  document.addEventListener('pointermove',e=>{
+    if(e.pointerType==='touch'||mode!=='open'||pid!==null||!surface().cursor)return;
+    hoverAt={clientX:e.clientX,clientY:e.clientY,target:e.target};if(hoverFrame)return;
+    hoverFrame=requestAnimationFrame(()=>{hoverFrame=0;const s=surface();if(pid!==null||mode!=='open'||!s.cursor)return;setCursor(s,root.contains(hoverAt.target)&&hoverAt.target!==capture?'':cursorOver(hoverAt,s))});
+  },{passive:true,capture:true});
 
   let openFor=null;   // the surface the toolbar is opening for, when it is not on the screen yet (a whiteboard about to appear)
   function openBar(auto){
@@ -928,7 +954,7 @@
     e.preventDefault();e.stopPropagation();
     if(s.grab){
       let took=false;try{took=!!s.grab.down({x:p.x,y:p.y})}catch(err){console.warn('Drawing tools:',err)}
-      if(took){if(editor)finishEditor(true);pid=e.pointerId;try{capture.setPointerCapture(pid)}catch{}tileGrab=s;return}
+      if(took){if(editor)finishEditor(true);if(s.cursor)capture.style.cursor='grabbing';pid=e.pointerId;try{capture.setPointerCapture(pid)}catch{}tileGrab=s;return}
     }
     if(st.tool==='text'){
       const hit=topHit(s,p,true);
@@ -960,7 +986,8 @@
     const s=surface();if(!insideSurface(e,s))return null;
     const p=rel(e,s);if(!p)return null;
     const picked=selected&&itemsOf(s).find(i=>i.id===selected);
-    if(picked&&handleAt(picked,p.px,p.py,p.w,p.h))return{s,p,kind:'handle'};
+    const handle=picked&&handleAt(picked,p.px,p.py,p.w,p.h);
+    if(handle)return{s,p,kind:'handle',handle:handle.id};
     const hit=topHit(s,p,true);if(hit)return{s,p,kind:'mark',hit};
     let tile=false;try{tile=!!s.grab?.hit?.({x:p.x,y:p.y})}catch{}
     return tile?{s,p,kind:'tile'}:null;
@@ -976,6 +1003,7 @@
       if(s.solid&&!isDelegate(s)&&insideSurface(e,s)&&!root.contains(e.target)){e.preventDefault();e.stopImmediatePropagation()}
       return;
     }
+    if(found.s.cursor)capture.style.cursor=found.kind==='handle'?HANDLE_CURSOR[found.handle]||'move':'move';
     capture.style.pointerEvents='auto';
     e.stopImmediatePropagation();
     onCaptureDown(e);
@@ -1006,7 +1034,7 @@
   });
   function endPointer(e,cancel){
     if(e&&e.pointerId!==pid)return;pid=null;
-    setTimeout(()=>{if(pid===null)capture.style.pointerEvents=st.tool==='select'?'none':''},0);
+    setTimeout(()=>{if(pid===null){capture.style.pointerEvents=st.tool==='select'?'none':'';setCursor(surface(),'')}},0);
     if(tileGrab){
       const g=tileGrab;tileGrab=null;
       try{if(cancel)g.grab.cancel();else{const q=e&&rel(e,g);g.grab.up(q?{x:q.x,y:q.y}:null)}}catch(err){console.warn('Drawing tools:',err)}

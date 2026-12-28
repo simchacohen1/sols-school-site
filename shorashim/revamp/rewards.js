@@ -28,7 +28,7 @@
     { key: 'streak10', icon: '☄️', name: '10 right in a row', test: s => s.bestStreak >= 10 },
     { key: 'pts100', icon: '💯', name: '100 points', test: s => s.total >= 100 },
     { key: 'pts500', icon: '💎', name: '500 points', test: s => s.total >= 500 },
-    { key: 'level1', icon: '🏅', name: 'First level complete', test: s => s.completed >= 1 },
+    { key: 'level1', icon: '🏅', name: 'First set of words done', test: s => s.completed >= 1 },
   ]);
   const KEY_RE = /^[a-z]{3,12}:[a-z0-9-]{1,30}$/;   // the shape the database rules allow for points/unlocked
 

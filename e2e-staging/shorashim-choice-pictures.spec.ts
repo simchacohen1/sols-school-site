@@ -2,7 +2,9 @@ import { test, expect, type Page, type BrowserContext } from '@playwright/test';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
+import { reviewCardsDone } from '../e2e/helpers/shorashim-review-cards';
 import { loadCredentials, signInAdult } from './staging-common';
+import { openMore } from './shorashim-nav';
 
 // Shorashim pictures on the English answers (owner 2026-12-20). In every Hebrew-to-English multiple choice (word check, round
 // questions, word race, speed run) each answer shows the approved picture of ITS OWN word beside the meaning, the same size on every
@@ -21,6 +23,7 @@ const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher'
 const ownerAccount = credentials?.adultAccounts.find(a => a.role === 'owner') as any;
 const tempClass = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim().split(/\s+/).pop()!;
 test.skip(!SITE || !boyA1 || !boyA2 || !teacherAccount || !ownerAccount, 'NOT VERIFIED: set FTT_SHORASHIM_PREVIEW and the fictional staging credentials');
+test.beforeEach(({ browser }) => reviewCardsDone(browser));
 const A1 = 'test_student_alef', A2 = 'test_student_alef2';
 let n = 0;
 const shot = async (p: Page, name: string) => { n += 1; await p.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
@@ -125,7 +128,8 @@ async function checkRule(p: Page, box: string, bank: any, want: Record<string, s
     expect(a.sayInside, what + ': the 🔊 is not part of the answer button').toBe(false);
   }
   // a new word shows its picture on the Hebrew word itself (owner 2026-12-23); then no answer shows one, so he still has to read
-  if (await p.locator('#v-q:not(.hidden) .hpic, #v-speed:not(.hidden) .hpic').count()) { expect(r.pics, what + ': the picture is on the Hebrew word, not on the answers').not.toBe('on'); expect(r.answers.every(a => !a.pic), what).toBe(true); return 'hebrew'; }
+  // only what he can SEE: a matching board he skipped keeps its pictures while it is hidden
+  if (await p.locator('#v-q .hpic:visible, #v-speed .hpic:visible').count()) { expect(r.pics, what + ': the picture is on the Hebrew word, not on the answers').not.toBe('on'); expect(r.answers.every(a => !a.pic), what).toBe(true); return 'hebrew'; }
   if (allOk) {
     expect(r.pics, what + ': every answer has a picture, so they show').toBe('on');
     for (const a of r.answers) expect(a.pic, what + ': ' + a.id + ' shows the picture of its own word').toBe(want[a.id]);
@@ -265,8 +269,8 @@ test('pictures on the English answers: own picture each, same size, 🔊 only sp
       else if (await s.locator('#stopBtn:visible').count()) await s.locator('#stopBtn').click();
       await s.waitForTimeout(400);
     }
-    await expect(s.locator('#v-done')).toBeVisible({ timeout: 15000 }); await s.locator('#finishBtn').click();
-    await s.locator('#speedBtn').click(); await s.locator('.speedn[data-n="10"]').click();
+    await expect(s.locator('#v-done')).toBeVisible({ timeout: 15000 }); await s.locator('#finishBtn').click(); await expect(s.locator('#v-home')).toBeVisible();
+    await openMore(s); await s.locator('#speedBtn').click(); await s.locator('.speedn[data-n="10"]').click();
     await expect(s.locator('#v-speed')).toBeVisible();
     expect(await checkRule(s, '#speedChoices', bank, all.want, 'speed run')).toMatch(/^(on|hebrew)$/);
     await speakersOnly(s, '#speedChoices');

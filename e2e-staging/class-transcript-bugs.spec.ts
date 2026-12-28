@@ -1,7 +1,9 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { reviewCardsDone } from '../e2e/helpers/shorashim-review-cards';
 import { loadCredentials, signInAdult } from './staging-common';
+import { openMore } from './shorashim-nav';
 
 // Bugs the boys said out loud in class on 21 and 22 Dec 2026, checked in real browsers on staging, with the run's OWN temporary class and
 // the fictional boys only: Rashi sign-in card, Shorashim Back and stuck levels, closed races, Posuk Practice closed, Homework send more,
@@ -17,6 +19,7 @@ const credentials = loadCredentials();
 const teacher = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF');
 const boys = (credentials?.studentAccounts || []).filter(s => s.classId === 'TEST-ALEF').slice(0, 2);
 test.skip(!SITE || !CLASS.startsWith('TEST-') || !TOKEN || !teacher || boys.length < 2, 'NOT VERIFIED: run on GitHub (Staging browser tests).');
+test.beforeEach(({ browser }) => reviewCardsDone(browser));
 test.setTimeout(5 * 60 * 1000);
 
 const rest = (p: string, init?: RequestInit) => fetch(`${DB}/${p}.json?access_token=${encodeURIComponent(TOKEN)}`, init);
@@ -94,18 +97,18 @@ test('Shorashim: Back goes to his levels, and his last hard word no longer holds
   }, [step, id, CLASS]);
   try {
     await own('stuck'); await open();
-    await expect(s.locator('#levelTitle')).toHaveText('Level 23');   // saved as Level 11 of the old levels of 10 (now 21 and 22)
+    await expect(s.locator('#lvlTag')).toHaveAttribute('data-level', '23'); await expect(s.locator('#levelTitle')).toHaveText('My words now');   // saved as Level 11 of the old levels of 10 (now 21 and 22)
     const back = s.locator('header .back');
     await expect(back).toBeHidden();
     await shot(s, '2-shorashim-past-level-11');
     await s.locator('#startBtn').click();
     await expect(s.locator('#v-home')).toBeHidden();
-    await expect(back).toHaveText('← Back to my levels');
+    await expect(back).toHaveText('← Back to my words');
     await shot(s, '2-shorashim-back-to-my-levels');
     await back.click();
     await expect(s.locator('#v-home')).toBeVisible(); await expect(back).toBeHidden();
     // the browser's own Back
-    await s.locator('#rewardsBtn').click(); await expect(s.locator('#v-rewards')).toBeVisible();
+    await openMore(s); await s.locator('#rewardsBtn').click(); await expect(s.locator('#v-rewards')).toBeVisible();
     await s.goBack(); await expect(s.locator('#v-home')).toBeVisible();
     expect(s.url()).toContain('/shorashim/revamp/');
   } finally { await own('clean').catch(() => undefined); }

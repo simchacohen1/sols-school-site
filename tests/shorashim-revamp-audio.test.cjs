@@ -15,17 +15,24 @@ test('every place that prints an English word also has its 🔊 button', () => {
   assert.match(app, /closest\('\[data-say\]'\)[\s\S]{0,120}speak\(b\.dataset\.say\)/, 'one handler speaks what a button carries');
 });
 
-test('the word itself is read (sayWord) only from a new word\'s 🔊 and when he put a word in its right place in drag and drop (owner 2026-12-23)', () => {
-  const calls = (app + games).split('\n').filter(l => /\bsayWord\(|\bo\.play\(/.test(l) && !/function sayWord/.test(l));
-  assert.equal(calls.length, 3); assert.ok(calls.some(l => /dataset\.sayhe/.test(l))); assert.ok(calls.some(l => /play: id => sayWord/.test(l))); assert.ok(calls.some(l => /✓ Right!/.test(l) && /if \(o\.play\) o\.play/.test(l)));
-  assert.match(app, /if \(!voice\) return speak\(en\);/, 'Hebrew is read only by a Hebrew voice');
+test('only English is ever read aloud, never the Hebrew, with or without a Hebrew voice on the computer (owner 2026-12-27)', () => {
+  assert.doesNotMatch(app + games + html, /sayWord|sayhe|he-IL|SpeechSynthesisUtterance|speechSynthesis/, 'no Hebrew voice anywhere on the page');
+  assert.match(app, /play: id => speak\(ent\(id\)\.en\)/, 'a right drop in drag and drop reads the English');
+  const said = (app + games).match(/data-say="\$\{esc\(([^)]*)\)\}/g) || [];
+  for (const x of said) assert.doesNotMatch(x, /\.he\b/, x);
+  // run the real speak(): what reaches the voice is exactly the English it was given
+  const src = app.slice(app.indexOf('function speak(text)')).split('\n')[0], heard = [];
+  const speak = new Function('window', 'document', src + '\nreturn speak;')({ SolsVoice: { speak: t => { heard.push(t); } } }, { querySelectorAll: () => [] });
+  speak('Son'); assert.deepEqual(heard, ['Son']);
 });
 
-test('nothing is ever spoken by itself: speak() is only called from the 🔊 click handler', () => {
+test('nothing is ever spoken by itself: only his own tap speaks (a 🔊, a right drop, or turning over a review card)', () => {
   for (const src of [app, games]) {
-    const calls = src.split('\n').filter(l => /\bspeak\(/.test(l) && !/function speak\(/.test(l) && !/speak\(en\);/.test(l) && !/speechSynthesis\.speak/.test(l));
+    const calls = src.split('\n').filter(l => /\bspeak\(/.test(l) && !/function speak\(/.test(l) && !/play: id => speak\(ent\(id\)\.en\)/.test(l) && l.trim() !== 'speak(e.en);');
     for (const l of calls) assert.match(l, /dataset\.say/, 'auto speech: ' + l.trim().slice(0, 100));
   }
+  const open = app.slice(app.indexOf('function cardOpen()'), app.indexOf('function cardSaid('));
+  assert.equal(app.split('\n').filter(l => l.trim() === 'speak(e.en);').length, 1); assert.match(open, /\n\s+speak\(e\.en\);/, 'the review card reads its English when he taps it');
   assert.ok(!/hear_to_heb/.test(games), 'no listening game');
   assert.ok(!/q\.prompt\.speak/.test(app + games), 'no listening prompt');
 });

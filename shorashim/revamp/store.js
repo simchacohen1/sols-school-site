@@ -63,6 +63,10 @@
   const readSettings = async (db, ws, classId) => (await db.ref(paths(ws, classId).settings).once('value')).val() || {};
   const writeSettings = (db, ws, classId, s) => db.ref(paths(ws, classId).settings).set(clean(s));
   const updateSettings = (db, ws, classId, patch) => db.ref(paths(ws, classId).settings).update(clean(patch));   // changes only the named fields
+  /* The teacher chooses another source for the class: the setting and its line in the log (source.js) are written together, so there is never one without the other.
+     Only the class changes: nothing of any boy is touched. */
+  const switchSource = (db, ws, classId, o) => { const P = paths(ws, classId), log = P.lists + '/' + o.logId; if (!LIST_ID.test(o.logId)) throw new Error('bad list');
+    return db.ref().update({ [P.settings + '/listKey']: o.key, [P.settings + '/listName']: o.name, [P.settings + '/updatedAt']: o.at, [log + '/name']: 'Source log', [log + '/updatedAt']: o.at, [log + '/words/' + o.entry.id]: o.entry.word }); };
   const LIST_ID = /^c-[a-z0-9]{3,38}$/;
   const listRef = (db, ws, classId, id) => { if (!LIST_ID.test(String(id || ''))) throw new Error('bad list'); return db.ref(paths(ws, classId).lists + '/' + id); };
   const readList = async (db, ws, classId, id) => (await listRef(db, ws, classId, id).once('value')).val();
@@ -85,5 +89,5 @@
   /* approve a picture straight from the owner page (a suggestion or one he picked): approved = { url, at }, and any proposal for it is cleared */
   const approveUrl = async (db, id, url) => { if (!/^https:\/\/[^ "'<>]{4,290}$/.test(String(url || ''))) throw new Error('bad picture'); await picRef(db, 'approved', id).set({ url: String(url), at: Date.now() }); await picRef(db, 'proposed', id).remove(); };
 
-  root.ShorashimStore = { readPictures, readProposed, proposePicture, approvePicture, approveUrl, rejectPicture, removeApproved, schoolDay, paths, resolveClass, forStudent, forDemo, readSettings, writeSettings, updateSettings, readList, readAllLists, writeList, deleteList, writeTeacherNote };
+  root.ShorashimStore = { readPictures, readProposed, proposePicture, approvePicture, approveUrl, rejectPicture, removeApproved, schoolDay, paths, resolveClass, forStudent, forDemo, readSettings, writeSettings, updateSettings, switchSource, readList, readAllLists, writeList, deleteList, writeTeacherNote };
 })(typeof window !== 'undefined' ? window : globalThis);

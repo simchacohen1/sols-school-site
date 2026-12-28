@@ -3,7 +3,9 @@ import Lists from '../shorashim/revamp/lists.js';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
+import { reviewCardsDone } from '../e2e/helpers/shorashim-review-cards';
 import { loadCredentials, signInAdult } from './staging-common';
+import { openMore, setSource } from './shorashim-nav';
 // Owner 2026-12-23, from the class transcripts: tracing refused a boy who starts on the printed 1; the level test kept boys low and an unfinished one cost a try;
 // a perek always began at Level 1; five match boards in a row; "75 mastered" was read as a level.
 // Fictional staging accounts and the run's OWN temporary class. Set FTT_SHORASHIM_PREVIEW to the preview address.
@@ -18,6 +20,7 @@ const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher'
 const ownerAccount = credentials?.adultAccounts.find(a => a.role === 'owner') as any;
 const tempClass = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim().split(/\s+/).pop()!;
 test.skip(!SITE || !boyA1 || !boyA2 || !teacherAccount || !ownerAccount, 'NOT VERIFIED: set FTT_SHORASHIM_PREVIEW and the fictional staging credentials');
+test.beforeEach(({ browser }) => reviewCardsDone(browser));
 const A1 = 'test_student_alef', A2 = 'test_student_alef2';
 let n = 0;
 const shot = async (p: Page, name: string) => { n += 1; await p.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
@@ -89,12 +92,13 @@ test('tracing, matching, finishing a test later, a perek check, and the words-ma
     await expect.poll(async () => { if (await skip.isVisible()) await skip.click().catch(() => undefined); return s.locator('#v-q:not(.hidden)').getAttribute('data-game', { timeout: 500 }).catch(() => ''); }, { timeout: 30000 }).toBe(game);
   };
   try {
-    await db('set', { profile: { start: 1, startBy: "test", placedAt: 1790000000000, level: 11, openLevels: [11], completed: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }, points: { total: 500 }, words });
+    setSource(CLASS, 'vocab1'); await db('set', { profile: { start: 1, startBy: "test", placedAt: 1790000000000, level: 11, openLevels: [11], completed: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }, points: { total: 500 }, words });
     await signInBoy(s, boyA1!, CLASS); await openShorashim(s);
 
     // ---- the total is said in words, and his level is something else
     const total = Object.values(words).filter((x: any) => x.s === 'mastered').length;
-    await expect(s.locator('#lvlTag')).toHaveText('Level 21'); await expect(s.locator('#mwTotal')).toHaveText(`${total} words mastered in all`);
+    await expect(s.locator('#lvlTag')).toHaveAttribute('data-level', '21'); await expect(s.locator('#mwTotal')).toHaveText(`${total} words mastered in all`);
+    await openMore(s);
     for (const size of SIZES) { await s.setViewportSize(size); await s.waitForTimeout(400); await noScroll(s, `home ${size.width}`); expect(await overlaps(s), `home ${size.width}`).toEqual([]); await expect(s.locator('#mwTotal')).toBeVisible(); }
     await s.setViewportSize({ width: 1366, height: 768 }); await shot(s, 'home-words-mastered-in-all');
 
@@ -117,24 +121,24 @@ test('tracing, matching, finishing a test later, a perek check, and the words-ma
     expect(met.filter(id => was.words[id]).length, 'more than the one word was credited').toBeGreaterThan(1);
 
     // ---- he starts a test, the page closes, he goes on from the same word and it is still the same try
-    await openShorashim(s); await s.locator('#retestBtn').click(); await expect(s.locator('#rintroRule')).toContainText('You can take 3 more tests today.'); await s.locator('#rstartBtn').click();
+    await openShorashim(s); await openMore(s); await s.locator('#retestBtn').click(); await expect(s.locator('#rintroRule')).toContainText('You can do this 3 more times today.'); await s.locator('#rstartBtn').click();
     for (let i = 0; i < 3; i++) { await s.waitForFunction(k => document.querySelector('#qCount')!.textContent === 'Word check: word ' + (k + 1) && !(document.querySelector('#unsureBtn') as HTMLButtonElement).disabled, i); await s.locator('#unsureBtn').click(); await s.waitForTimeout(450); }
-    await openShorashim(s); await expect(s.locator('#retestTxt')).toHaveText('Finish my test'); await shot(s, 'unfinished-test-can-be-finished');
-    await s.locator('#retestBtn').click(); await expect(s.locator('#rintroRule')).toContainText('You already answered 3 words.'); await noScroll(s, 'go on'); await shot(s, 'go-on-with-the-same-test');
+    await openShorashim(s); await expect(s.locator('#retestTxt')).toHaveText('Finish my check'); await shot(s, 'unfinished-test-can-be-finished');
+    await openMore(s); await s.locator('#retestBtn').click(); await expect(s.locator('#rintroRule')).toContainText('You already answered 3 words.'); await noScroll(s, 'go on'); await shot(s, 'go-on-with-the-same-test');
     await s.locator('#rstartBtn').click(); await expect(s.locator('#qCount')).toHaveText('Word check: word 4');
     // he missed his own level (3 not sure), and still goes up: he knows everything below level 45
     const asked = await takeTest(s, bank, 45); expect(asked).toContain(23);
-    await expect(s.locator('#pdoneText')).toContainText('You moved up 24 levels!'); await shot(s, 'second-chance-moved-up'); await s.locator('#pgoBtn').click(); await expect(s.locator('#lvlTag')).toHaveText('Level 45');
-    await s.locator('#retestBtn').click(); await expect(s.locator('#rintroRule'), 'one try used, not two').toContainText('You can take 2 more tests today.'); await s.locator('#rbackBtn').click();
+    await expect(s.locator('#pdoneText')).toContainText('You skipped ahead!'); await shot(s, 'second-chance-moved-up'); await s.locator('#pgoBtn').click(); await expect(s.locator('#lvlTag')).toHaveAttribute('data-level', '45');
+    await openMore(s); await s.locator('#retestBtn').click(); await expect(s.locator('#rintroRule'), 'one try used, not two').toContainText('You can do this 2 more times today.'); await s.locator('#rbackBtn').click();
 
     // ---- a perek: he checks what he knows and does not begin at Level 1; My Path stays as it was
-    const openPerek = async () => { await s.locator('.tab[data-tab="perek"]').click(); await s.locator('#perakimBox [data-perek="23"]').click(); await expect(s.locator('#perekNow')).toContainText('23'); };
-    await openPerek(); const first = Number(((await s.locator('#lvlTag').textContent()) || '').replace(/\D/g, '')); expect(first, 'only the words he already mastered count').toBeLessThan(4); await expect(s.locator('#retestTxt')).toHaveText('Check what I know'); await noScroll(s, 'perek'); expect(await overlaps(s), 'perek').toEqual([]); await shot(s, 'perek-check-what-i-know');
-    await s.locator('#retestBtn').click(); await expect(s.locator('#rintroTitle')).toHaveText('Check what I know in Perek 23'); await s.locator('#rstartBtn').click();
+    const openPerek = async () => { setSource(CLASS, 'c-perek23'); await openShorashim(s); await expect(s.locator('#lvlTag')).toHaveText('Perek 23'); };
+    await openPerek(); const first = Number(await s.locator('#lvlTag').getAttribute('data-level')); expect(first, 'only the words he already mastered count').toBeLessThan(4); await expect(s.locator('#retestTxt')).toHaveText('Check what I know'); await noScroll(s, 'perek'); expect(await overlaps(s), 'perek').toEqual([]); await shot(s, 'perek-check-what-i-know');
+    await openMore(s); await s.locator('#retestBtn').click(); await expect(s.locator('#rintroTitle')).toHaveText('Check what I know in Perek 23'); await s.locator('#rstartBtn').click();
     const data = await (await fetch(SITE + '/shorashim/revamp/perakim.json?v=' + Date.now())).json(), pbank = Lists.perekBank(data, '23', bank.entries);
-    await takeTest(s, pbank, 9); await expect(s.locator('#pdoneText')).toContainText('You moved up'); await shot(s, 'perek-moved-up'); await s.locator('#pgoBtn').click();
-    const lv = (await s.locator('#lvlTag').textContent())!; expect(Number(lv.replace(/\D/g, ''))).toBeGreaterThanOrEqual(9); await expect(s.locator('#retestTxt')).toHaveText('Checked today');
-    await openShorashim(s); await expect(s.locator('#lvlTag')).toHaveText('Level 45'); await openPerek(); await expect(s.locator('#lvlTag'), 'kept after he comes back').toHaveText(lv); await shot(s, 'perek-level-is-remembered');
+    await takeTest(s, pbank, 9); await expect(s.locator('#pdoneText')).toContainText('You skipped ahead!'); await shot(s, 'perek-moved-up'); await s.locator('#pgoBtn').click();
+    const lv = (await s.locator('#lvlTag').getAttribute('data-level'))!; expect(Number(lv)).toBeGreaterThanOrEqual(9); await expect(s.locator('#retestTxt')).toHaveText('Checked today');
+    setSource(CLASS, 'vocab1'); await openShorashim(s); await expect(s.locator('#lvlTag')).toHaveAttribute('data-level', '45'); await openPerek(); await expect(s.locator('#lvlTag'), 'kept after he comes back').toHaveAttribute('data-level', lv); await shot(s, 'perek-level-is-remembered');
     expect(errors).toEqual([]);
   } finally {
     await db('remove').catch(e => console.warn('cleanup failed', e));

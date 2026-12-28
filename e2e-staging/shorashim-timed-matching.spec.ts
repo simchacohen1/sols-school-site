@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
+import { openMore } from './shorashim-nav';
 // Owner 2026-12-24: timed matching, an extra game. 6, 9 or 12 pairs of his own words against the clock; his best time is really saved (live rules), a slower one
 // never replaces it (also from a second computer), and no word, point or level changes. A teacher demo saves nothing.
 // Fictional staging accounts and the run's OWN temporary class. Set FTT_SHORASHIM_PREVIEW to the preview address.
@@ -60,7 +61,7 @@ async function matchAll(p: Page, bank: any) {
 }
 /* Everything a page sends to the database that writes under shorashimPath (Firebase's "p" = set and "m" = update; a transaction is a "p" too). */
 const pathWrites = (p: Page) => { const sent: string[] = []; p.on('websocket', ws => { let part = ''; ws.on('framesent', f => { const x = String(f.payload); part = x.startsWith('{') ? x : part + x; if (/"a":"[pm]"/.test(part) && part.includes('shorashimPath')) { sent.push(part.slice(0, 200)); part = ''; } }); }); return sent; };
-const openSizes = async (p: Page) => { await p.locator('#extraBtn').click(); await p.locator('#pairsBtn').click(); await expect(p.locator('#v-matchpick')).toBeVisible(); };
+const openSizes = async (p: Page) => { await openMore(p); await p.locator('#extraBtn').click(); await p.locator('#pairsBtn').click(); await expect(p.locator('#v-matchpick')).toBeVisible(); };
 
 test('timed matching: his own words, the clock, a best time that is really saved, and nothing else changes', async ({ browser }) => {
   test.setTimeout(8 * 60 * 1000);
@@ -86,7 +87,7 @@ test('timed matching: his own words, the clock, a best time that is really saved
     const best = () => db('get', root(A1) + '/points/unlocked/best:match-12');
 
     // ---- the menu, the sizes, and 24 cards on every screen
-    await s.locator('#extraBtn').click(); await expect(s.locator('#pairsBtn')).toBeVisible(); await noScroll(s, 'extra games'); await shot(s, 'extra-games-menu'); await s.locator('#pairsBtn').click();
+    await openMore(s); await s.locator('#extraBtn').click(); await expect(s.locator('#pairsBtn')).toBeVisible(); await noScroll(s, 'extra games'); await shot(s, 'extra-games-menu'); await s.locator('#pairsBtn').click();
     for (const n of [6, 9, 12]) await expect(s.locator(`.pairn[data-n="${n}"]`)).toBeEnabled();
     await noScroll(s, 'sizes'); expect(await overlaps(s), 'sizes').toEqual([]); await shot(s, 'choose-6-9-or-12-pairs');
     await s.locator('.pairn[data-n="12"]').click(); await expect(s.locator('#pairBoard .paircard')).toHaveCount(24);
@@ -133,7 +134,7 @@ test('timed matching: his own words, the clock, a best time that is really saved
     const t = await tCtx.newPage(); t.setDefaultTimeout(45000); await signInAdult(t, teacherAccount, SITE);
     await t.goto(`${SITE}/shorashim/revamp/index.html?classId=${CLASS}&class=${CLASS}`, { waitUntil: 'domcontentloaded' });
     const mine = t.getByRole('button', { name: 'Temp Test ' + CLASS.slice(5), exact: true }); await mine.or(t.locator('#v-home')).first().waitFor({ state: 'visible' }); if (await mine.isVisible()) await mine.click();   // he teaches several classes
-    await expect(t.locator('#v-home')).toBeVisible({ timeout: 45000 }); await t.locator('#extraBtn').click(); await expect(t.locator('#v-extra')).toBeVisible(); await noScroll(t, 'teacher demo');
+    await expect(t.locator('#v-home')).toBeVisible({ timeout: 45000 }); await openMore(t); await t.locator('#extraBtn').click(); await expect(t.locator('#v-extra')).toBeVisible(); await noScroll(t, 'teacher demo');
     await expect(t.locator('#pairsBtn'), 'the demo has no words of its own yet').toBeDisabled(); await shot(t, 'teacher-demo-menu');
     // the same demo, given words as if a round was played: a whole game, and nothing at all is written
     const d = await tCtx.newPage(); d.setDefaultTimeout(45000); d.on('pageerror', e => errors.push(String(e))); const demoWrites = pathWrites(d);

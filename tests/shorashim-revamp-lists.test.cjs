@@ -108,9 +108,8 @@ test('the student page and the teacher page are wired to the list', () => {
   assert.doesNotMatch(app, /st\.bank = (vocab|bank)\b(?!\s*=)/, 'the page must use the list\'s bank, never the Vocab bank directly');
   assert.match(app, /completed: \[\], start: st\.pl\.start/, 'a new test starts the levels again for the new list');
   assert.match(t, /L\.activeFor\(/); assert.doesNotMatch(t, /enabled:/, 'no on/off switch on the teacher page (2026-12-14): the usual open/close decides');
-  // changing the list owes every boy the word check again, through the same retake note the Retake button writes
-  assert.match(tl, /updateSettings\(db, ws, classId, \{ listKey: key/);
-  assert.match(tl, /writeTeacherNote\(db, ws, classId, sid, \{ retakeAt: now/);
+  // changing the list asks nobody for a word check and writes nothing on any boy (owner 2026-12-28; tests/shorashim-source.test.cjs)
+  assert.match(tl, /S\.switchSource\(db, ws, classId, \{ key, name:/); assert.doesNotMatch(tl, /retakeAt/);
   // the teacher page shows which list is set
   assert.match(fs.readFileSync('shorashim/revamp/teacher.html', 'utf8'), /id="listName"/);
   assert.match(tl, /\$\('listName'\)\.textContent = nameOf\(key\)/);
@@ -123,15 +122,14 @@ test('the list editor adds a Hebrew word only once (two tiles with the same Hebr
   assert.equal(L.hebKey('יָשַׁב'), L.hebKey('יָשַׁב'));
 });
 
-test('tabs (owner 2026-12-15): Booklet opens the 3rd grade booklet list, Perakim opens any perek of Bereishis, My Path is the class list; nothing new is saved', () => {
+test('a perek and the previous booklet are side lists: what is saved for the regular path is never written over, and the boy has no button for them (owner 2026-12-28)', () => {
   const app = fs.readFileSync('shorashim/revamp/app.js', 'utf8'), html = fs.readFileSync('shorashim/revamp/index.html', 'utf8');
   assert.ok(app.includes("const want = tab === 'perek' ? 'b' + perek : (tab === 'booklet' ? 'booklet' : '')"));
   assert.ok(app.includes("(await loadBuiltin()).find(l => l.key === 'booklet')"));
-  assert.equal((html.match(/data-tab="perek"/g) || []).length, 1, 'one Perakim button');
-  assert.ok(/data-tab="perek">&#9635; Perakim</.test(html) && html.includes('id="perakimBox"') && !html.includes('perekPick'));
+  assert.ok(!/data-tab|perakimBox|perekPick/.test(html));
   // a side list never writes its own profile or the summary the teacher sees: only My Path's profile (theme, time) is saved
   const sp = app.slice(app.indexOf('function saveProfile()'), app.indexOf('function levelUp('));
-  assert.ok(sp.includes('if (st.side || byWeek()) {') && sp.indexOf('if (st.side || byWeek())') < sp.indexOf('saveSummary') && sp.includes('if (!st.side) { const s = E.summary'), 'a side tab never writes the summary');
+  assert.ok(sp.includes('if (st.side || byWeek() || st.main.saved) {') && sp.indexOf('if (st.side || byWeek()') < sp.indexOf('saveSummary') && sp.includes('if (!st.side) { const s = E.summary'), 'a side tab never writes the summary');
   const built = require('../shorashim/revamp/lists.json').lists;
   const g = {}; new Function('window', fs.readFileSync('shorashim/booklet-3rd-grade.js', 'utf8'))(g);
   assert.equal(built.find(l => l.key === 'booklet').entries.length, g.FTT_BOOKLET_SHORASHIM.filter(x => !x.hidden).length);

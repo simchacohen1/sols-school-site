@@ -230,9 +230,9 @@ test('badges count only words he mastered himself, not ones the word check place
   // every tab counts (2026-12-15): his words on My Path, Booklet and Perek together
   assert.ok(app.includes("mastered: (w => Object.keys(w).filter(id => E.statusOf(w[id]) === 'mastered' && !w[id].pk && w[id] !== st.borrowed[id]).length)(Object.assign({}, st.allWords, st.words))"));
 });
-test('the page has the three tabs, the side panel and no Not sure outside the word check', () => {
-  assert.match(html, /data-tab="vocab1"[\s\S]*data-tab="booklet"[\s\S]*data-tab="perek"/);
-  for (const id of ['side', 'sideLvl', 'sideLvlSub', 'homeStars', 'segs', 'roundNo', 'stC', 'stP', 'stN']) assert.ok(html.includes('id="' + id + '"'), id);
+test('the page has no source tabs, only the weekly booklet link (owner 2026-12-28), the side panel and no Not sure outside the word check', () => {
+  assert.match(html, /<nav class="tabs"[\s\S]*id="solsLink"/); assert.ok(!html.includes('data-tab'));
+  for (const id of ['side', 'sideNew', 'sideNewWords', 'homeStars', 'segs', 'roundNo', 'stC', 'stP', 'stN']) assert.ok(html.includes('id="' + id + '"'), id);
   assert.ok(app.includes("$('unsureBtn').classList.add('hidden')"), 'Not sure hidden when a round starts');
   assert.ok(app.includes("$('unsureBtn').classList.remove('hidden')"), 'and shown only in the placement test');
 });
@@ -299,12 +299,10 @@ test('skip: no answer is recorded (no mastery, points or streak), only a per-sty
   assert.match(teacherJs, /skips/); assert.ok(fs.readFileSync('shorashim/revamp/teacher.html', 'utf8').includes('id="skipped"'));
   assert.ok(!/id="skipped"[^]*?<\/section>/.test(fs.readFileSync('shorashim/revamp/teacher.html', 'utf8').split('tmissed')[1] || ''), 'the skip list is not inside the small scrolling missed-words card');
 });
-test('every button does something: tabs (My Path, Booklet, Perakim with its 50 perakim), word cards, level squares, cards and badges all have a handler', () => {
-  assert.ok(!app.includes('coming soon!') && app.includes('function tabClick') && app.includes('useTab(tab)') && app.includes("$('perakimBox').onclick"));
-  assert.ok(app.includes("document.querySelectorAll('#tabs .tab').forEach(b => { b.onclick = () => tabClick(b); })"));
-  assert.ok(app.includes("$('tiles').onclick") && app.includes("$('sideChips').onclick") && app.includes("querySelectorAll('[data-hint]')"));
+test('every button does something: word cards, cards and badges all have a handler', () => {
+  assert.ok(!app.includes('coming soon!') && !app.includes('tabClick'));
+  assert.ok(app.includes("$('tiles').onclick") && app.includes("querySelectorAll('[data-hint]')"));
   assert.ok(app.includes('class="tile ${cls}" data-id'), 'cards carry their word');
-  assert.ok(app.includes('<button type="button" class="c10'), 'level squares are real buttons');
 });
 test('the Booklet and Perek tabs are real, clickable buttons (not aria-disabled), so a click can say "coming soon"', () => {
   assert.ok(!/aria-disabled/.test(html), 'no aria-disabled tabs in the page');
@@ -355,7 +353,6 @@ test('speed run and words wall are wired: buttons, views, answers saved like any
   assert.ok(!/speak\(/.test(sp), 'no sound by itself');
   assert.ok(sp.includes('? 250 : 900'), 'auto-advance right away');
   assert.ok(!/R0|finishRound|intro\(/.test(app.slice(app.indexOf('function speedBegin'), app.indexOf('function speedDone'))), 'no round breaks');
-  assert.ok(app.includes("if (st.mode === 'speed') return status("), 'a tab click mid speed run says so');
   assert.ok(app.includes('<div class="wface wback"><span class="en">') && app.includes('data-say') && app.includes('function flipTile'), 'a tile flips to the English with its 🔊');
   assert.ok(app.includes("ev.target.closest('[data-say]')) return; const t = ev.target.closest('.wtile')"), 'the 🔊 does not flip the tile');
   assert.ok(app.includes("'v-speedpick', 'v-speed', 'v-speeddone', 'v-wall'"));
@@ -497,17 +494,16 @@ test("whack-a-word uses the owner's art as small WebP files: field, hole, sign a
   assert.ok(!/img\/whack\/[a-z]+\.png/.test(css + games), 'no big PNG copies are loaded');
 });
 
-test('My level shows the same level number as the top of the page (Level N, then "m of 10 mastered, k more to finish")', () => {
+test('the words he is on say "m of 5 mastered, k more to finish", with no level number (owner 2026-12-28)', () => {
   const app = fs.readFileSync(require('node:path').join(__dirname, '..', 'shorashim', 'revamp', 'app.js'), 'utf8');
-  assert.match(app, /\$\('sideLvl'\)\.textContent = lvName\(lvl\)/);
-  assert.match(app, /\$\('sideLvlSub'\)\.textContent = li\.text/); assert.match(app, /\$\('levelCount'\)\.textContent = li\.text/);
+  assert.doesNotMatch(app, /'Level '|sideLvl/); assert.match(app, /byWeek\(\) \? lvName\(li\.n\) : 'My words now'/); assert.match(app, /\$\('levelCount'\)\.textContent = li\.text/);
   assert.match(app, /' of ' \+ ids\.length \+ ' mastered' \+ \(left \? ', ' \+ left \+ ' more to finish'/);
 });
 
 test('the level progress shows once: no side panel on home, no streak or My journey side cards (owner 2026-12-13)', () => {
   assert.ok(!/SIDE_VIEWS = \[[^\]]*'v-home'/.test(app), 'home has no side panel');
   for (const id of ['sideStreak', 'sideTotal', 'sideStars', 'homePts']) assert.ok(!html.includes('id="' + id + '"'), id + ' is gone');
-  assert.equal((html.match(/class="card sidecard/g) || []).length, 2, 'My level and the new words only');
+  assert.equal((html.match(/class="card sidecard/g) || []).length, 1, 'the new words of the round only');
 });
 
 test('Words I know: reached from home, a level picker and cards, saved to his account (owner 2026-12-13)', () => {

@@ -186,10 +186,20 @@ th{position:sticky;top:0;background:#fff;color:var(--muted);font-size:13px}
 .gprompt.he{font-size:clamp(40px,min(7vw,9.5vh),72px);line-height:1.5;padding:2px 0}.gprompt .en{font-size:38px;font-weight:800}
 .gprompt .speak,.speak{font-size:20px;padding:8px 16px}
 .tfmsg{margin:0;text-align:center;font-weight:800;min-height:1.3em}
-/* race */
-.racetrack{display:grid;gap:8px;margin-top:4px;flex:none}.lane{position:relative;height:40px;border-radius:999px;background:#e5e7eb;overflow:hidden}
-.racer{position:absolute;left:4px;top:50%;margin-top:-16px;height:32px;line-height:32px;font-size:26px;transition:left .5s}.racer.bot{transition:none}
-.choices.rc{grid-auto-rows:minmax(52px,1fr)}
+/* race (owner 2026-12-27): it fills the card. The two lanes and the answers share the height that is there, and the car and the robot are as big as their lane.
+   --p is how far along the track a racer is, 0 to 1; at 1 it stands at the finish whatever its size. */
+#v-q[data-game="race"] .question>.gamebox{display:flex;flex-direction:column}
+.rcgame{flex:1 1 0;width:100%;min-height:0;display:flex;flex-direction:column;gap:clamp(4px,1vh,10px)}
+.rcword,.rcpos{flex:none}.rcword .gprompt{margin:0;padding:0}
+.rcpos{margin:0;text-align:center;font-weight:900;font-size:clamp(16px,2.6vh,24px);line-height:1.25;min-height:1.25em}
+.racetrack{flex:1 1 0;min-height:92px;max-height:340px;display:grid;grid-template-rows:1fr 1fr;gap:clamp(6px,1.2vh,12px)}
+.lane{position:relative;min-height:0;border-radius:22px;background:#e5e7eb;overflow:hidden;container-type:size}
+.lane::after{content:"";position:absolute;right:0;top:0;bottom:0;width:clamp(14px,20cqh,28px);background:repeating-conic-gradient(#111 0 25%,#fff 0 50%) 0 0/14px 14px}
+.racer{--w:min(86cqh,17cqw);position:absolute;top:0;height:100%;width:var(--w);display:grid;place-items:center;font-size:calc(var(--w)*.86);line-height:1;left:calc((100% - var(--w))*var(--p,0));transition:left .5s;z-index:1}
+.racer.you{--w:min(176cqh,24cqw)}.racer.you svg{display:block;width:100%;height:auto}.racer.bot{transition:none}
+.rcanswers{flex:1.15 1 0;min-height:124px;max-height:380px;display:flex}
+.choices.rc{flex:1;grid-auto-rows:minmax(0,1fr);gap:clamp(8px,1.4vh,14px)}
+.choices.rc .choice{font-size:clamp(19px,min(3.6vh,3vw),36px);min-width:0;overflow-wrap:anywhere}.choices.rc .choice.he{font-size:clamp(30px,min(6.6vh,5vw),64px);line-height:1.3;padding-block:0}
 /* shoot / whack / catch arenas */
 .arena{position:relative;border:2px dashed var(--line);border-radius:16px;background:linear-gradient(180deg,#f8fafc,#eef2ff);height:250px;overflow:hidden}
 .target{border:2px solid var(--line);background:#fff;border-radius:14px;padding:8px 16px;font-size:34px;font-weight:700;color:var(--ink)}
@@ -383,8 +393,6 @@ body.has-side #stage{grid-template-columns:minmax(0,1fr) 250px;gap:16px}
 /* games that bring their own message line leave the (empty) feedback strip no height; short windows (1280x720) get a tighter race */
 .question .feedback:empty{min-height:0}
 @media (max-height:740px){
-  .lane{height:30px}.racer{margin-top:-13px;height:26px;line-height:26px;font-size:22px}.racetrack{gap:5px}
-  .choices.rc{grid-auto-rows:minmax(48px,auto)}.choices.rc .choice.he{font-size:30px}
   .gprompt .en{font-size:32px}
 }
 /* Play with Friends (the shared race draws itself into #friendsBox) */
@@ -607,7 +615,7 @@ body.boy .allrow .wpic{border:0;background:none}
 .cpic.picemoji.n2::before{font-size:.56em}.cpic.picemoji.n3::before{font-size:.4em}
 .cpic .picimg{width:100%;height:100%;object-fit:contain}
 .choice.withpic .ctext{flex:1 1 0;min-width:0}
-.choices.rc .choice.withpic .cpic{width:44px;height:44px;font-size:32px}
+.choices.rc .choice.withpic .cpic{width:clamp(40px,10vh,110px);height:clamp(40px,10vh,110px);font-size:clamp(28px,7.4vh,82px)}
 @media (max-height:700px){.choice.withpic .cpic{width:44px;height:44px;font-size:32px}}
 
 /* ===== home fits the space it really has (boys' report 2026-12-16/17: "Play a round" and the top tabs cut off or on top of each other) =====
@@ -623,7 +631,7 @@ body.boy .allrow .wpic{border:0;background:none}
 
 /* the picture on a Hebrew word while it is new (owner 2026-12-23): beside the word, never on it */
 .hpic.cpic{flex:none;width:1.25em;height:1.25em;border-radius:12px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;overflow:hidden}
-.hpic.picemoji::before{font-size:.86em}.hpic.picemoji.n2::before{font-size:.5em}.hpic.picemoji.n3::before{font-size:.36em}
+.hpic.picemoji::before{font-size:.86em}.hpic.picemoji.n2::before{font-size:.42em;white-space:nowrap}.hpic.picemoji.n3::before{font-size:.29em;white-space:nowrap}
 .prompt:has(>.hpic){display:flex;justify-content:center;align-items:center;gap:22px}.prompt>.hpic{font-size:clamp(48px,min(8vw,9vh),72px)}
 .gprompt.he .hpic{font-size:.8em}
 .choice.hepic,.target.hepic,.mc.hepic{display:inline-flex;align-items:center;justify-content:center;gap:.35em;flex-wrap:wrap}.choice.hepic{display:flex}
@@ -671,3 +679,151 @@ body.boy .allrow .wpic{border:0;background:none}
 .paircard span{max-width:100%;text-align:center}.paircard.he{font-size:40px;line-height:1.35;background:#fff8e1;border-color:#f0c14a}
 .paircard.on{border-color:var(--primary);background:#dfe4ff;box-shadow:0 0 0 3px var(--primary)}.paircard.no{border-color:#e0453f;background:#ffe6e4}.paircard.gone{visibility:hidden}
 @media (max-width:700px){#v-extra .btn.huge{margin-bottom:10px;padding:14px 26px;font-size:28px}.pairboard,.pairboard.n6{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.paircard{font-size:17px}.paircard.he{font-size:28px}.pairn{min-width:0}}
+
+/* ===== guided redesign (owner 2026-12-26) ===== */
+/* home: one card in the middle: Continue Learning, three small counts, four quiet buttons */
+.home.simple{grid-template-columns:minmax(0,1fr);justify-items:center;align-items:center}
+.home.simple .start{width:min(760px,100%);max-height:100%;padding-top:22px;padding-bottom:22px;gap:18px;justify-content:center}
+.tally{display:flex;gap:12px;justify-content:center;width:100%}
+.tl{flex:0 1 150px;display:grid;justify-items:center;gap:0;padding:6px 10px;border-radius:14px;background:#f3f8ff;border:2px solid #d5e6fb}
+.tl b{font-size:26px;line-height:1.15}.tl small{font-size:14px;font-weight:800;white-space:nowrap}.tl i{font-style:normal}
+.quick{display:flex;flex-wrap:wrap;gap:8px 10px;justify-content:center;width:100%}
+.quick .act{display:flex;align-items:center;gap:7px;font-size:15px;padding:7px 14px;min-height:42px;white-space:nowrap}
+.morehead{width:100%}
+a.weeklink{text-decoration:none;margin-left:auto}
+/* a search box and its choices on one line */
+.findrow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.findrow input,.findrow select,.printpick>input,.printpick>select{font:inherit;font-size:17px;font-weight:700;padding:7px 12px;border:2px solid #b9d9ff;border-radius:12px;background:#fff;color:inherit;min-width:0}
+.findrow input{flex:1 1 220px}.findrow select{flex:0 1 230px}
+/* Words I know: Hebrew only, as many as fit; only this box scrolls */
+.knowbox{direction:rtl;display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));grid-auto-rows:52px;gap:8px;align-content:start;overflow:auto;padding:4px}
+.ktile{position:relative;font:inherit;border:2px solid #b9d9ff;border-radius:12px;background:#fff;color:#13286b;cursor:pointer;padding:0 6px;min-width:0;overflow:hidden}
+.ktile .he{font-size:25px;line-height:1.5;white-space:nowrap}
+.ktile.picked{background:#fff0c2;border-color:#d28a00}.ktile.m{background:#d8f7c6;border-color:#3fa83a}.ktile.l{background:#e3f0ff;border-color:#5ea7f5}
+.ktile.picked::before,.ktile.m::before{content:"✓";position:absolute;left:5px;top:1px;font-size:14px;font-weight:900;color:#17722b}.ktile.picked::before{color:#8a4a00}
+.ktile:focus-visible{outline:3px solid var(--primary);outline-offset:1px}
+.knowbox .wallempty{grid-column:1/-1}
+/* Dictionary */
+.dictcard{grid-template-rows:auto auto minmax(0,1fr)}
+.dictrow{grid-template-columns:44px minmax(0,1fr) minmax(0,1.2fr) auto 104px}
+.dictrow .say{min-width:44px;min-height:40px}.dictrow .place{font-size:12.5px;font-weight:700;color:#4a6392;text-align:right;line-height:1.15}
+.dictrow .wpic.none{visibility:hidden}
+.morerow{grid-column:1/-1;text-align:center;padding:4px}.allbox .wallempty{grid-column:1/-1}
+/* Print cards: choose on the left, the real pages on the right */
+.printcard{display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;min-height:0;height:100%}
+.printcols{display:grid;grid-template-columns:minmax(250px,1fr) 1.7fr;gap:16px;min-height:0}
+.printpick{display:grid;grid-template-rows:auto auto auto minmax(0,1fr);gap:8px;min-height:0;min-width:0}
+.prlist{overflow:auto;min-height:0;display:grid;gap:5px;align-content:start;padding:3px}
+.prword{font:inherit;font-weight:800;display:grid;grid-template-columns:1fr 1.2fr;gap:8px;align-items:center;text-align:left;border:2px solid #d5e6fb;border-radius:10px;background:#fff;color:#13286b;padding:2px 10px;cursor:pointer}
+.prword .he{font-size:21px;line-height:1.4;text-align:center}.prword.on{background:#fff0c2;border-color:#d28a00}
+.prword:focus-visible{outline:3px solid var(--primary)}
+.printside{display:grid;grid-template-rows:auto minmax(0,1fr);gap:6px;min-height:0;min-width:0}.printside p{margin:0}
+.prsheets{overflow:auto;min-height:0;display:grid;grid-template-columns:repeat(2,max-content);justify-content:center;gap:12px 20px;align-content:start;padding:4px}
+.prsheets figure{margin:0;display:grid;gap:3px;justify-items:center}.prsheets figcaption{font-size:13px;font-weight:800}
+.pview{--k:.36;width:calc(816px*var(--k));height:calc(1056px*var(--k));overflow:hidden;border:1px solid #9bb4d8;background:#fff}.pview .psheet{transform:scale(var(--k));transform-origin:0 0}
+@media (max-width:1200px){.pview{--k:.28}}
+@media (max-width:900px){.pview{--k:.2}}
+/* the page itself: US Letter, 2 x 4 cards of 3.75 x 2.5 inches, the same place on both sides */
+.psheet{box-sizing:border-box;width:8.5in;height:11in;padding:.5in;background:#fff;color:#000;display:grid;grid-template-columns:repeat(2,3.75in);grid-template-rows:repeat(4,2.5in);break-after:page;overflow:hidden}
+.pc{box-sizing:border-box;border:1px dashed #888;display:grid;grid-template-columns:1.5fr 1fr;gap:.1in;place-items:center;padding:.15in;min-width:0;overflow:hidden}
+.pc.empty{border-color:transparent}.pc.nopic,.psheet.side-back .pc{grid-template-columns:1fr}
+.phe{font-size:46px;line-height:1.35;font-weight:700;text-align:center;white-space:nowrap}
+.ppic{width:1.2in;height:1.2in;display:grid;place-items:center}.ppic img{width:100%;height:100%;object-fit:contain}.ppic .picemoji{font-size:76px}
+.pen{font-size:30px;font-weight:800;text-align:center;line-height:1.2;overflow-wrap:anywhere}.pen.long{font-size:22px}
+#printArea{display:none}
+@page{size:letter portrait;margin:0}
+@media print{
+  html,body,body.boy{height:auto!important;overflow:visible!important;background:#fff!important;display:block!important;margin:0!important;padding:0!important}
+  body:has(>#printArea)>*:not(#printArea){display:none!important}
+  body>#printArea{display:block!important}
+  #printArea .psheet:last-child{break-after:auto}
+}
+@container stage (max-height:460px){.home.simple .start{gap:8px;padding-top:10px;padding-bottom:10px}.tl{padding:2px 10px}.tl b{font-size:20px}.quick .act{min-height:34px;padding:4px 10px;font-size:14px}}
+@container stage (max-height:300px){.home.simple .start{gap:5px;padding-top:6px;padding-bottom:6px}.tl{display:flex;gap:6px;align-items:center}}
+@media (max-width:600px){.quick .act{font-size:14px;padding:6px 10px}.tl small{font-size:12px}.printcols{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr)}.dictrow{grid-template-columns:36px minmax(0,1fr) minmax(0,1fr) auto}.dictrow .place{display:none}}
+/* the teacher's page: where the weekly booklet is now, and the two tools to show or print */
+.tlinks{display:flex;flex-wrap:wrap;gap:6px}.tlinks a{text-decoration:none;font-size:14px;padding:7px 12px}
+/* More: small word cards (owner 2026-12-26: the five huge level cards are gone) */
+#v-more{align-items:start;align-content:start}
+#v-more .start{justify-content:flex-start;gap:14px}
+#v-more .levelcard{grid-template-rows:auto auto auto}
+#v-more .tiles{grid-auto-rows:auto;align-content:start}
+#v-more .tile{min-height:92px;padding:8px 4px}
+body.boy #v-more .tile .he{font-size:clamp(19px,2.2vw,28px)}
+@container stage (max-height:400px){#v-more .tile{min-height:60px}#v-more .start{gap:6px}}
+.linkrow{display:flex;gap:6px}.linkrow .linkbox{flex:1;min-width:0}.tlinks a,.tlinks button{white-space:nowrap}
+body.teacher .tlinks{gap:5px}body.teacher .tlinks a,body.teacher .tlinks button{font-size:12.5px;padding:7px 8px}
+body.teacher .tswitch,body.teacher .tlist{padding:14px 18px}body.teacher .tlist .btn{padding:9px 16px;font-size:15px}
+/* My previous booklet words (boy) and Previous booklet (teacher) */
+#v-old{align-items:start;align-content:start}.oldcard{grid-template-rows:auto auto auto auto minmax(0,1fr);height:auto;max-height:100%}.oldcard .rule,.oldcard h3{margin:0}.oldcard .rwhead .btn{white-space:nowrap}
+.oldweeks{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:5px}.oldweeks:empty{display:none}
+.mbox.oldbox{grid-template-rows:auto auto auto minmax(0,1fr) auto}.oldbox .weekbox{margin:0}
+.oldbox table{width:100%;border-collapse:collapse}.oldbox th,.oldbox td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+
+/* the review cards (owner 2026-12-26, phase 2): one card, two buttons, everything on one screen */
+.cdview{display:grid;justify-items:center}
+.cdcard{width:min(980px,100%);height:100%;max-height:660px;display:flex;flex-direction:column;gap:10px}
+.cdtop{display:flex;align-items:center;gap:12px;flex:none}.cdtop .count{font-weight:900;font-size:19px;white-space:nowrap}.cdtop .bar{flex:1 1 40px;min-width:0}.cdtop .btn{font-size:15px;padding:8px 14px;white-space:nowrap}
+.cdmain,.cdcheck{flex:1 1 0;min-height:0;display:flex;flex-direction:column;align-items:center;gap:clamp(6px,1.4vh,14px)}
+.cdsay{margin:0;flex:none;text-align:center;font-size:clamp(17px,2.7vh,22px);font-weight:800}
+.cdface{flex:1 1 0;min-height:110px;width:min(760px,100%);display:flex;align-items:center;justify-content:center;gap:clamp(16px,5vw,64px);border:4px solid #5ea7f5;border-radius:28px;background:linear-gradient(#fff,#e8f3ff);color:#13286b;padding:8px 18px;overflow:hidden}
+.cdface:disabled{color:#13286b;cursor:default}.cdface .he{font-size:clamp(46px,min(17vh,11vw),136px);line-height:1.4;font-weight:900}
+.cdpic{flex:none;width:clamp(90px,min(27vh,28vw),230px);height:clamp(90px,min(27vh,28vw),230px);display:grid;place-items:center;font-size:clamp(66px,min(19vh,20vw),165px);line-height:1}.cdpic .picimg{width:100%;height:100%;object-fit:contain}.cdpic .n2{font-size:.56em}.cdpic .n3{font-size:.4em}
+.cden{margin:0;flex:none;min-height:clamp(48px,8vh,62px);display:flex;align-items:center;justify-content:center;gap:8px;text-align:center}.cden .en{font-size:clamp(28px,5.6vh,46px);font-weight:900;line-height:1.1}
+.cdrow{flex:none;gap:18px}.cdrow.off{visibility:hidden}.cdrow .btn{font-size:clamp(19px,3vh,25px);padding:clamp(10px,1.8vh,16px) 30px;border-radius:18px}
+.cdagain{background:#ffe2a8;color:#7a4a00}.cdgot{background:#23822b;color:#fff}
+#cdBoard{flex:1 1 0;min-height:0;width:100%}
+.cdpairs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:clamp(7px,1.3vh,12px)}
+.cdpairs .choice{min-width:0;padding:4px 8px}.cdpairs .choice.he{font-size:clamp(26px,min(6vh,4vw),52px);line-height:1.3}
+.cdpairs>*{--c:#8a4fe0;--c2:#f0e6ff}
+.cdpairs .cdtile{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;text-align:center;font-size:clamp(14px,min(2.7vh,1.9vw),21px);line-height:1.1}.cdtile .ctext{flex:none;max-width:100%;overflow-wrap:break-word}
+.cdtile .cpic{flex:none;width:clamp(38px,min(9.5vh,6vw),84px);height:clamp(38px,min(9.5vh,6vw),84px);font-size:clamp(27px,min(7vh,4.4vw),62px);display:grid;place-items:center;overflow:hidden}
+.cdpairs .cdtile.long{font-size:clamp(11px,min(2vh,1.35vw),17px);line-height:1;gap:1px}.cdtile.long .cpic{width:clamp(20px,min(5vh,5vw),56px);height:clamp(20px,min(5vh,5vw),56px);font-size:clamp(15px,min(3.8vh,3.8vw),42px)}
+.cdpairs .cw.hasSay .say{min-width:0;padding:0 7px;font-size:19px}
+.cdpairs .choice.sel{border-color:#f08a0a;background:linear-gradient(#fff6e0,#ffd98a)}.cdpairs .choice.done{background:linear-gradient(#eaffd9,#b6ee94);opacity:.75}
+.cdchoice{display:flex;flex-direction:column;gap:14px}.cdchoice .choices{flex:1 1 0;min-height:0}.cdchoice .prompt{flex:none}
+.cdmsg{margin:0;flex:none;text-align:center;font-weight:800;min-height:1.3em}
+.cddone{flex:1;display:grid;align-content:center;justify-items:center;gap:12px;text-align:center}.cddone h2{font-size:34px;margin:0}.cddone .big-note{margin:0}
+@media (max-width:640px){.cdtop{flex-wrap:wrap}.cdtop .bar{order:3;flex-basis:100%}.cdpairs{grid-template-columns:repeat(3,minmax(0,1fr))}.cdpairs .cdtile{gap:2px;padding:2px 1px;font-size:12.5px}.cdpairs .cdtile.long{gap:0;font-size:11px}.cdpairs .cw.hasSay .say{padding:0 3px;font-size:15px}.cdrow{gap:10px}.cdrow .btn{padding-inline:14px}}
+/* in the race "correct" / "not this one" stand beside the word, not under it (there they were cut off) */
+.choices.rc .choice.right::after,.choices.rc .choice.wrong::after{display:inline-block;flex:none;flex-basis:auto;margin:0 10px;font-size:15px;vertical-align:middle;white-space:nowrap;direction:ltr}
+.choices.rc .choice.he::before{margin:0 0 0 12px}
+.choices.rc .choice:not(.he){line-height:1.12;padding-block:4px}
+.choices.rc .choice.long{font-size:clamp(14px,2.5vh,26px)}.choices.rc .choice.long.right::after{content:"✓"}.choices.rc .choice.long.wrong::after{content:"✗"}
+/* the race and the review cards on a short or narrow screen: the word gets smaller first, so the answers and the buttons keep their own room */
+@media (max-height:680px){#v-q[data-game="race"] #qText{display:none}.rcword .gprompt.he{font-size:44px;line-height:1.25}.rcword .hpic{font-size:42px}.racetrack{min-height:76px}.rcanswers{min-height:104px}.rcpos{font-size:16px}}
+@media (max-width:700px){#side,body:has(#v-q[data-game="race"]:not(.hidden)) #tabs,body:has(#v-cards:not(.hidden)) #tabs{display:none}.cdface{min-height:84px}.cdcard{padding:12px}.cdtop{gap:4px;flex:none;justify-content:space-between}.cdtop .count{font-size:15px;white-space:nowrap}.cdtop .btn{padding:7px 6px;font-size:12.5px;white-space:nowrap}body.has-side #stage{grid-template-columns:minmax(0,1fr)}#v-q[data-game="race"] #roundNo{display:none}#v-q[data-game="race"] .progress{gap:6px;min-width:0;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"c h" "s s"}#v-q[data-game="race"] .segs{min-width:0}#v-q[data-game="race"] .question>.gamebox{flex-shrink:0}#v-q[data-game="race"] .rcgame{flex:1 0 auto}#v-q[data-game="race"] .question>.row{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;flex:none}#v-q[data-game="race"] .question>.row .btn{min-width:0;padding:9px 6px;font-size:14px;white-space:nowrap}.choices.rc .choice.right::after{content:"✓"}.choices.rc .choice.wrong::after{content:"✗"}#v-q[data-game="race"] #qText{display:none}.choices.rc .choice::before{display:none}.choices.rc .choice{font-size:17px;padding:4px}.choices.rc .choice.long{font-size:13px;line-height:1.05}.choices.rc .choice.long.right::after,.choices.rc .choice.long.wrong::after{margin:0 2px;font-size:12px}.cdrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;flex:none}.cdrow .btn{min-width:0;padding:12px 6px;font-size:17px;white-space:nowrap}.rcpos{font-size:16px}}
+@media (max-height:680px){.cdpairs .cdtile{gap:1px;padding:2px 6px;line-height:1}.cdtile .cpic{width:30px;height:30px;font-size:23px}.cdtile.long .cpic{width:21px;height:21px;font-size:16px}}
+/* the 6 pairs on a small phone: picture and word both whole in every tile */
+@media (max-width:640px) and (max-height:760px){.cdsay{font-size:15px}.cdcheck{gap:5px}.cdpairs{gap:5px;grid-auto-rows:minmax(61px,1fr)}.cdpairs .choice.he{font-size:25px;line-height:1.15}.cdpairs .cdtile{font-size:12.5px;gap:0;line-height:1.05}.cdtile .cpic{width:22px;height:22px;font-size:17px}.cdpairs .cdtile.long{font-size:11px;padding:1px;line-height:1}.cdtile.long .cpic{width:17px;height:17px;font-size:13px}}
+/* review's multiple choice on a phone: picture over the meaning, 2 by 2, the 🔊 always whole */
+@media (max-width:640px){.cdchoice{gap:8px}.cdchoice .choices{gap:8px;grid-auto-rows:minmax(0,1fr)}.cdchoice .choices .choice::before{display:none}.cdchoice .cw.hasSay{grid-template-columns:minmax(0,1fr) auto}.cdchoice .cw.hasSay .say{min-width:0;padding:0 7px;font-size:18px}.cdchoice .cw.hasSay .choice{min-width:0;padding:3px;font-size:15px;line-height:1.1;text-align:center;overflow-wrap:break-word}.cdchoice .choices .choice.withpic{flex-direction:column;flex-wrap:nowrap;justify-content:center;gap:3px}.cdchoice .choice.withpic .ctext{flex:none;max-width:100%}.cdchoice .choices .choice::after{font-size:12px}}
+@media (max-width:640px) and (max-height:760px){.cdchoice .prompt{min-height:0;padding-block:2px}.cdchoice .prompt .he{font-size:40px}.cdchoice .choice.withpic .cpic{width:30px;height:30px;font-size:22px}.cdchoice .cw.hasSay .choice{font-size:13px}}
+.cdchoice .choice.withpic{min-width:0;line-height:1.15}
+/* meeting a new word on a phone: word, picture and button inside the card */
+@media (max-width:640px){.card.meet{padding:14px;min-width:0}.meetmain,.newword .meetmain{grid-template-columns:minmax(0,1fr) auto;gap:10px}.newword .meetword>.he,.meetword>.he{font-size:clamp(40px,14vw,60px)}.newword .meeten,.meeten{font-size:22px;flex-wrap:wrap;justify-content:center}.meetpic img,.meetpic .picemoji{width:112px;height:112px;font-size:64px}.meet3{font-size:18px;padding:6px 10px}.card.meet .btn.huge{font-size:21px;padding:12px 16px}}
+/* a word with several forms (פרש) goes over more than one line instead of off the card */
+.meetword,#meetEn,#meetHe{min-width:0}.meetword{grid-template-columns:minmax(0,1fr)}#meetHe.longhe{font-size:clamp(28px,7vw,46px)}#cdHe.longhe{font-size:clamp(28px,min(8vh,6vw),64px)}
+.cdpic{max-height:100%;overflow:hidden}.cden .en{min-width:0}.cden .en.long{font-size:clamp(19px,3.6vh,36px)}
+@media (max-width:640px){.cdtop .count{font-size:14px}.cdtop .btn{font-size:12px;padding:7px 5px}.cdface{padding:4px 10px;gap:12px}.cdface .he{font-size:clamp(34px,min(12vh,13vw),80px)}#cdHe.longhe{font-size:27px;line-height:1.3}.cden .en.long{font-size:20px}}
+@media (max-width:640px) and (max-height:760px){.cdmain{gap:6px}.cdpic{width:74px;height:74px;font-size:56px}.cden .en{font-size:25px}.cden .en.long{font-size:18px}.cdrow .btn{padding-block:9px}}
+.cdpairs .choice.he.longhe{font-size:clamp(17px,min(3.4vh,2.2vw),30px)}@media (max-width:640px){.cdpairs .choice.he.longhe{font-size:15px;line-height:1.2;padding:2px}}
+/* the race on a small laptop under the site header: the picture and the word stay inside their answer */
+@media (min-width:701px) and (max-height:740px){.choices.rc .choice.he{font-size:38px;line-height:1.2}.choices.rc .choice.withpic .cpic{width:48px;height:48px;font-size:35px}}
+@media (min-width:701px) and (max-height:680px){.choices.rc .choice.he{font-size:28px;line-height:1.2}.choices.rc .choice,.choices.rc .choice.withpic{padding-block:0}.choices.rc .choice.withpic .cpic{width:34px;height:34px;font-size:24px}}
+@media (max-width:700px) and (max-height:700px){#v-q[data-game="race"] .question>.row .btn{padding:5px 6px}#v-q[data-game="race"] .question{gap:6px;padding-block:8px}#v-q[data-game="race"] .rcgame{gap:5px}#v-q[data-game="race"] .racetrack{gap:5px;flex:none;min-height:69px}#v-q[data-game="race"] .rcword{height:50px;min-height:0;flex:none}#v-q[data-game="race"] .rcword button{padding-block:4px;min-height:0}#v-q[data-game="race"] .lane{min-height:0;height:32px;flex:none}#v-q[data-game="race"] .rcword .btn{padding-block:5px}}
+/* the teacher chooses the one source of the class (owner 2026-12-28): the regular path, a perek, or a list */
+.perekgrid{display:grid;grid-template-columns:repeat(10,1fr);gap:5px}
+.pk{position:relative;display:grid;place-items:center;min-height:32px;border:2px solid var(--line);border-radius:9px;background:#fff;cursor:pointer;font-size:15px}
+.pk input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.pk:hover{border-color:var(--primary)}.pk.on{border-color:var(--primary);background:var(--primary);color:#fff}.pk:focus-within{outline:3px solid var(--primary2);outline-offset:1px}
+#pickNow{overflow-wrap:anywhere}
+#boys.nolevels :is(th,td):is(:nth-child(2),:nth-child(6),:nth-child(7),:nth-child(10)){display:none}
+/* while one of the teacher windows is open the floating bug button makes way: it sat on the edge of the window */
+body.teacher:has(.modal:not(.hidden)) #b3-report-bug-root{visibility:hidden}
+/* the teacher's left cards never shrink below what is in them: on a small laptop the "Previous booklet" button sat behind the next card. The missed words scroll in the room that is left */
+@media (min-width:901px){.tgrid{grid-template-rows:max-content max-content minmax(0,1fr)}
+.tlist .row.left{gap:8px}#switchBack{max-width:100%;overflow-wrap:anywhere}}
+@media (min-width:901px) and (max-width:1340px),(min-width:901px) and (max-height:700px){.tgrid{grid-template-columns:330px minmax(0,1fr);gap:10px 12px}
+body.teacher :is(.tswitch,.tlist,.tmissed){padding:10px 14px}body.teacher .tlinks :is(a,button){font-size:12px;padding:6px 7px}body.teacher .tlist .btn{font-size:13px;padding:8px 10px}
+.tswitch .rule,.tlist .rule{font-size:13px;margin:0}.listname{font-size:18px}.tmissed h2{font-size:16px;margin:0 0 4px}}

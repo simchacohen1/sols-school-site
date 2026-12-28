@@ -48,11 +48,11 @@ test('same progress as the main path: one card id, and work done on a twin card 
   assert.equal(new Set(bb.entries.map(x => x.id)).size, bb.entries.length);
 });
 
-test('the page: borrowed progress is never saved or counted as a second word, and the main path stays the default', () => {
+test('the page: borrowed progress is never saved or counted as a second word, and only the class setting opens a perek (owner 2026-12-28)', () => {
   const app = fs.readFileSync('shorashim/revamp/app.js', 'utf8');
   assert.ok(app.includes('st.words[e.id] === st.borrowed[e.id]) return;') && app.includes('w[id] !== st.borrowed[id]'));
-  assert.ok(app.includes("st.side = ''; markTabs();"), 'the page always opens on My Path');
-  assert.ok(app.includes("if (tab === 'perek') return openPerakim()"));
+  assert.ok(app.includes("perek = Src.perekOf(key)") && app.includes("if (perek) await useTab('perek', perek);"), 'the teacher\'s setting');
+  assert.equal(app.split("useTab('perek'").length - 1, 1, 'nothing else opens a perek');
 });
 
 test('View all words: every word of the perek once, mastered last, the rest in the order of the perek, three simple statuses', () => {

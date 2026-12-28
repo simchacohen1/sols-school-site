@@ -557,9 +557,10 @@ test('a word he picks as known is learning, not mastered, and joins his games at
   assert.equal(words[L3[0]].src, 'picked'); assert.equal(E.statusOf(words[L3[0]]), 'learning'); assert.ok(E.isPicked(words[L3[0]]));
   assert.equal(E.summary(bank, words, profile).mastered, 0, 'picking does not master it');
   // it is asked in the games, mixed in with his first batch of new words
-  const rand = E.mulberry32(3); let asked = 0;
+  const rand = E.mulberry32(3); let asked = 0, since = 0;
   for (let q = 0; q < 30; q++) {
-    const it = E.pickNext({ bank, words, profile, day, rand, hist });
+    const it = E.pickNext({ bank, words, profile, day, rand, hist, sinceMaint: since });   // it comes as a review word (owner 2026-12-26)
+    since = it.reason === 'review' ? 0 : since + 1;
     if (!words[it.id]) { words[it.id] = E.applyAnswer(null, { activity: 'flash', correct: true, day, gap: 0 }); hist.push({ id: it.id, ok: true }); continue; }
     if (it.id === L3[0]) { asked++; assert.notEqual(it.reason, 'new', 'no Meet screen for a word he knows'); }
     const gap = E.gapSince(hist, it.id); words[it.id] = E.applyAnswer(words[it.id], { activity: it.activity, correct: true, day, gap }); hist.push({ id: it.id, ok: true });

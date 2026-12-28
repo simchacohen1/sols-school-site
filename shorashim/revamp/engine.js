@@ -179,6 +179,13 @@
     return w;
   }
 
+  /* A real answer in the short checks between the review cards (cards.js). Pictures are always shown there, so it never makes a word mastered (that takes a
+     question without a picture); and like Quick review, one miss on a mastered word only brings it back sooner. */
+  function checkAnswer(word, answer) {
+    const w = applyAnswer(word, Object.assign({}, answer, { quick: true }));
+    return statusOf(word) !== 'mastered' && w.s === 'mastered' ? practice(word, answer) : w;
+  }
+
   /* The picture on a Hebrew word is a help while the word is new (owner 2026-12-23). It goes away for the one question that would master the word, so he
      proves he knows it; a miss there takes a step away, so the picture is back the next time. A word is never mastered on a question that showed its picture.
      activity, gap = the question he is about to get, the same as for applyAnswer. */
@@ -223,7 +230,7 @@
     const start = Math.max(1, Math.min(bank.levels.length, Number(profile && profile.start) || 1)), done = list(profile && profile.completed);
     let n = start;
     while (n < bank.levels.length) {
-      const l = bank.levels[n - 1], m = l.ids.filter(id => statusOf((words || {})[id]) === 'mastered').length;
+      const l = bank.levels[n - 1], m = l.ids.filter(id => { const w = (words || {})[id]; return statusOf(w) === 'mastered' || isKnown(w); }).length;   // a word he marked as known never holds back new ones
       if (done.includes(n) || m >= Math.ceil(RULES.openNextAt * l.ids.length)) n++; else break;
     }
     return n;
@@ -458,6 +465,9 @@
     if (!answered) return null;   // nothing to keep: the record goes
     w.src = 'new'; return w;
   }
+  /* He says he knows it and has not missed it since: it comes as a REVIEW word (owner 2026-12-26), so it never holds back his new words, however many he
+     marks. It is still not mastered. The first wrong answer makes it a word he is learning, like any other. */
+  const isKnown = word => isPicked(word) && statusOf(word) !== 'needs' && !(normalizeWord(word).recent || []).some(x => !x);
   const isPicked = word => !!word && word.src === 'picked' && statusOf(word) !== 'mastered';
 
   /* The batch a new word belongs to: its level's words in groups of batchSize (a level of 7 or fewer is one batch). */
@@ -489,6 +499,7 @@
        bank, words (his records), profile, day, rand,
        hist   the questions asked in this sitting, oldest first: [{ id, ok }]
        sinceMaint, sinceGame  questions since the last review / quick game
+       noNew  (optional) true = no word he has not met yet (the middle of a race)
        allowed  (optional) the question types the round's current game style can play. Words that can play the style come first (learning,
                 review and new words alike), so a game runs for its whole stretch instead of switching for a word that cannot play it
      }
@@ -504,16 +515,16 @@
     const plays = (id, first) => !opts.allowed || availableActivities(E.get(id)).some(a => opts.allowed.includes(a) && !(first && a === 'match'));
     const recentIds = new Set(hist.slice(-RULES.minGap).map(h => h.id));
     (opts.skipIds || []).forEach(id => recentIds.add(id));   // a word he skipped waits for a later round (the skip is not an answer, so it is not in hist)
-    const active = ids.filter(id => statusOf(words[id]) !== 'mastered');
+    const known = ids.filter(id => isKnown(words[id])), active = ids.filter(id => statusOf(words[id]) !== 'mastered' && !isKnown(words[id]));
     const eligible = active.filter(id => !recentIds.has(id));
-    const maint = ids.filter(id => statusOf(words[id]) === 'mastered' && words[id].due <= day && !recentIds.has(id))
+    const maint = ids.filter(id => (statusOf(words[id]) === 'mastered' || isKnown(words[id])) && words[id].due <= day && !recentIds.has(id))
       .sort((a, b) => (plays(b) - plays(a)) || (words[a].due < words[b].due ? -1 : words[a].due > words[b].due ? 1 : (a < b ? -1 : 1)));
     const recentWrong = new Set(hist.slice(-12).filter(h => !h.ok).map(h => h.id));
     const start = Math.max(1, (profile && Number(profile.start)) || 1);
     let fresh = null;
     const reach = freshLevel(bank, words, profile);
     // the next new word in order
-    for (let n = start; n <= reach && !fresh; n++) for (const id of bank.levels[n - 1].ids) if (!words[id]) { fresh = id; break; }
+    for (let n = start; n <= reach && !fresh && !opts.noNew; n++) for (const id of bank.levels[n - 1].ids) if (!words[id]) { fresh = id; break; }
     // New words come in BATCHES (owner 2026-12-13): once a batch has started, the rest of it comes at once, one after another (he meets
     // all of them before the games); the next batch starts when every word he is learning is mastered or well along. No waiting for accuracy.
     const batchStarted = !!fresh && batchOf(bank, fresh).some(id => words[id]);
@@ -556,6 +567,13 @@
   function gapSince(hist, id) {
     const i = (hist || []).map(h => h.id).lastIndexOf(id);
     return i < 0 ? Infinity : hist.length - 1 - i;
+  }
+
+  /* The three small counts on the home page: words of this list still to learn, words to review now (due, or he says he knows them), and mastered ones. */
+  function tally(bank, words, day, start) {   // start: words before the place he began at, that he never met, are not counted as words to learn
+    const out = { learn: 0, review: 0, mastered: 0 }, before = new Set(); bank.levels.slice(0, Math.max(0, (Number(start) || 1) - 1)).forEach(l => l.ids.forEach(id => before.add(id)));
+    bank.entries.forEach(e => { const w = (words || {})[e.id], m = statusOf(w) === 'mastered'; if (m) out.mastered++; if (m ? w.due <= day : isKnown(w)) out.review++; else if (!m && (w || !before.has(e.id))) out.learn++; });
+    return out;
   }
 
   /* Review words due today (mastered words whose day has come), for the home screen. */
@@ -603,5 +621,5 @@
       .sort((a, b) => (a.on < b.on ? 1 : a.on > b.on ? -1 : order.get(b.id) - order.get(a.id)));
   }
 
-  return { needsPicture, placementTag, perekKey, perekCheck, freshLevel, QUICK, quickQueue, missedOnce, SPEED_SIZES, speedPool, speedQueue, wallWords, RULES, PLACEMENT, WORD_FIELDS, normalizeWord, batchOf, pickKnown, unpickKnown, isPicked, ACTIVITIES, PRACTICE_ONLY, SHORESH_MODE, SHORESH_READY, shoreshActivities, shoreshMode, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, practice, playCounts, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, retestKey, retests, testsLeft, nextTest, savedLevel, readLevel, raiseStart, savedProfile, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
+  return { checkAnswer, isKnown, tally, needsPicture, placementTag, perekKey, perekCheck, freshLevel, QUICK, quickQueue, missedOnce, SPEED_SIZES, speedPool, speedQueue, wallWords, RULES, PLACEMENT, WORD_FIELDS, normalizeWord, batchOf, pickKnown, unpickKnown, isPicked, ACTIVITIES, PRACTICE_ONLY, SHORESH_MODE, SHORESH_READY, shoreshActivities, shoreshMode, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, practice, playCounts, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, retestKey, retests, testsLeft, nextTest, savedLevel, readLevel, raiseStart, savedProfile, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
 });

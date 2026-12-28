@@ -2,7 +2,9 @@ import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
+import { reviewCardsDone } from '../e2e/helpers/shorashim-review-cards';
 import { loadCredentials, signInAdult } from './staging-common';
+import { openMore, setSource } from './shorashim-nav';
 // Shorashim Booklet by week (owner 2026-12-23): the teacher sets the week, the boys do that week's words first and then all the earlier ones; it moves up on Sunday.
 // Fictional staging accounts and the run's OWN temporary class. Set FTT_SHORASHIM_PREVIEW to the preview address.
 const SITE = String(process.env.FTT_SHORASHIM_PREVIEW || '').replace(/\/$/, '');
@@ -14,6 +16,7 @@ const boyA2 = credentials?.studentAccounts.find(s => s.classId === 'TEST-ALEF' &
 const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF') as any;
 const tempClass = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim().split(/\s+/).pop()!;
 test.skip(!SITE || !boyA2 || !teacherAccount, 'NOT VERIFIED: set FTT_SHORASHIM_PREVIEW and the fictional staging credentials');
+test.beforeEach(({ browser }) => reviewCardsDone(browser));
 const STUDENTS = ['test_student_alef2'];   // A2: the other Shorashim specs use A1 (a run may share one class)
 let n = 0;
 const shot = async (p: Page, name: string) => { n += 1; await p.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
@@ -78,7 +81,8 @@ test('the Booklet goes by week: the teacher sets it, the boy does this week firs
     await p.setViewportSize(sizes[0]);
   };
   const open = async () => { await s.goto(SITE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' }); await expect(s.locator('#v-home').or(s.locator('#v-pintro')).locator('visible=true')).toBeVisible({ timeout: 45000 }); };
-  const bookletTab = async () => { await open(); await s.locator('.tab[data-tab="booklet"]').click(); await expect(s.locator('.tab.on')).toContainText('Booklet'); await expect(s.locator('#levelTitle')).toHaveText(/^Week/); };
+  // since the guided redesign (owner 2026-12-26) there is no Booklet tab and no week box: only a class whose own list is the Booklet goes by its saved week
+  const bookletTab = async () => { await open(); await expect(s.locator('[data-tab="booklet"]')).toHaveCount(0); await expect(s.locator('#levelTitle')).toHaveText(/^Week/); };
   // the week of each question asked, always answered right; stops at a finished week or after max questions
   const play = async (max: number) => {
     const weeks: number[] = []; let last = '';
@@ -101,17 +105,14 @@ test('the Booklet goes by week: the teacher sets it, the boy does this week firs
   const teacherPage = async () => { await t.goto(SITE + '/shorashim/revamp/teacher.html?class=' + CLASS, { waitUntil: 'domcontentloaded' }); await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 }); };
   try {
     await signInAdult(t, teacherAccount, SITE); await teacherPage(); await week(null).catch(() => undefined); await teacherPage();
+    await expect(t.locator('#weekSel')).toBeHidden(); await t.locator('#changeList').click(); await expect(t.locator('#builtinRows .rowitem')).toHaveCount(1); await t.locator('#pickCancel').click(); setSource(CLASS, 'booklet'); await teacherPage(); await expect(t.locator('#listName')).toHaveText(/3rd grade booklet/, { timeout: 30000 }); await t.waitForTimeout(1500);
     await signInBoy(s, boyA2!, CLASS); await open(); await mine('clean'); await mine('start');
 
     // ---- not set yet
-    await expect(t.locator('#weekNote')).toHaveText('Not set yet, so the boys see Week 1.'); await expect(t.locator('#weekSel')).toHaveValue(''); await shot(t, 'teacher-week-not-set-yet');
     await bookletTab(); await expect(s.locator('#levelTitle')).toHaveText('Week 1'); await expect(s.locator('#planText')).toContainText('not set the week yet'); await expect(s.locator('#tiles .tile')).toHaveCount(6);
 
-    // ---- the teacher sets Week 12
-    await t.locator('#weekSel').selectOption('12'); await expect(t.locator('#status')).toContainText('Saved: Week 12', { timeout: 15000 });
-    await expect(t.locator('#weekNote')).toHaveText(/^Week 13 starts Sunday, /); await expect(t.locator('#weekWords > span')).toHaveCount(6);
-    await teacherPage(); await expect(t.locator('#weekSel')).toHaveValue('12'); await expect(t.locator('#weekAuto')).toBeChecked(); await fits(t, 'teacher-sets-week-12');
-    await t.locator('#changeList').click(); await expect(t.locator('#mineRows')).toContainText('no lists of your own'); await t.locator('#pickCancel').click();
+    // ---- a week saved earlier (Week 12) is still read and never shown as a list
+    await week(12); await teacherPage(); await expect(t.locator('#boysBody')).toContainText('Week 12'); await t.locator('#changeList').click(); await expect(t.locator('#mineRows')).toContainText('no lists of your own'); await t.locator('#pickCancel').click();
 
     // ---- the boy: Week 12, six words, and how many he mastered of each week
     await mine('master', [1, 2, 3].flatMap(idsOf).concat(idsOf(4).slice(0, 4), idsOf(7).slice(0, 2))); await bookletTab();
@@ -119,10 +120,9 @@ test('the Booklet goes by week: the teacher sets it, the boy does this week firs
     expect(await s.locator('#tiles .tile').evaluateAll(x => x.map(e => (e as HTMLElement).dataset.id))).toEqual(idsOf(12));
     await expect(s.locator('#lvMap .weekbtn')).toHaveCount(12); await expect(s.locator('#lvMap .weekbtn').nth(0)).toContainText('6/6'); await expect(s.locator('#lvMap .weekbtn').nth(3)).toContainText('4/6'); await expect(s.locator('#lvMap .weekbtn').nth(11)).toHaveClass(/now/);
     await expect(s.locator('#planText')).toContainText("This week's words first"); await expect(s.locator('#retestBtn')).toBeHidden(); expect(await s.locator('#v-home').innerText()).not.toMatch(/level/i);
-    await fits(s, 'boy-week-12');
-    await s.locator('#lvMap [aria-label^="Week 4,"]').click(); await expect(s.locator('#levelTitle')).toHaveText('Week 4'); await expect(s.locator('#lvlTag')).toHaveText('Week 12'); await expect(s.locator('#tiles .tile.m')).toHaveCount(4); await shot(s, 'boy-taps-week-4');
-    await s.locator('#knowBtn').click(); await expect(s.locator('#knowLv button.on')).toHaveText('12'); await expect(s.locator('#knowLv .lvlabel')).toHaveText('Week'); await expect(s.locator('header .back')).toHaveText('← Back to my weeks'); await shot(s, 'boy-words-i-know-by-week'); await s.locator('#knowBack').click();
-    await s.locator('#wallBtn').click(); await expect(s.locator('#wallFilter button').nth(1)).toHaveText('Week 1'); await shot(s, 'boy-words-wall-by-week'); await s.locator('#wallBack').click();
+    await fits(s, 'boy-week-12'); await openMore(s); await fits(s, 'boy-week-12-more');
+    await openMore(s); await s.locator('#lvMap [aria-label^="Week 4,"]').click(); await expect(s.locator('#levelTitle')).toHaveText('Week 4'); await expect(s.locator('#lvlTag')).toHaveText('Week 12'); await expect(s.locator('#tiles .tile.m')).toHaveCount(4); await shot(s, 'boy-taps-week-4');
+    await openMore(s); await s.locator('#wallBtn').click(); await expect(s.locator('#wallFilter button').nth(1)).toHaveText('Week 1'); await shot(s, 'boy-words-wall-by-week'); await s.locator('#wallBack').click();
 
     // ---- he plays: this week's words first (mastered earlier ones only in between, as reviews), then the earlier weeks, never a later one
     await plainRounds(); await s.locator('#startBtn').click(); const first = await play(80); console.log('until Week 12 was done, questions from weeks: ' + first.join(' '));
@@ -132,20 +132,17 @@ test('the Booklet goes by week: the teacher sets it, the boy does this week firs
     expect(then.includes(4), 'the earlier weeks come next').toBe(true); expect(then.every(w => w >= 1 && w <= 12)).toBe(true);
     const saved = await mine('all'); expect(saved.profile.start, 'My Path start is not touched').toBe(1.5); expect(saved.words[idsOf(12)[0]].s).toBe('mastered');
     await bookletTab(); await expect(s.locator('#planText')).toContainText('This week is done!'); await shot(s, 'boy-week-12-done-now-earlier-weeks');
-    await s.locator('.tab[data-tab="vocab1"]').click(); await expect(s.locator('#levelTitle')).toHaveText('Level 1'); await expect(s.locator('#tiles .tile')).toHaveCount(5); await shot(s, 'my-path-still-by-level');
-    await s.locator('.tab[data-tab="perek"]').click(); await s.locator('#perakimBox [data-perek="19"]').click(); await expect(s.locator('#levelTitle')).toHaveText(/^Level/);
 
     // ---- two Sundays later it is Week 14 by itself; with the box off it stays
     await week(12, true, 14); await bookletTab(); await expect(s.locator('#levelTitle')).toHaveText('Week 14'); await shot(s, 'two-weeks-later-week-14-by-itself');
-    await teacherPage(); await expect(t.locator('#weekSel')).toHaveValue('14'); await t.locator('#weekAuto').uncheck(); await expect(t.locator('#weekNote')).toHaveText('Stays on Week 14 until you change it.'); await shot(t, 'teacher-week-stays');
+    
     await week(12, false, 14); await bookletTab(); await expect(s.locator('#levelTitle')).toHaveText('Week 12');
 
     // ---- the last week: 30 weeks at a glance
-    await week(30); await bookletTab(); await expect(s.locator('#lvMap .weekbtn')).toHaveCount(30); await fits(s, 'boy-week-30');
+    await week(30); await bookletTab(); await expect(s.locator('#lvMap .weekbtn')).toHaveCount(30); await openMore(s); await fits(s, 'boy-week-30');
 
     // ---- a class whose own list is the Booklet: weeks too, no word check
-    await teacherPage(); await t.locator('#changeList').click(); await t.locator('#builtinRows .rowitem', { hasText: '3rd grade booklet' }).click(); await t.locator('#pickUse').click();
-    await expect(t.locator('#listName')).toHaveText(/3rd grade booklet/, { timeout: 30000 }); await t.waitForTimeout(1500); await teacherPage(); await expect(t.locator('#boysBody')).toContainText('Week 30'); await shot(t, 'teacher-class-on-the-booklet');
+    await teacherPage(); await expect(t.locator('#boysBody')).toContainText('Week 30'); await shot(t, 'teacher-class-on-the-booklet');
     await open(); await expect(s.locator('#v-home')).toBeVisible(); await expect(s.locator('#levelTitle')).toHaveText('Week 30'); await plainRounds(); await s.locator('#startBtn').click(); expect((await play(4)).slice(0, 3)).toEqual([30, 30, 30]);
     expect((await mine('all')).profile.start).toBe(1.5);
     expect(errors, 'no page errors').toEqual([]);

@@ -2,9 +2,11 @@ import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
+import { reviewCardsDone } from '../e2e/helpers/shorashim-review-cards';
 import { loadCredentials, signInAdult } from './staging-common';
 import { problems } from '../e2e/helpers/shorashim-layout';
 import { traceIt } from './shorashim-trace';
+import { openMore } from './shorashim-nav';
 
 // Shorashim revamp on the REAL staging preview: every game screen fits and nothing overlaps, at 1366x768 and 1280x720.
 // A fictional boy in the session's OWN temporary class; the round plan is set to "this game, 3 questions" in the page.
@@ -19,6 +21,7 @@ const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher'
 const ownerAccount = credentials?.adultAccounts.find(a => a.role === 'owner') as any;
 const tempClass = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim().split(/\s+/).pop()!;
 test.skip(!SITE || alef.length < 1 || !teacherAccount || !ownerAccount, 'NOT VERIFIED: set FTT_SHORASHIM_PREVIEW and the fictional staging credentials');
+test.beforeEach(({ browser }) => reviewCardsDone(browser));
 
 const STUDENT = 'test_student_alef';
 const SIZES = [{ width: 1366, height: 768 }, { width: 1280, height: 720 }];
@@ -42,6 +45,7 @@ async function toGame(page: Page, game: string, size: { width: number; height: n
   await page.goto(SITE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
   await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 60_000 });
   await page.evaluate(g => { const R = (window as any).ShorashimRounds, real = R.planShoresh; R.planRound = () => [{ game: g === 'intro' ? 'mc' : g, n: 3 }]; R.planShoresh = (w: any, o: any) => real(w, o).filter((x: any) => x.game === g); }, game);
+  if (isShoresh(game)) await openMore(page);
   await page.locator(isShoresh(game) ? '#shoreshBtn' : '#startBtn').click({ timeout: 15_000 });   // one stuck game is reported, it never holds up the whole sweep
   const seen: string[] = [];
   for (let i = 0; i < 60; i++) {

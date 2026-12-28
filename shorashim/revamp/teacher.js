@@ -2,7 +2,7 @@
    Reads only shorashimPath/... and the class list (same way as the other teacher tools). No on/off switch: the usual Shorashim open/close decides. */
 (function () {
   'use strict';
-  const E = window.ShorashimEngine, S = window.ShorashimStore, L = window.ShorashimLists, Rd = window.ShorashimRounds;
+  const E = window.ShorashimEngine, S = window.ShorashimStore, Src = window.ShorashimSource, L = window.ShorashimLists, Rd = window.ShorashimRounds;
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   const SAFE = /^[A-Za-z0-9_-]{1,100}$/;
@@ -43,10 +43,13 @@
     if (!cls || cls.active === false) throw new Error('This class could not be loaded.');
     $('className').textContent = String(cls.name || classId);
     // the list this class uses (the words of every game and test), and the teacher's own lists
-    const settings = await S.readSettings(db, ws, classId).catch(() => ({}));
-    const custom = await S.readAllLists(db, ws, classId).catch(() => ({}));
+    // never guessed: when it cannot be read the page says so, and nothing can be changed (owner 2026-12-28)
+    let settings, custom, perakim;
+    try { [settings, custom, perakim] = await Promise.all([S.readSettings(db, ws, classId), S.readAllLists(db, ws, classId), fetch('perakim.json?v=20261221-perakim').then(r => { if (!r.ok) throw new Error('perakim ' + r.status); return r.json(); })]); }
+    catch (e) { console.error(e); throw new Error('Could not load the words of this class. Please refresh the page.'); }
+    const srcLog = custom[Src.LOG_ID] || null; delete custom[Src.LOG_ID];   // which source the class was on, and when (source.js); not a list
     const week = custom[L.WEEK_ID] || null; delete custom[L.WEEK_ID];   // the booklet week is kept beside the lists, but it is not a list
-    const act = L.activeFor({ settings, vocabBank: vocab, builtin, custom: custom[settings.listKey] });
+    const act = L.activeFor({ settings, vocabBank: vocab, builtin, custom: custom[settings.listKey], perakim });
     const bank = act.bank || L.halves(vocab);   // a list that cannot be built shows the Vocab bank here; the card says so
     const ent = new Map(bank.entries.map(e => [e.id, e]));
     const members = Object.entries(cls.members || {}).filter(([id, m]) => SAFE.test(id) && m && m.active !== false);
@@ -63,13 +66,17 @@
     }));
     rows.sort((a, b) => a.name.localeCompare(b.name));
 
-    const missedTotals = {};
+    const missedTotals = {}, onPath = act.key === Src.PATH, RANK = { mastered: 3, learning: 2, needs: 1 };
+    /* what counts for a boy on this source: his words, and his level only when he got it on this list */
+    const viewOf = r => Src.view({ data: r.data, settings, log: srcLog });
+    const wordsOf = r => { const all = {}; Object.keys(r.data.words || {}).forEach(id => { const n = E.normalizeWord(r.data.words[id]); if (n) all[id] = n; });
+      if (act.perek) return L.perekWords(bank, all, w => RANK[E.statusOf(w)] || 0).words; Object.keys(all).forEach(id => { if (!ent.has(id)) delete all[id]; }); return all; };
     const levelOptions = sel => '<option value="">-</option>' + bank.levels.map(l => `<option value="${l.n}"${sel === l.n ? ' selected' : ''}>Level ${l.n}</option>`).join('');
     const agoText = n => (n <= 0 ? 'today' : (n === 1 ? 'yesterday' : n + ' days ago'));
     const moved = t => (!t.to ? 'Not finished' : (t.up ? 'Up ' + t.up + (t.up === 1 ? ' level' : ' levels') : 'No change'));
     /* "Test my level again": his last one (when, and how many levels he moved up); the earlier ones show when the mouse rests on it */
-    const retestCell = data => {
-      const all = E.retests((data.points || {}).unlocked, bank), t = all[all.length - 1]; if (!t) return '-';
+    const retestCell = unlocked => {
+      const all = E.retests(unlocked, bank), t = all[all.length - 1]; if (!t) return '-';
       const hist = all.slice(-5).reverse().map(x => x.day + ': ' + (x.to ? 'Level ' + x.from + ' to ' + x.to + ', ' : 'from Level ' + x.from + ', ') + moved(x)).join('\n');
       return `<span class="retested" title="${esc(hist)}">${t.up ? `<b>▲ ${moved(t)}</b>` : moved(t)}<small>${agoText(E.diffDays(day, t.day))}${t.up ? `: ${t.from} → ${t.to}` : ''}</small></span>`;
     };
@@ -83,26 +90,26 @@
     const renderBoys = () => {
       if (R) $('practicedHead').textContent = R.hasRange() ? 'Practiced (' + R.text() + ')' : 'Practiced (all days)';
       $('boysBody').innerHTML = rows.map(r => {
-        const words = {}; Object.keys(r.data.words || {}).forEach(id => { const n = E.normalizeWord(r.data.words[id]); if (n && ent.has(id)) words[id] = n; });
-        const note = r.data.teacher || {};
+        const words = wordsOf(r), v = viewOf(r), note = v.teacher, noLevel = weekly || !(onPath || v.own);
         // the level the teacher set counts at once, even before the boy has opened the page and picked it up
-        const eff = E.resolvePlacement(r.data.profile || {}, note, bank, (r.data.points || {}).unlocked), prof = Number(eff.profile.start) ? E.updateProfile(bank, words, eff.profile).profile : eff.profile;   // his level worked out now, never the saved number (it may be from the levels of 10)
+        const eff = E.resolvePlacement(v.profile, note, bank, v.unlocked), prof = Number(eff.profile.start) ? E.updateProfile(bank, words, eff.profile).profile : eff.profile;   // his level worked out now, never the saved number (it may be from the levels of 10)
         const sm = E.summary(bank, words, prof);
         const d = practiced(r);
         const last = prof.lastActive;
         const ago = last ? E.diffDays(day, S.schoolDay(new Date(last))) : null;
         const lastTxt = ago == null ? 'never' : agoText(ago);
-        const start = weekly ? 1 : Number(prof.start) || 0, retakeWaiting = (Number(note.retakeAt) || 0) > (Number(prof.placedAt) || 0);
-        const startNote = !start ? '<small>not tested yet</small>' : `<small>${prof.startSaved ? 'his new test' : (prof.startBy === 'teacher' ? 'set by you' : 'from the test')}</small>`;
+        const start = noLevel ? 1 : v.keep ? 0 : Number(prof.start) || 0, retakeWaiting = (Number(note.retakeAt) || 0) > (Number(prof.placedAt) || 0);
+        const startNote = !start ? `<small>${v.keep ? 'no level on this path yet' : 'not tested yet'}</small>` : `<small>${prof.startSaved ? 'his new test' : (prof.startBy === 'teacher' ? 'set by you' : 'from the test')}</small>`;
         if (!shown(r, start, sm.needsWork)) return '';
         const pending = !start ? E.readLevel(note.startLevel, bank) : 0;
-        return `<tr data-sid="${esc(r.sid)}"><td>${esc(r.name)}</td><td class="startcell">${weekly ? '-' : `<select class="startsel" aria-label="Starting level for ${esc(r.name)}">${levelOptions(start || pending)}</select> ${startNote}`}</td><td>${sm.mastered}</td><td>${sm.learning}</td><td>${sm.needsWork ? `<b class="warn">${sm.needsWork}</b>` : 0}</td><td>${weekly ? 'Week ' + weekN : (start ? sm.level : '-')}</td><td>${weekly ? '-' : retestCell(r.data)}</td><td>${d ? `${d.right || 0} of ${d.done || 0} right` : '-'}</td><td>${lastTxt}</td><td>${weekly ? '' : retakeWaiting ? '<small>retake asked</small>' : '<button type="button" class="btn ghost small retake">Retake test</button>'}</td></tr>`;
+        return `<tr data-sid="${esc(r.sid)}"><td>${esc(r.name)}</td><td class="startcell">${noLevel ? '-' : `<select class="startsel" aria-label="Starting level for ${esc(r.name)}">${levelOptions(start || pending)}</select> ${startNote}`}</td><td>${sm.mastered}</td><td>${sm.learning}</td><td>${sm.needsWork ? `<b class="warn">${sm.needsWork}</b>` : 0}</td><td>${weekly ? 'Week ' + weekN : noLevel || !start ? '-' : sm.level}</td><td>${noLevel ? '-' : retestCell(v.unlocked)}</td><td>${d ? `${d.right || 0} of ${d.done || 0} right` : '-'}</td><td>${lastTxt}</td><td>${noLevel ? '' : retakeWaiting ? '<small>retake asked</small>' : '<button type="button" class="btn ghost small retake">Retake test</button>'}</td></tr>`;
       }).join('') || '<tr><td colspan="10">' + (R && rows.length ? esc(R.emptyText()) : 'No boys in this class yet.') + '</td></tr>';
     };
     rows.forEach(r => {
-      const words = {}; Object.keys(r.data.words || {}).forEach(id => { const n = E.normalizeWord(r.data.words[id]); if (n && ent.has(id)) words[id] = n; });
+      const words = wordsOf(r);
       Object.keys(words).forEach(id => { const w = words[id]; const wr = Object.values(w.wrong || {}).reduce((t, n) => t + (Number(n) || 0), 0); if (wr) { const o = missedTotals[id] || (missedTotals[id] = { wrong: 0, boys: 0 }); o.wrong += wr; o.boys++; } });
     });
+    $('boys').classList.toggle('nolevels', !weekly && !onPath && !rows.some(r => viewOf(r).own));   // no levels on a perek or a list: those columns would be empty
     renderBoys();
     if (R) R.onChange(renderBoys);
     // the teacher's note on a boy: his starting level, or a retake of the placement test. Only the teacher writes it; the boy picks it up when he opens the page.
@@ -140,8 +147,9 @@
     // No separate on/off switch here (owner, 2026-12-14): the usual Shorashim open/close for the class decides (game-gate.js).
     const link = new URL('index.html', location.href); link.search = '';
     $('studentLink').value = link.href;
+    const c = '?class=' + encodeURIComponent(classId); $('dictLink').href = 'index.html' + c + '&open=dictionary'; $('cardsLink').href = 'index.html' + c + '&open=cards'; $('solsLink').href = '../../sols-shoroshim/teacher.html' + c;
     $('copyLink').onclick = () => { $('studentLink').select(); try { navigator.clipboard.writeText(link.href); status('Link copied'); } catch (e) { document.execCommand('copy'); } };
-    window.ShorashimTeacherLists.init({ db, ws, classId, uid: s.user.uid, S, L, vocab, builtin, settings, custom, week, onWeek: n => { weekN = n; if (weekly) renderBoys(); }, members: members.map(m => m[0]), status, reload: () => setTimeout(() => location.reload(), 600) });
+    window.ShorashimTeacherLists.init({ db, ws, classId, uid: s.user.uid, S, L, vocab, builtin, settings, custom, perakim, srcLog, week, onWeek: n => { weekN = n; if (weekly) renderBoys(); }, boys: rows.map(r => ({ sid: r.sid, name: r.name, words: Object.keys(r.data.words || {}).reduce((o, id) => { const w = L.bookletWeekOf(id) && E.normalizeWord(r.data.words[id]); if (w) o[id] = w; return o; }, {}) })), members: members.map(m => m[0]), status, reload: () => setTimeout(() => location.reload(), 600) });
     if (act.error) $('listNote').textContent = act.error;
     $('t-msg').classList.add('hidden'); $('t-body').classList.remove('hidden');
   }

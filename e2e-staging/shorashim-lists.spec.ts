@@ -2,7 +2,9 @@ import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
+import { reviewCardsDone } from '../e2e/helpers/shorashim-review-cards';
 import { loadCredentials, signInAdult } from './staging-common';
+import { setSource } from './shorashim-nav';
 import { traceIt } from './shorashim-trace';
 
 // Shorashim revamp: the teacher chooses the word list for his class (built in, or his own), and the boys' placement test, practice and games use only that list.
@@ -17,6 +19,7 @@ const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher'
 const ownerAccount = credentials?.adultAccounts.find(a => a.role === 'owner') as any;
 const tempClass = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim().split(/\s+/).pop()!;
 test.skip(!SITE || alef.length < 1 || !teacherAccount || !ownerAccount, 'NOT VERIFIED: set FTT_SHORASHIM_PREVIEW and the fictional staging credentials');
+test.beforeEach(({ browser }) => reviewCardsDone(browser));
 const WS = 'b3-2026';
 const STUDENTS = ['test_student_alef'];
 let n = 0;
@@ -181,26 +184,26 @@ test('Shorashim lists: the teacher picks a built-in list, then makes his own; th
     step('1 teacher page, default list');
     await t.goto(`${SITE}/shorashim/revamp/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 });
-    await expect(t.locator('#listName')).toHaveText(/Vocab Levels 1-3 \(688 words\)/);
+    await expect(t.locator('#listName')).toHaveText(/Regular path \(688 words\)/);
     await noScroll(t, 'teacher page, which list is set');
     await shot(t, 'teacher-page-shows-the-list-that-is-set');
     uid = await t.evaluate(() => (window as any).firebase.auth().currentUser.uid);
 
     // 2. He chooses a built-in list: the 3rd grade booklet
-    step('2 choose the booklet');
+    step('2 choose a perek, then a class that still has the booklet');
     await t.locator('#changeList').click();
     await expect(t.locator('#pickModal')).toBeVisible();
-    await expect(t.locator('#builtinRows .rowitem')).toHaveCount(4);
+    await expect(t.locator('#builtinRows .rowitem')).toHaveCount(1); await expect(t.locator('#perekGrid .pk')).toHaveCount(50);
     await expect(t.locator('#pickUse')).toBeDisabled();
-    await t.locator('#builtinRows .rowitem', { hasText: '3rd grade booklet' }).click();
+    await t.locator('#perekGrid [data-key="c-perek18"]').click();
     await expect(t.locator('#pickUse')).toBeEnabled();
-    await expect(t.locator('#pickWarn')).toContainText('goes by week');
+    await expect(t.locator('#pickWarn')).toContainText('nobody takes a word check again');
     await dialogFits(t, '#pickModal .mbox', 'list picker');
     await noScroll(t, 'list picker open');
     await shot(t, 'teacher-chooses-a-built-in-list');
     await t.locator('#pickUse').click();
-    await expect(t.locator('#listName')).toHaveText(/3rd grade booklet \(180 words\)/, { timeout: 30000 });
-    await t.waitForLoadState('domcontentloaded');
+    await expect(t.locator('#listName')).toHaveText(/Perek 18 \(139 words\)/, { timeout: 30000 }); await expect(t.locator('#switchBack')).toHaveText('↩ Back to Regular path');
+    setSource(CLASS, 'booklet'); await t.reload({ waitUntil: 'domcontentloaded' });
     await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 });
     await expect(t.locator('#listName')).toHaveText(/3rd grade booklet \(180 words\)/);
     await noScroll(t, 'teacher page with the booklet');
@@ -211,7 +214,7 @@ test('Shorashim lists: the teacher picks a built-in list, then makes his own; th
     const bookletPairs = new Map(booklet.map(e => [e.he, e.en] as [string, string]));
     await s.goto(`${SITE}/shorashim/revamp/index.html`, { waitUntil: 'domcontentloaded' });
     await expect(s.locator('#levelTitle')).toHaveText('Week 1', { timeout: 45000 });   // the booklet goes by week (2026-12-23): no word check
-    await expect(s.locator('.tab.on')).toContainText('Booklet');
+    await expect(s.locator('#lvlTag')).toHaveText('Week 1'); await expect(s.locator('[data-tab="booklet"]')).toHaveCount(0);   // no Booklet tab (owner 2026-12-26); the class's own list still works
     await noScroll(s, 'boy home on the booklet');
     const tile = await s.locator('#tiles .tile .he').allTextContents();
     expect(tile.length).toBe(6);
@@ -266,13 +269,12 @@ test('Shorashim lists: the teacher picks a built-in list, then makes his own; th
     await noScroll(t, 'teacher page with his own list');
     await shot(t, 'teacher-page-with-his-own-list-set');
 
-    // 5. The boy: a new word check for the new list, then practice on only those 7 words
+    // 5. The boy: no word check (owner 2026-12-28), practice on only those 7 words
     step('5 boy on my list');
     const ownSet = new Set<string>(); own.forEach(([h, e]) => { ownSet.add(h!); ownSet.add(e!); });
     const ownPairs = new Map(own.map(([h, e]) => [h!, e!] as [string, string]));
     await s.goto(`${SITE}/shorashim/revamp/index.html`, { waitUntil: 'domcontentloaded' });
-    await takeTest(s, ownSet, 'own list');
-    await expect(s.locator('#levelTitle')).toHaveText('Level 1');   // the level is shown once (2026-12-13)
+    await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 }); await expect(s.locator('#levelTitle')).toHaveText('My words now');   // the level is shown once (2026-12-13)
     await expect(s.locator('#tiles .tile')).toHaveCount(7);
     await noScroll(s, 'boy home on his teacher\'s own list');
     await shot(s, 'boy-home-on-the-teachers-own-list');
@@ -297,18 +299,14 @@ test('Shorashim lists: the teacher picks a built-in list, then makes his own; th
     await expect(t.locator('#pickWarn')).toContainText('in use');
     await t.locator('#pickCancel').click();
 
-    // 7. Back to a built-in list: the boy takes the check again, on Perek 18 words only. The teacher sees the change.
+    // 7. Back to a built-in list: the older Perek 18 list, offered only because this class used it. The teacher sees the change.
     step('7 back to Perek 18');
-    await t.locator('#changeList').click();
-    await t.locator('#builtinRows .rowitem', { hasText: 'Perek 18' }).click();
-    await t.locator('#pickUse').click();
+    setSource(CLASS, 'perek18'); await t.reload({ waitUntil: 'domcontentloaded' });
     await expect(t.locator('#listName')).toHaveText(/Perek 18 \(108 words\)/, { timeout: 30000 });
     await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 });
     const pSet = new Set<string>(); perek18.forEach(e => { pSet.add(e.he); pSet.add(e.en); });
     await s.goto(`${SITE}/shorashim/revamp/index.html`, { waitUntil: 'domcontentloaded' });
-    await takeTest(s, pSet, 'perek 18');
-    await expect(s.locator('#levelTitle')).toHaveText('Level 1');   // the level is shown once (2026-12-13)
-    await expect(s.locator('.tab.on')).toHaveText('My Path');   // the class list is always My Path
+    await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 }); for (const h of await s.locator('#tiles .tile .he').allTextContents()) expect(pSet.has(h), h).toBe(true);
     await noScroll(s, 'boy home on perek 18');
     // the old list of the teacher is kept: it is still there to pick again, and the boys' words of earlier lists are kept in their record
 

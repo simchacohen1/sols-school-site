@@ -39,7 +39,7 @@
     return T.stop;
   }
 
-  /* ----- Drag and drop (owner 2026-12-23): he drags each of 5 Hebrew words onto its English meaning. Right: it snaps in with a green check and the word is read.
+  /* ----- Drag and drop (owner 2026-12-23): he drags each of 5 Hebrew words onto its English meaning. Right: it snaps in with a green check and its English is read (English only, owner 2026-12-27).
      Wrong: it goes back to its place, and that is a miss for that word. It ends when all 5 are in. Mouse, finger and pen alike; he can also tap a word and
      then its meaning (and the same with the keyboard). ----- */
   function drag(box, q, o) {
@@ -111,27 +111,41 @@
     return T.stop;
   }
 
-  /* ----- Word race: answer before the robot finishes (either direction). A right answer is right even when the robot wins. ----- */
-  function race(box, q, o) {
-    const he = q.type === 'meaning_to_heb', T = timers(); let mistakes = 0, done = false; const t0 = Date.now(), LIMIT = 9000;
-    const pics = !he && o.choicePics ? o.choicePics(q) : null, hp = he && o.hebPics ? o.hebPics(q) : null;   // English answers: each with its own word's picture, or none at all (app.js)
-    box.innerHTML = `${prompt(q, o)}<div class="racetrack"><div class="lane"><span class="racer you" id="rcYou">🏎️</span></div><div class="lane"><span class="racer bot" id="rcBot">🤖</span></div></div>`
-      + '<div class="choices rc">' + q.choices.map(c => (!he && o.enChoice) ? o.enChoice(c, pics) : `<div class="cw${he ? '' : ' hasSay'}"><button type="button" class="choice${he ? ' he' : ''}${withPic(hp && hp[c.id])}" data-id="${esc(c.id)}"${he ? ' dir="rtl" lang="he"' : ''}>${esc(c.label)}${(hp && hp[c.id]) || ''}</button>${he ? '' : o.say(c.label)}</div>`).join('') + '</div><p class="tfmsg" aria-live="polite"></p>';
-    if (!he && o.markPics) o.markPics(box.querySelector('.choices.rc'), pics);
-    const bot = box.querySelector('#rcBot'), you = box.querySelector('#rcYou'), msg = box.querySelector('.tfmsg');
-    const frame = () => { if (done) return; const p = Math.min(1, (Date.now() - t0) / LIMIT); bot.style.left = (1 + p * 86) + '%'; if (p < 1) T.raf = requestAnimationFrame(frame); else msg.textContent = 'The robot is at the finish, but you can still answer.'; };
-    frame();
-    box.querySelectorAll('.choice').forEach(b => b.onclick = () => {
-      if (done) return;
-      if (b.dataset.id === q.answer) {
-        done = true; const won = Date.now() - t0 < LIMIT; you.style.left = '87%'; b.classList.add('right');
-        box.querySelectorAll('.choice').forEach(x => { x.disabled = true; });
-        msg.textContent = won ? '🏁 You won the race!' : '✓ Right! The robot was faster this time.';
-        T.set(() => o.onDone({ ok: mistakes === 0, bonus: won ? 5 : 0 }), 1100);
-      } else { mistakes++; b.classList.add('wrong'); b.disabled = true; msg.textContent = '✗ Not that one. Try another.'; }
-    });
-    return () => { done = true; T.stop(); };
+  /* ----- Word race (owner 2026-12-27): ONE race over n words. The robot drives from start to finish at one steady pace; the car moves one step for each
+     word he gets right (a wrong tap does not move it, he tries again), so only the last word brings it to the finish. The track stays as it is between the words.
+     A right answer is right even when the robot is already there. Returns { ask(q, o), stop(), state() }; ask shows the next word on the same track.
+     The robot's time counts only while the page is really moving: a hidden tab stops it, and stop() ends everything. ----- */
+  /* drawn, not an emoji: it faces the finish and is the same size on every computer */
+  const CAR = '<svg viewBox="0 0 120 60" aria-hidden="true"><path d="M4 14h20v9H4z" fill="#7f1d1d"/><path d="M8 22h8v12H8z" fill="#7f1d1d"/><path d="M8 34q22-6 36-8l10-12h16l8 11q24 3 36 12v8H8z" fill="#ef4444" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/><path d="M52 24l6-8h9l6 8z" fill="#bfe3ff"/><circle cx="62" cy="13" r="7" fill="#ffc21a" stroke="#7a4a00" stroke-width="2"/><path d="M80 34h22" stroke="#ffd98a" stroke-width="5" stroke-linecap="round"/><g fill="#1f2937" stroke="#fff" stroke-width="2.5"><circle cx="28" cy="45" r="13"/><circle cx="92" cy="45" r="13"/></g><g fill="#cbd5e1"><circle cx="28" cy="45" r="5"/><circle cx="92" cy="45" r="5"/></g></svg>';
+  function race(box, n) {
+    const T = timers(), limit = n * RACE.perWordMs, el = document.createElement('div'); el.className = 'rcgame';
+    let hold = 0, ran = 0, last = performance.now(), right = 0, asked = 0, over = false, said = '';
+    el.innerHTML = '<div class="rcword"></div><p class="rcpos" aria-live="polite"></p><div class="racetrack"><div class="lane"><span class="racer you" id="rcYou">' + CAR + '</span></div><div class="lane"><span class="racer bot" id="rcBot">🤖</span></div></div><div class="rcanswers"></div>';
+    const get = c => el.querySelector(c), you = get('.you'), bot = get('.bot'), pos = get('.rcpos');
+    const at = (x, p) => { x.style.setProperty('--p', String(p)); };
+    const where = () => { const p = Math.min(1, ran / limit), t = right / n > p ? '🏎️ You are ahead!' : p >= 1 ? '🤖 The robot is at the finish. Keep going!' : ran < 900 ? 'Ready, set, go!' : '🤖 The robot is ahead. Catch up!'; if (hold > performance.now()) said = ''; else if (t !== said) pos.textContent = said = t; at(bot, p); return p; };
+    const frame = () => { if (over) return; const now = performance.now(); ran += Math.min(250, now - last); last = now; if (where() < 1) T.raf = requestAnimationFrame(frame); };
+    at(you, 0); frame();
+    function ask(q, o) {
+      const he = q.type === 'meaning_to_heb'; let mistakes = 0, done = false; asked++;
+      const pics = !he && o.choicePics ? o.choicePics(q) : null, hp = he && o.hebPics ? o.hebPics(q) : null;   // English answers: each with its own word's picture, or none at all (app.js)
+      if (el.parentNode !== box) box.appendChild(el);
+      get('.rcword').innerHTML = prompt(q, o); hold = 0;
+      get('.rcanswers').innerHTML = '<div class="choices rc">' + q.choices.map(c => (!he && o.enChoice) ? o.enChoice(c, pics) : `<div class="cw${he ? '' : ' hasSay'}"><button type="button" class="choice${he ? ' he' : ''}${withPic(hp && hp[c.id])}" data-id="${esc(c.id)}"${he ? ' dir="rtl" lang="he"' : ''}>${esc(c.label)}${(hp && hp[c.id]) || ''}</button>${he ? '' : o.say(c.label)}</div>`).join('') + '</div>';
+      if (!he && o.markPics) o.markPics(box.querySelector('.choices.rc'), pics);
+      if (!he) el.querySelectorAll('.choice').forEach(b => { b.classList.toggle('long', b.textContent.trim().length > 8); });   // a long meaning in smaller letters, so all of it fits
+      el.querySelectorAll('.choice').forEach(b => b.onclick = () => {
+        if (done || over) return;
+        if (b.dataset.id !== q.answer) { mistakes++; b.classList.add('wrong'); b.disabled = true; pos.textContent = '✗ Not that one. Try another.'; hold = performance.now() + 1800; return; }
+        done = true; right++; at(you, right / n); b.classList.add('right'); el.querySelectorAll('.choice').forEach(x => { x.disabled = true; });
+        const end = right === n, won = end && ran < limit; hold = 0; where();
+        if (end) { over = true; pos.textContent = won ? '🏁 You won the race!' : '🏁 You finished! The robot was faster this time.'; el.dataset.end = won ? 'won' : 'lost'; }
+        T.set(() => o.onDone({ ok: mistakes === 0, bonus: won ? RACE.winBonus : 0, race: { end, won } }), end ? 900 : 450);
+      });
+    }
+    return { ask, stop() { over = true; T.stop(); }, state: () => ({ n, asked, right, over, robot: Math.min(1, ran / limit), moving: T.on && !over }) };
   }
+  const RACE = Object.assign({}, root.ShorashimRounds ? root.ShorashimRounds.RACE : { perWordMs: 9000, winBonus: 5 });   // a copy, so a browser test can make the robot faster or slower
 
   /* Whack-a-word: a tap this soon after a sign comes up is ignored (neither right nor wrong): it was still moving */
   const WHACK_GRACE = 450;
@@ -418,5 +432,5 @@
     return () => {};
   }
 
-  root.ShorashimGames = { WHACK_GRACE, WHACK, tapTooSoon, memory, drag, truefalse, race, shoot, whack, catch: catchGame, findshoresh, spotwords, trace, flash };
+  root.ShorashimGames = { RACE, WHACK_GRACE, WHACK, tapTooSoon, memory, drag, truefalse, race, shoot, whack, catch: catchGame, findshoresh, spotwords, trace, flash };
 })(typeof window !== 'undefined' ? window : globalThis);

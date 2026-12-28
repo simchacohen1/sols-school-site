@@ -6,7 +6,7 @@
 <link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="SOLS Tools">
-<meta property="og:title" content="Shorashim Level 1 | SOLS Tools">
+<meta property="og:title" content="Shorashim | SOLS Tools">
 <meta property="og:description" content="Learning games and practice tools">
 <meta property="og:url" content="https://sols.tools/shorashim/revamp/">
 <meta property="og:image" content="https://sols.tools/sols-share-image.png">
@@ -15,7 +15,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Shluchim Online School emblem">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Shorashim Level 1 | SOLS Tools">
+<meta name="twitter:title" content="Shorashim | SOLS Tools">
 <meta name="twitter:description" content="Learning games and practice tools">
 <meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
 <meta name="twitter:image:alt" content="Shluchim Online School emblem">
@@ -27,10 +27,10 @@
 <script>/* Guest Mode keeps the sample-card preview on the old page (nothing is saved there); real boys stay here. */
 try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index.html' + location.search + location.hash); } catch (e) { /* stay */ }</script>
 <script src="../../game-gate.js?v=20261222-demo1" data-game-id="shorashim"></script>
-<title>Shorashim Level 1 | SOLS Tools</title>
+<title>Shorashim | SOLS Tools</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gveret+Levin&family=Nunito:wght@700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=20261224-match1">
-<link rel="stylesheet" href="look.css?v=20261222-shoresh">
+<link rel="stylesheet" href="style.css?v=20261228-source3">
+<link rel="stylesheet" href="look.css?v=20261226-guided7">
 <script src="../../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
 <script src="../../vendor/firebase/12.15.0/firebase-auth-compat.js"></script>
 <script src="../../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
@@ -66,16 +66,14 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
 </defs></svg>
 <header class="top">
   <span data-b3-nav></span>
-  <a class="back" href="#" hidden>&larr; Back to my levels</a>
+  <a class="back" href="#" hidden>&larr; Back to my words</a>
   <h1><svg class="logo" aria-hidden="true"><use href="#s-sprout"/></svg>Shorashim <span class="lvl" id="lvlTag"></span></h1>
   <span class="who" id="who"></span>
   <span class="topstat pts" id="topPts" title="My points">&#11088; 0</span><span class="topstat fire" id="topStreak" title="Answers right in a row">&#128293; 0</span>
   <span class="status" id="status" role="status" aria-live="polite"></span>
 </header>
-<nav class="tabs" id="tabs" aria-label="Word lists">
-  <button type="button" class="tab" data-tab="vocab1">My Path</button>
-  <button type="button" class="tab" data-tab="booklet">&#9636; Booklet</button>
-  <button type="button" class="tab" data-tab="perek">&#9635; Perakim<span id="perekNow"></span></button>
+<nav class="tabs" id="tabs" aria-label="Weekly booklet">
+  <a class="tab weeklink" id="solsLink" href="../../sols-shoroshim/index.html">🗓️ Weekly booklet</a>
   <svg class="menorah" aria-hidden="true"><use href="#s-menorah"/></svg>
 </nav>
 <main id="stage"><div id="viewcol">
@@ -87,18 +85,18 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
     <div class="card narrow">
       <p class="eyebrow">Before you start</p>
       <h2>A word check</h2>
-      <p class="big-note">This takes a few minutes. It asks at least 5 words at each level and finds the right level for you. If you do not know a word, tap <b>Not sure</b>. Do not guess.</p>
+      <p class="big-note">This takes a few minutes. It finds which words you already know, so you start in the right place. If you do not know a word, tap <b>Not sure</b>. Do not guess.</p>
       <div class="row"><button class="btn primary huge" id="pstartBtn" type="button">Start the check</button></div>
     </div>
   </section>
 
   <section id="v-rintro" class="view center hidden">
     <div class="card narrow">
-      <p class="eyebrow">You are on <span id="rintroLvl"></span></p>
-      <h2 id="rintroTitle">Test my level again</h2>
-      <p class="big-note">The check starts at your level and goes up, with at least 5 words at each level. You can only move <b>up</b>, and you keep every word you mastered. If you do not know a word, tap <b>Not sure</b>.</p>
+      <p class="eyebrow">Word check</p>
+      <h2 id="rintroTitle">Check what I know</h2>
+      <p class="big-note">If you know the next words, you skip ahead. You only go <b>forward</b>, and you keep every word you mastered. If you do not know a word, tap <b>Not sure</b>.</p>
       <p class="rule" id="rintroRule"></p>
-      <div class="row"><button class="btn ghost" id="rbackBtn" type="button">&larr; Back</button><button class="btn primary huge" id="rstartBtn" type="button">Start the test</button></div>
+      <div class="row"><button class="btn ghost" id="rbackBtn" type="button">&larr; Back</button><button class="btn primary huge" id="rstartBtn" type="button">Start the check</button></div>
     </div>
   </section>
 
@@ -111,20 +109,51 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
     </div>
   </section>
 
-  <section id="v-home" class="view home hidden">
+  <section id="v-home" class="view home simple hidden">
     <div class="card start">
       <div class="scrollrow"><img class="mascot avatar" src="img/avatar/boy.webp" alt="" aria-hidden="true"><div class="scrolltitle"><span class="he" dir="rtl" lang="he">שׁוֹרָשׁיִם</span><span class="learn">Learn &middot; Review &middot; Master</span></div></div>
       <p class="eyebrow">Today</p>
-      <button class="btn primary huge" id="startBtn" type="button">Play a round</button>
+      <button class="btn primary huge" id="startBtn" type="button">Continue Learning</button>
       <p class="plan" id="planText"></p>
-      <div class="mywords" aria-label="My words, all levels"><p class="mwhead" id="mwTotal"></p><div class="counts" id="counts"></div><p class="mwstars" id="homeStars" role="img"></p></div>
-      <div class="homeacts"><button class="btn ghost act wide" id="knowBtn" type="button"><span aria-hidden="true">✋</span>Words I know</button><button class="btn ghost act hidden" id="retestBtn" type="button"><span aria-hidden="true">🎯</span><b id="retestTxt">Test my level again</b></button><button class="btn ghost act" id="rewardsBtn" type="button"><span aria-hidden="true">🎁</span>My rewards</button><button class="btn ghost act" id="friendsBtn" type="button"><span aria-hidden="true">👥</span>Play with Friends</button><button class="btn ghost act" id="speedBtn" type="button"><span aria-hidden="true">⚡</span>Speed run</button><button class="btn ghost act" id="wallBtn" type="button"><span aria-hidden="true">🏆</span>My Words Wall</button></div>
+      <div class="tally" id="tally" aria-label="My words"></div>
+      <div class="quick"><button class="btn ghost act" id="knowBtn" type="button"><span aria-hidden="true">✋</span>Words I know</button><button class="btn ghost act" id="dictBtn" type="button"><span aria-hidden="true">📖</span>Dictionary</button><button class="btn ghost act" id="printBtn" type="button"><span aria-hidden="true">🖨️</span>Print cards</button><button class="btn ghost act" id="moreActs" type="button"><span aria-hidden="true">⋯</span>More</button></div>
       <p class="nextopen" id="nextOpen"></p>
     </div>
+  </section>
+
+  <section id="v-more" class="view home hidden">
+    <div class="card start">
+      <div class="rwhead morehead"><h2>More</h2><button class="btn ghost" id="moreBack" type="button">&larr; Back</button></div>
+      <div class="mywords" aria-label="My words"><p class="mwhead" id="mwTotal"></p><div class="counts" id="counts"></div><p class="mwstars" id="homeStars" role="img"></p></div>
+      <div class="homeacts"><button class="btn ghost act hidden" id="retestBtn" type="button"><span aria-hidden="true">🎯</span><b id="retestTxt">Check what I know</b></button><button class="btn ghost act" id="rewardsBtn" type="button"><span aria-hidden="true">🎁</span>My rewards</button><button class="btn ghost act" id="friendsBtn" type="button"><span aria-hidden="true">👥</span>Play with Friends</button><button class="btn ghost act" id="speedBtn" type="button"><span aria-hidden="true">⚡</span>Speed run</button><button class="btn ghost act" id="wallBtn" type="button"><span aria-hidden="true">🏆</span>My Words Wall</button><button class="btn ghost act wide hidden" id="oldBtn" type="button"><span aria-hidden="true">📘</span>My previous booklet words</button></div>
+    </div>
     <div class="card levelcard">
-      <div class="levelhead"><h2 id="levelTitle">Level 1</h2><span class="bar" aria-hidden="true"><i id="levelBar"></i></span><span id="levelCount" class="count"></span><span class="headbtns"><button class="btn ghost allbtn shbtn hidden" id="shoreshBtn" type="button"></button><button class="btn ghost allbtn" id="extraBtn" type="button">🎲 Extra games</button><button class="btn ghost allbtn hidden" id="allWordsBtn" type="button">View all words</button></span></div>
+      <div class="levelhead"><h2 id="levelTitle">My words now</h2><span class="bar" aria-hidden="true"><i id="levelBar"></i></span><span id="levelCount" class="count"></span><span class="headbtns"><button class="btn ghost allbtn shbtn hidden" id="shoreshBtn" type="button"></button><button class="btn ghost allbtn" id="extraBtn" type="button">🎲 Extra games</button><button class="btn ghost allbtn hidden" id="allWordsBtn" type="button">View all words</button></span></div>
       <div class="tiles" id="tiles"></div>
-      <div class="lvmap" id="lvMap" aria-label="My levels"></div>
+      <div class="lvmap" id="lvMap" aria-label="My weeks"></div>
+    </div>
+  </section>
+
+  <section id="v-dict" class="view hidden">
+    <div class="card allcard dictcard">
+      <div class="rwhead"><h2>📖 Dictionary</h2><button class="btn ghost" id="dictBack" type="button">&larr; Back</button></div>
+      <div class="findrow"><input id="dictFind" type="search" placeholder="Type a word in Hebrew or English" aria-label="Search the Dictionary" autocomplete="off" dir="auto"><select id="dictWhere" aria-label="Which words"></select><span class="knowcount" id="dictCount" role="status"></span></div>
+      <ul class="allbox" id="dictBox" tabindex="0" aria-label="Words"></ul>
+    </div>
+  </section>
+
+  <section id="v-print" class="view hidden">
+    <div class="card printcard">
+      <div class="rwhead"><h2>🖨️ Print cards</h2><span class="knowcount" id="prCount" role="status"></span><button class="btn primary" id="prGo" type="button">Print</button><button class="btn ghost" id="prBack" type="button">&larr; Back</button></div>
+      <div class="printcols">
+        <div class="printpick">
+          <select id="prWhat" aria-label="Which words to print"></select>
+          <input id="prFind" type="search" placeholder="Search in Hebrew or English" aria-label="Search the words" autocomplete="off" dir="auto">
+          <div class="row left"><button class="btn ghost small" id="prAll" type="button">Choose all shown</button><button class="btn ghost small" id="prNone" type="button">Clear</button></div>
+          <div class="prlist" id="prList" role="group" aria-label="Words"></div>
+        </div>
+        <div class="printside"><p class="rule" id="prNote">Print on both sides and choose <b>Flip on long edge</b>. Then cut on the lines.</p><div class="prsheets" id="prSheets" tabindex="0" aria-label="How the pages will look"></div></div>
+      </div>
     </div>
   </section>
 
@@ -139,6 +168,20 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
       <p class="eyebrow" id="meetFormsHead">Words built from it</p>
       <div class="meetforms" id="meetForms"></div>
       <div class="row"><button class="btn primary huge" id="meetGo" type="button">Got it, let's play</button></div>
+    </div>
+  </section>
+
+  <section id="v-cards" class="view cdview hidden">
+    <div class="card cdcard" data-bug-avoid>
+      <div class="cdtop"><span class="count" id="cdCount" role="status"></span><span class="bar" aria-hidden="true"><i id="cdBar"></i></span><button class="btn ghost" id="cdStop" type="button">Stop for now</button></div>
+      <div class="cdmain" id="cdMain">
+        <p class="cdsay" id="cdSay"></p>
+        <button class="cdface" id="cdFace" type="button"><span class="he" dir="rtl" lang="he" id="cdHe"></span><span class="cdpic hidden" id="cdPic"></span></button>
+        <p class="cden" id="cdEn"></p>
+        <div class="row cdrow" id="cdRow"><button class="btn cdagain" id="cdAgain" type="button">&#8634; Practice again</button><button class="btn cdgot" id="cdGot" type="button">&#10003; Got it</button></div>
+      </div>
+      <div class="cdcheck hidden" id="cdCheck"><p class="cdsay" id="cdAsk"></p><div id="cdBoard"></div><p class="cdmsg" id="cdMsg" aria-live="polite"></p></div>
+      <div class="cddone hidden" id="cdDone"><h2 id="cdTitle"></h2><p class="big-note" id="cdText"></p><div class="speedmiss" id="cdHard"></div><button class="btn primary huge" id="cdGo" type="button">Now new words &rarr;</button></div>
     </div>
   </section>
 
@@ -258,7 +301,7 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
   <section id="v-wall" class="view hidden">
     <div class="card wallcard">
       <div class="rwhead"><h2>🏆 My Words Wall</h2><span class="wallcount" id="wallCount"></span><button class="btn ghost" id="wallBack" type="button">← Back</button></div>
-      <div class="wallfilter" id="wallFilter" aria-label="Show level"></div>
+      <div class="wallfilter" id="wallFilter" aria-label="Show week"></div>
       <div class="wallbox" id="wallBox"></div>
     </div>
   </section>
@@ -266,17 +309,9 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
   <section id="v-know" class="view hidden">
     <div class="card knowcard">
       <div class="rwhead"><h2>✋ Words I know</h2><span class="knowcount" id="knowCount"></span><button class="btn primary" id="knowBack" type="button">Done</button></div>
-      <p class="knowhelp">Tap the words you already know. They join your games right away, and you master them by getting them right.</p>
-      <div class="knowlv" id="knowLv" role="group" aria-label="Pick a level"></div>
+      <p class="knowhelp">Tap every word you already know. You will review those, and learn only the others.</p>
+      <div class="findrow"><input id="knowFind" type="search" placeholder="Search in Hebrew" aria-label="Search the Hebrew words" autocomplete="off" dir="auto"><div class="knowlv" id="knowLv" role="group" aria-label="Which words to show"></div></div>
       <div class="knowbox" id="knowBox"></div>
-    </div>
-  </section>
-
-  <section id="v-perakim" class="view hidden">
-    <div class="card perakimcard">
-      <div class="rwhead"><h2>&#9635; Bereishis: pick a perek</h2><button class="btn ghost" id="perakimBack" type="button">&larr; Back</button></div>
-      <p class="knowhelp">You practice the Shorashim words that are in that perek. The number is how many of its words you mastered.</p>
-      <div class="pkgrid" id="perakimBox"></div>
     </div>
   </section>
 
@@ -284,6 +319,16 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
     <div class="card allcard">
       <div class="rwhead"><h2 id="allTitle"></h2><span class="knowcount" id="allCount"></span><button class="btn ghost" id="allBack" type="button">&larr; Back</button></div>
       <ul class="allbox" id="allBox" tabindex="0" aria-labelledby="allTitle"></ul>
+    </div>
+  </section>
+
+  <section id="v-old" class="view hidden">
+    <div class="card allcard oldcard" data-bug-avoid>
+      <div class="rwhead"><h2>📘 My previous booklet words</h2><span class="knowcount" id="oldCount" role="status"></span><button class="btn primary hidden" id="oldGo" type="button"></button><button class="btn ghost" id="oldBack" type="button">&larr; Back</button></div>
+      <p class="rule" id="oldNote"></p>
+      <div class="oldweeks" id="oldWeeks" role="group" aria-label="The weeks of your saved words"></div>
+      <h3 id="oldHead"></h3>
+      <ul class="allbox" id="oldBox" tabindex="0" aria-labelledby="oldHead"></ul>
     </div>
   </section>
 
@@ -323,15 +368,14 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
       <img class="mascot sm avatar" src="img/avatar/boy.webp" alt="" aria-hidden="true">
       <div class="confetti" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <div class="bigmedal" aria-hidden="true">🏅</div>
-      <h2 id="luText">Level complete!</h2>
+      <h2 id="luText">You finished a set of words!</h2>
       <p class="big-note" id="luSub"></p>
-      <div class="lvmap" id="luMap" aria-label="My levels"></div>
+      <div class="lvmap" id="luMap" aria-label="My weeks"></div>
       <div class="row"><button class="btn primary huge" id="luGo" type="button">Continue</button></div>
     </div>
   </section>
 </div>
-<aside id="side" class="hidden" aria-label="My progress">
-  <div class="card sidecard" data-hint="📈 My level: the level you are on, and how many of its words you have mastered." tabindex="0"><p class="sidehead">My level</p><p class="sidebig" id="sideLvl"></p><p class="sidesub" id="sideLvlSub">Words mastered</p><span class="bar" aria-hidden="true"><i id="sideBar"></i></span><div class="chips10" id="sideChips"></div></div>
+<aside id="side" class="hidden" aria-label="New words">
   <div class="card sidecard sidenew hidden" id="sideNew" data-hint="🌱 The new words you are learning this round." tabindex="0"><p class="sidehead">🌱 New words this round</p><div class="newwords" id="sideNewWords"></div></div>
 </aside>
 </main>
@@ -340,20 +384,23 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
 <script src="../mastery-core.js"></script>
 <script src="../../multiplayer/identity.js?v=functions-sdk-20261102-1"></script>
 <script src="../../b3-race.js?v=20261222-gone1"></script>
-<script src="engine.js?v=20261223-drag1"></script>
-<script src="quiz.js?v=20261223-drag1"></script>
-<script src="store.js?v=20261224-match1"></script>
+<script src="engine.js?v=20261227-race4"></script>
+<script src="quiz.js?v=20261228-source1"></script>
+<script src="store.js?v=20261228-source1"></script>
 <script src="pics.js?v=20261220-choicepics"></script>
-<script src="lists.js?v=20261223-weeks3"></script>
-<script src="rounds.js?v=20261223-drag1"></script>
-<script src="rewards.js?v=20261223-five1"></script>
+<script src="source.js?v=20261228-source1"></script>
+<script src="lists.js?v=20261228-source1"></script>
+<script src="wordbook.js?v=20261226-guided7"></script>
+<script src="cards.js?v=20261227-race4"></script>
+<script src="rounds.js?v=20261227-race4"></script>
+<script src="rewards.js?v=20261228-source1"></script>
 <script src="ksav.js?v=20261223-path1"></script>
-<script src="games.js?v=20261223-drag1"></script>
+<script src="games.js?v=20261227-race4"></script>
 <script src="friends.js?v=20261213-avatar2"></script>
 <script src="active-time.js?v=20261216-active1"></script>
 <script src="../../shared/natural-voice.js?v=20261223-voice1"></script>
 <script src="match.js?v=20261224-match1"></script>
-<script src="app.js?v=20261225-match4"></script>
+<script src="app.js?v=20261228-source3"></script>
 <script src="../../assignment-center/homework-mode.js?v=20261108-hw649"></script>
 <script src="homework.js?v=20261214-boys1"></script>
 <script defer src="../../student-lock.js?v=20261220-ol6" data-feature="shorashim"></script>

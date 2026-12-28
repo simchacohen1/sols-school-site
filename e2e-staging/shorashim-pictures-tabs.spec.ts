@@ -2,7 +2,9 @@ import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
+import { reviewCardsDone } from '../e2e/helpers/shorashim-review-cards';
 import { loadCredentials, signInAdult } from './staging-common';
+import { setSource } from './shorashim-nav';
 // Shorashim (new page), owner 2026-12-15: the main path goes on after Vocab 1 (Vocab 2 and 3, 70 levels); the Booklet and Perakim tabs open the
 // 3rd grade booklet and any perek of Bereishis; every word has a suggested picture the OWNER approves or replaces on pictures.html, and a boy
 // sees a word's picture (Meet screen, cards) only once it is approved.
@@ -17,6 +19,7 @@ const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher'
 const ownerAccount = credentials?.adultAccounts.find(a => a.role === 'owner') as any;
 const tempClass = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim().split(/\s+/).pop()!;
 test.skip(!SITE || !boyA2 || !teacherAccount || !ownerAccount, 'NOT VERIFIED: set FTT_SHORASHIM_PREVIEW and the fictional staging credentials');
+test.beforeEach(({ browser }) => reviewCardsDone(browser));
 const STUDENTS = ['test_student_alef2'];   // A2: the other Shorashim specs use A1 (a run may share one class)
 let n = 0;
 const shot = async (p: Page, name: string) => { n += 1; await p.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
@@ -149,28 +152,20 @@ test('main path to level 70, Booklet and Perek tabs, owner approves and replaces
     await signInBoy(s, boyA2!, CLASS);
     await s.goto(`${SITE}/shorashim/revamp/index.html`, { waitUntil: 'domcontentloaded' });
     await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
-    await expect(s.locator('#lvlTag')).toHaveText('Level 47');
+    await expect(s.locator('#lvlTag')).toHaveAttribute('data-level', '47');
     await expect(s.locator('#tiles .tile')).toHaveCount(5);
-    await expect(s.locator('.tab.on')).toHaveText('My Path');
     await noScroll(s, 'boy home level 25'); await shot(s, 'boy-my-path-level-47-vocab-2-words');
-    // Booklet tab: the booklet roots, from level 1
-    await s.locator('.tab[data-tab="booklet"]').click();
-    await expect(s.locator('.tab.on')).toContainText('Booklet');
-    await expect(s.locator('#lvlTag')).toHaveText('Week 1');
-    await expect(s.locator('#tiles .tile .he').first()).toHaveText('א.כ.ל');
-    await noScroll(s, 'booklet tab'); expect(await overlaps(s), 'nothing overlaps on the tabs').toEqual([]);
-    await shot(s, 'boy-booklet-tab-3rd-grade-booklet-roots');
-    // Perakim: one button opens all 50 perakim (its own test: shorashim-perakim.spec.ts)
-    await s.locator('.tab[data-tab="perek"]').click();
-    await expect(s.locator('#perakimBox .pkb')).toHaveCount(50);
-    await s.locator('#perakimBox [data-perek="19"]').click();
-    await expect(s.locator('.tab.on')).toContainText('Perakim: 19');
+    // the weekly booklet is SOLS Shoroshim's now: a link, not a tab (owner 2026-12-26)
+    await expect(s.locator('.tab[data-tab="booklet"]')).toHaveCount(0); await expect(s.locator('#solsLink')).toHaveAttribute('href', /sols-shoroshim\/index\.html$/);
+    await noScroll(s, 'tabs'); expect(await overlaps(s), 'nothing overlaps on the tabs').toEqual([]);
+    // the teacher chose perek 19 (its own test: shorashim-perakim.spec.ts)
+    const load = async (key: string) => { setSource(CLASS, key); await s.goto(`${SITE}/shorashim/revamp/index.html`, { waitUntil: 'domcontentloaded' }); await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 }); };
+    await load('c-perek19'); await expect(s.locator('#lvlTag')).toHaveText('Perek 19');
     await noScroll(s, 'perek 19'); expect(await overlaps(s), 'nothing overlaps in a perek').toEqual([]);
     await shot(s, 'boy-perakim-perek-19');
-    // back to My Path: still level 25
-    await s.locator('.tab[data-tab="vocab1"]').click();
-    await expect(s.locator('#lvlTag')).toHaveText('Level 47');
-    await expect(s.locator('.tab[data-tab="perek"]')).not.toContainText('19');
+    // back to the regular path: still level 25
+    await load('vocab1');
+    await expect(s.locator('#lvlTag')).toHaveAttribute('data-level', '47');
     // play: the first new word is met on the Meet screen, with its approved picture
     await s.locator('#startBtn').click();
     await expect(s.locator('#v-meet')).toBeVisible({ timeout: 30000 });

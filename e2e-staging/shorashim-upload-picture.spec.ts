@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
+import { reviewCardsDone } from '../e2e/helpers/shorashim-review-cards';
 import { loadCredentials, signInAdult } from './staging-common';
 // Owner 2026-12-16: "Upload picture" on the Picture Suggestions page. The owner chooses a file, sees it, presses Use: it is stored and
 // PROPOSED only. A boy sees it only after Approve. Fictional staging accounts and the run's own class; the one word used is put back after.
@@ -14,6 +15,7 @@ const boy = creds?.studentAccounts.find(s => s.classId === 'TEST-ALEF' && s.name
 const teacher = creds?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF') as any;
 const owner = creds?.adultAccounts.find(a => a.role === 'owner') as any;
 test.skip(!SITE || !boy || !teacher || !owner, 'NOT VERIFIED: set FTT_SHORASHIM_UPLOAD_PREVIEW and the fictional staging credentials');
+test.beforeEach(({ browser }) => reviewCardsDone(browser));
 const BOY_ID = 'test_student_alef', LEVEL = 41;   // A1: shorashim-pictures-tabs uses (and cleans up) A2 in the same run
 const tempClass = (...a: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...a], { encoding: 'utf8' }).trim().split(/\s+/).pop()!;
 let n = 0;

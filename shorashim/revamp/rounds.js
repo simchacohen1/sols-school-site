@@ -20,6 +20,25 @@
   const BLOCKS = Object.freeze({ min: 2, max: 2, perMin: 5, perMax: 5 });   // owner: a game runs 5 questions in a row at most, then switches
   /* a board of pairs: one board is that game's whole turn (owner 2026-12-23: 5 boards in a row were far too slow), and every pair on it counts */
   const BOARDS = Object.freeze(['match', 'memory', 'drag']), turn = (game, n) => (BOARDS.includes(game) ? 1 : n);
+  /* Word race (owner 2026-12-27): ONE race over all the words of its turn. The robot goes from start to finish at one steady pace (perWordMs for each word);
+     the car moves one step for each word he gets right, and only the last one brings it to the finish. winBonus: once, for the whole race. */
+  const RACE = Object.freeze({ perWordMs: 9000, winBonus: 5 });
+  /* The words of one race, picked before it starts: the first one, then up to n in all, no word twice. more(sofar) gives the next one, or null. */
+  function raceItems(first, n, more) {
+    const items = [first];
+    while (items.length < n) { const it = more(items); if (!it || items.some(x => x.id === it.id)) break; items.push(it); }
+    return items.map(x => Object.assign({}, x, { activity: raceActivity(x.activity) }));
+  }
+  /* The game that question n (1-based) is in gets only `len` questions from n on (and, if given, another style from there). */
+  function setBlock(plan, n, len, game) {
+    const out = []; let start = 0;
+    plan.forEach(b => {
+      if (n > start && n <= start + b.n) { const done = n - 1 - start; if (game && game !== b.game) { if (done) out.push({ game: b.game, n: done }); out.push({ game, n: len }); } else out.push({ game: b.game, n: done + len }); }
+      else out.push(Object.assign({}, b));
+      start += b.n;
+    });
+    return out;
+  }
   const ROUND_SIZE = 10;   // a round: 2 games of 5 questions
 
   /* every game: where it comes from, and which engine activity it counts as. `unlock` = points needed (0 = always there). */
@@ -71,7 +90,7 @@
   /* Which game for this question. o = { activity, used: [games already played this round], total: his points, rand } */
   function chooseGame(o) {
     const rand = o.rand || Math.random, used = o.used || [];
-    const cands = (GAME_FOR[o.activity] || GAME_FOR.heb_to_meaning).filter(g => available(g, o.total || 0));
+    const cands = (GAME_FOR[o.activity] || GAME_FOR.heb_to_meaning).filter(g => g !== 'race' && available(g, o.total || 0));   // a race is never one question on its own
     const fresh = cands.filter(g => !used.includes(g));
     const notLast = cands.filter(g => g !== used[used.length - 1]);
     const list = fresh.length ? fresh : (notLast.length ? notLast : cands);
@@ -152,5 +171,5 @@
   const starText = n => '⭐'.repeat(n) + '☆'.repeat(3 - n);
   const newWordsText = n => (n ? n + ' new ' + (n === 1 ? 'word' : 'words') + ' learned!' : '');
 
-  return { ROUND_SIZE, BLOCKS, BOARDS, MIN_PLAYERS, playable, POINTS_ONLY, countsTowardMastery, GAMES, GAME_FOR, ACTIVITY_OF, STYLE_ACTIVITIES, raceActivity, available, chooseGame, planRound, SHORESH_GAMES, EXTRA_GAMES, planExtra, planShoresh, planOf, skipShoresh, planSize, blockPos, blockAt, skipBlock, gameFor, stars, starText, newWordsText };
+  return { RACE, raceItems, setBlock, ROUND_SIZE, BLOCKS, BOARDS, MIN_PLAYERS, playable, POINTS_ONLY, countsTowardMastery, GAMES, GAME_FOR, ACTIVITY_OF, STYLE_ACTIVITIES, raceActivity, available, chooseGame, planRound, SHORESH_GAMES, EXTRA_GAMES, planExtra, planShoresh, planOf, skipShoresh, planSize, blockPos, blockAt, skipBlock, gameFor, stars, starText, newWordsText };
 });

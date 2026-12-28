@@ -1,8 +1,10 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { reviewCardsDone } from '../e2e/helpers/shorashim-review-cards';
 import { loadCredentials, signInAdult } from './staging-common';
 import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
+import { openMore } from './shorashim-nav';
 
 // Teachers play every tool to show the class (owner, 22 Dec 2026). The class is LOCKED and Shorashim is switched off for it: the
 // teacher still gets in everywhere, sees "Teacher demo", and nothing he plays is saved. A boy of the same class stays locked out.
@@ -17,6 +19,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
 const creds = loadCredentials();
 const teacherAccount = creds?.adultAccounts.find(a => a.role === 'teacher' && a.classId === 'TEST-ALEF'), boy = creds?.studentAccounts.find(s => s.classId === 'TEST-ALEF');
 test.skip(!SITE || !CLASS || !TOKEN || !teacherAccount || !boy, 'NOT VERIFIED: needs the workflow (preview, own class, fictional staging accounts)');
+test.beforeEach(({ browser }) => reviewCardsDone(browser));
 test.describe.configure({ retries: 0 });
 
 const CLS = `b3Games/workspaces/b3-2026/classes/${CLASS}`;
@@ -92,8 +95,9 @@ test('Shorashim: a teacher plays a round and not one thing is saved in the class
   await expect(page.locator('#v-home')).toBeVisible({ timeout: 45000 });
   await expect(page.locator('#who')).toHaveText('Teacher demo');
   await shot(page, 'shorashim-1-home');
-  const shoresh = page.locator('#shoreshBtn');   // (hidden when the class's list has no word with a shoresh)
+  await openMore(page); const shoresh = page.locator('#shoreshBtn');   // (hidden when the class's list has no word with a shoresh)
   if (await shoresh.isVisible()) await expect(shoresh, 'open for a teacher at once').not.toHaveClass(/locked/);
+  await page.locator('#moreBack').click();
   await page.locator('#startBtn').click();
   await expect(page.locator('#v-home')).toBeHidden({ timeout: 20000 });
   for (let i = 0; i < 12; i++) {   // play whatever it asks: press what can be pressed

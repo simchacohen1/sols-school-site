@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import Lists from '../shorashim/revamp/lists.js';
 import { BASE, wire } from './helpers/synthetic-site';
+import { isShoresh, masteredLevels, setUp } from './helpers/shorashim-local';
 import { problems } from './helpers/shorashim-layout';
 
 // Shorashim revamp: EVERY game screen must fit and must not overlap, at 1366x768 and 1280x720.
@@ -20,62 +21,14 @@ const SHOTS = process.env.FTT_SHORASHIM_SHOTS || path.join('staging-results', 's
 fs.mkdirSync(SHOTS, { recursive: true });
 const ROOT = path.resolve(__dirname, '..');
 
-/* words the boy is already learning, so every game has what it needs (odd one out needs look-alikes, a shoresh game needs a word with a shoresh, match needs a pool) */
-/* the shoresh games are a mode of their own (owner 2026-12-22): he opens them with the Shoresh games button, after his levels are mastered */
-const isShoresh = (game: string) => game === 'findshoresh' || game === 'spotwords';
-const masteredLevels = (n: number) => { const bank = JSON.parse(fs.readFileSync(path.join(ROOT, 'shorashim', 'revamp', 'bank.json'), 'utf8')); return Object.fromEntries(bank.levels.slice(0, n).flatMap((l: any) => l.ids).map((id: string) => [id, { s: 'mastered', right: { heb_to_meaning: 2, meaning_to_heb: 2 }, wrong: {}, rightDays: ['2020-01-01'], recheck: 0, sp: 4, due: '2099-01-01', gap: 30, recent: [], first: '2020-01-01', last: '2020-01-01', lastAct: 'match', m: 1, src: 'new' }])); };
-const hasRoot0 = (B: any) => (e: any) => !!B.rootOfItem({ front: e.he, english: e.en });
-function seedWords(game: string): string[] {
-  const bank = JSON.parse(fs.readFileSync(path.join(ROOT, 'shorashim', 'revamp', 'bank.json'), 'utf8'));
-  const B = require(path.join(ROOT, 'shorashim', 'shoresh-bank.js'));
-  if (game === 'round') { const a: any[] = bank.entries; return Array.from(new Set([...bank.levels[0].ids.slice(0, 6), ...a.filter(hasRoot0(B)).slice(0, 4).map(e => e.id), ...a.filter(e => (e.look && e.look.length) || (e.same && e.same.length)).slice(0, 3).map(e => e.id)])) as string[]; }
-  if (game === 'intro') return [];   // a brand-new word: the flashcard intro comes first
-  const all: any[] = bank.entries;
-  if (isShoresh(game)) return [];   // see setUp
-  if (game === 'odd') return all.filter(e => (e.look && e.look.length) || (e.same && e.same.length)).slice(0, 6).map(e => e.id);
-  return bank.levels[0].ids.slice(0, 8);
-}
-
-/* a picture for every word: the first suggestion of the owner's picture page, as if he had approved it */
-function allPics() {
-  const bank = JSON.parse(fs.readFileSync(path.join(ROOT, 'shorashim', 'revamp', 'bank.json'), 'utf8')), sug = JSON.parse(fs.readFileSync(path.join(ROOT, 'shorashim', 'revamp', 'picture-suggestions.json'), 'utf8')).words, P = require(path.join(ROOT, 'shorashim', 'revamp', 'pics.js'));
-  return Object.fromEntries(bank.entries.map((e: any) => [e.id, { url: P.emojiUrl((sug[e.id]?.p || [])[0]) || P.emojiUrl('⭐'), at: 1 }]));
-}
-
-async function setUp(page: Page, context: any, game = '', opts: { words?: Record<string, any>; rounds?: number; met?: string[]; pics?: boolean } = {}) {
-  const seeds = seedWords(game);
-  if (isShoresh(game)) opts = { ...opts, words: { ...masteredLevels(4), ...(opts.words || {}) } };
-  await wire(context, 'student');
-  // the two helper scripts the page loads are replaced by what a signed-in boy would have
-  await page.route('**/student-class.js*', r => r.fulfill({ contentType: 'text/javascript', body: 'window.FunTorahStudentClass={resolve:async function(){return{classId:"tc",workspaceId:"b3-2026"}}};' }));
-  await page.route('**/teacher-account.js*', r => r.fulfill({ contentType: 'text/javascript', body: 'window.B3TeacherAccountReady=Promise.resolve(null);' }));
-  // the teacher's open/close gate and the screen-share script need the real server: here the tool is simply open
-  await page.route('**/game-gate.js*', r => r.fulfill({ contentType: 'text/javascript', body: '' }));
-  await page.route('**/activity-share.js*', r => r.fulfill({ contentType: 'text/javascript', body: '' }));
-  await page.addInitScript(({ ids, words, rounds, met, pics }: { ids: string[]; words: Record<string, any>; rounds: number; met: string[] | null; pics: Record<string, any> | null }) => {
-    const w = window as any, mem: Record<string, any> = {};
-    localStorage.setItem('shorashimRounds:s1', String(rounds || 0)); if (met) localStorage.setItem('shorashimMet:s1', JSON.stringify(met));
-    mem['shorashimPath/b3-2026/tc/settings'] = { enabled: true, listKey: 'vocab1' };
-    mem['shorashimPath/b3-2026/tc/students/s1/profile'] = { start: 1, startBy: 'test', placedAt: 1 };
-    mem['shorashimPath/b3-2026/tc/students/s1/points'] = { total: 9999, unlocked: {} };
-    if (pics) mem['shorashimPictures/approved'] = pics;
-    ids.forEach(id => { mem['shorashimPath/b3-2026/tc/students/s1/words/' + id] = { s: 'learning', right: {}, wrong: {}, rightDays: [], recheck: 0, sp: 0, due: '2020-01-01', gap: 1, recent: [], first: '2020-01-01', last: '2020-01-01', lastAct: '', m: 0, src: 'new' }; });
-    Object.keys(words || {}).forEach(id => { mem['shorashimPath/b3-2026/tc/students/s1/words/' + id] = words[id]; });   // after the plain seeds, so these win
-    const get = (p: string) => p.split('/').filter(Boolean).reduce((o: any, k: string) => (o == null ? o : o[k]), (() => { const t: any = {}; Object.keys(mem).forEach(k => { let o = t; const ps = k.split('/'); ps.forEach((s, i) => { if (i === ps.length - 1) o[s] = mem[k]; else o = o[s] = o[s] || {}; }); }); return t; })());
-    const snap = (v: any) => ({ val: () => (v === undefined ? null : v), exists: () => v != null, forEach() {}, numChildren: () => 0 });
-    const ref = (p: string): any => ({ once: async () => snap(get(p)), set: async (v: any) => { mem[p] = JSON.parse(JSON.stringify(v)); }, update: async (v: any) => { Object.keys(v).forEach(k => { mem[p + '/' + k] = JSON.parse(JSON.stringify(v[k])); }); }, remove: async () => { delete mem[p]; }, transaction: async (fn: any) => { const v = fn(get(p) ?? null); if (v !== undefined) mem[p] = v; return { committed: v !== undefined, snapshot: snap(get(p)) }; }, child: (c: string) => ref(p + '/' + c), on() {}, off() {} });
-    w.__mem = mem;   // the in-memory database, for tests that check what was saved
-    const fb = w.firebase; const db: any = () => ({ ref: (p?: string) => ref(p || '') });
-    db.ServerValue = { TIMESTAMP: 0 }; if (fb) fb.database = db;
-    sessionStorage.setItem('b3Games_studentId', 's1'); sessionStorage.setItem('b3Games_studentName', 'Test Student'); sessionStorage.setItem('b3Games_studentClass', 'tc');
-  }, { ids: seeds, words: opts.words || {}, rounds: opts.rounds || 0, met: opts.met || null, pics: opts.pics ? allPics() : null });
-}
-
+/* everything but Continue Learning, Words I know, the Dictionary and the print cards is under More (owner 2026-12-26) */
+const openMore = async (p: Page) => { await p.locator('#moreActs').click(); await expect(p.locator('#v-more')).toBeVisible(); };
 
 async function toGame(page: Page, game: string, size: { width: number; height: number }) {
   await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
   await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 });
   await page.evaluate(g => { const R = (window as any).ShorashimRounds, real = R.planShoresh; R.planRound = () => [{ game: g === 'intro' ? 'mc' : g, n: 3 }]; R.planShoresh = (w: any, o: any) => real(w, o).filter((x: any) => x.game === g); }, game);
+  if (isShoresh(game)) await openMore(page);
   await page.locator(isShoresh(game) ? '#shoreshBtn' : '#startBtn').click();
   const seen: string[] = [];
   for (let i = 0; i < 40; i++) {
@@ -125,7 +78,7 @@ for (const size of SIZES) {
   });
 }
 
-// Boys' report (16-17 Dec 2026): "Play a round" and the top tabs cut off or on top of each other. The home sized itself by the
+// Boys' report (16-17 Dec 2026): "Continue Learning" and the top tabs cut off or on top of each other. The home sized itself by the
 // WINDOW height, so a zoomed-in Chromebook, a short window or the homework bar above the page made the left card spill its buttons
 // below the screen or over the word tiles. It must fit the room the page really has, at every one of these.
 const SHORT = [
@@ -145,13 +98,12 @@ for (const s of SHORT) {
     await page.goto(BASE + '/shorashim/revamp/index.html' + (s.hw ? '?hw=a1&hwItem=i1' : ''), { waitUntil: 'domcontentloaded' });
     await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 }); await page.waitForTimeout(500);
     if (s.hw) await expect(page.locator('#b3-homework-bar')).toBeVisible();
-    await page.evaluate(() => document.getElementById('retestBtn')!.classList.remove('hidden'));   // all six buttons
     const bad = await problems(page);
     await page.screenshot({ path: path.join(SHOTS, `home-short-${s.width}x${s.height}${s.hw ? '-hw' : ''}.png`) });
     expect(bad, `home at ${s.width}x${s.height}${s.hw ? ' + homework bar' : ''}: ` + bad.join(' | ')).toEqual([]);
-    // the whole Play a round button is on screen, inside its card, below the tabs
+    // the whole Continue Learning button is on screen, inside its card, below the tabs
     const r = await page.evaluate(() => { const q = (x: string) => document.querySelector(x)!.getBoundingClientRect(); return { b: q('#startBtn'), c: q('.home .start'), t: q('#tabs') }; });
-    expect(r.b.top, 'Play a round below the tabs').toBeGreaterThanOrEqual(r.t.bottom);
+    expect(r.b.top, 'Continue Learning below the tabs').toBeGreaterThanOrEqual(r.t.bottom);
     expect(r.b.left).toBeGreaterThanOrEqual(r.c.left); expect(r.b.right).toBeLessThanOrEqual(r.c.right); expect(r.b.bottom).toBeLessThanOrEqual(r.c.bottom);
   });
 }
@@ -398,6 +350,7 @@ for (const game of ROUND_GAMES) {
     await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
     await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 });
     await page.evaluate(g => { const R = (window as any).ShorashimRounds; R.planRound = () => [{ game: g, n: 5 }, { game: 'mc', n: 5 }]; }, game);
+    if (isShoresh(game)) await openMore(page);
     await page.locator(isShoresh(game) ? '#shoreshBtn' : '#startBtn').click();   // the Shoresh mode's own round: Find the shoresh x5, then Spot the words x5
     let last = '', reached = false, at5 = false;
     const t0 = Date.now(); let moved = Date.now();
@@ -437,15 +390,17 @@ const NEARLY = { s: 'learning', right: { heb_to_meaning: 2, meaning_to_heb: 1, m
 const hebOnly = (t: string) => !/[a-z]/i.test(t.replace(/New words this round/, ''));
 
 for (const size of SIZES) {
-  test(`levels at ${size.width}x${size.height}: one clear bar "Level N: m of 5 mastered, k more to finish", the same level everywhere, a short level map`, async ({ context, page }) => {
+  test(`levels at ${size.width}x${size.height}: one clear bar "m of 5 mastered, k more to finish", and no level anywhere`, async ({ context, page }) => {
     const ids: string[] = BANK().levels[0].ids, ids2: string[] = BANK().levels[1].ids;
     // 3 of Level 1's words and 4 more from Level 2: 7 mastered in all, each number shown once
     await page.setViewportSize(size); await setUp(page, context, 'mc', { words: Object.fromEntries(ids.slice(0, 3).concat(ids2.slice(0, 4)).map(i => [i, MASTERED])) });
     await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
     await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 }); await page.waitForTimeout(400);
-    await expect(page.locator('#levelTitle')).toHaveText('Level 1');
+    await expect(page.locator('#lvlTag'), 'no level at the top of the page').toHaveText(''); expect(await page.locator('#v-home').innerText(), 'and none on the home page').not.toMatch(/Level/);
+    await expect(page.locator('#tally .mastered')).toHaveAttribute('data-n', '7');
+    await openMore(page);
+    await expect(page.locator('#levelTitle')).toHaveText('My words now'); expect(await page.locator('body').innerText(), 'no level on the More screen').not.toMatch(/level/i);
     await expect(page.locator('#levelCount')).toHaveText('3 of 5 mastered, 2 more to finish');
-    await expect(page.locator('#lvlTag')).toHaveText('Level 1');
     // the level progress shows ONCE on home (owner 2026-12-13): no side panel repeating it, no My journey repeating the mastered count
     await expect(page.locator('#side')).toBeHidden();
     const seen = await page.evaluate(() => Array.from(document.querySelectorAll('body *')).filter((e: any) => e.offsetParent !== null && Array.from(e.childNodes).some((n: any) => n.nodeType === 3 && n.textContent.trim())).map((e: any) => e.textContent.trim()));
@@ -454,32 +409,32 @@ for (const size of SIZES) {
     expect(seen.join(' '), 'no My journey or streak card on home').not.toMatch(/My journey|Start a streak/);
     await expect(page.locator('#mwTotal')).toHaveText('7 words mastered in all'); await expect(page.locator('#homeStars')).toBeVisible();
     expect(await page.locator('body').innerText(), 'no "8 of 10 opens the next level" rule any more').not.toMatch(/8 of 10|are open too/);
-    await expect(page.locator('#lvMap .lv.now')).toContainText('1'); expect(await page.locator('#lvMap .lv').count(), 'a short map').toBeLessThanOrEqual(6);
+    await expect(page.locator('#lvMap')).toBeHidden();
     const bad = await problems(page); await page.screenshot({ path: path.join(SHOTS, `levels-home-${size.width}x${size.height}.png`) });
     expect(bad, bad.join('\n')).toEqual([]);
   });
 
-  test(`level finished at ${size.width}x${size.height}: a big celebration with "Start Level 2"`, async ({ context, page }) => {
+  test(`level finished at ${size.width}x${size.height}: a big celebration, with no level`, async ({ context, page }) => {
     test.setTimeout(120_000);
     const ids: string[] = BANK().levels[0].ids, last = ids[4];
     await page.setViewportSize(size); await setUp(page, context, 'intro', { words: Object.fromEntries(ids.map(i => [i, i === last ? { ...NEARLY, sp: 2 } : MASTERED]).concat(BANK().levels[1].ids.map((i: string) => [i, { ...NEARLY, right: { heb_to_meaning: 3 } }]))) }   /* Level 2's words are met already, so the last word of Level 1 is asked first */);
     await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
     await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 });
-    await expect(page.locator('#levelCount')).toHaveText('4 of 5 mastered, 1 more to finish');
+    await openMore(page); await expect(page.locator('#levelCount')).toHaveText('4 of 5 mastered, 1 more to finish'); await page.locator('#moreBack').click();
     await page.evaluate(() => { (window as any).ShorashimRounds.planRound = () => [{ game: 'mc', n: 5 }]; });
     await page.locator('#startBtn').click();
     await page.locator(`#choices .choice[data-id="${last}"]`).click({ timeout: 20_000 });
     await page.locator('#v-levelup:not(.hidden)').waitFor({ timeout: 20_000 });
-    await expect(page.locator('#luText')).toContainText('Level 1 complete!');
-    await expect(page.locator('#luGo')).toHaveText('Start Level 2 →');
-    await expect(page.locator('#luMap .lvdone')).toContainText('1 level done');
+    await expect(page.locator('#luText')).toContainText('You finished a set of words!');
+    await expect(page.locator('#luGo')).toHaveText('More words →');
+    await expect(page.locator('#luMap')).toBeHidden();
     const clip = await page.evaluate(() => { const c = document.querySelector('#v-levelup .card')!.getBoundingClientRect(); return Array.from(document.querySelectorAll('#luMap > *')).filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.left < c.left || r.right > c.right); }).map(e => (e as HTMLElement).innerText); });
     expect(clip, 'the level map fits inside the card').toEqual([]);
     await page.waitForTimeout(600);
     const bad = await problems(page); await page.screenshot({ path: path.join(SHOTS, `level-complete-${size.width}x${size.height}.png`) });
     expect(bad, bad.join('\n')).toEqual([]);
     await page.locator('#luGo').click();
-    await expect(page.locator('#lvlTag')).toHaveText('Level 2');
+    await expect(page.locator('#lvlTag')).toHaveAttribute('data-level', '2');
   });
 
   test(`Meet the shoresh at ${size.width}x${size.height}: before a new shoresh's game, once`, async ({ context, page }) => {
@@ -487,7 +442,7 @@ for (const size of SIZES) {
     await page.setViewportSize(size); await setUp(page, context, 'spotwords');
     await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
     await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 });
-    await page.locator('#shoreshBtn').click();
+    await openMore(page); await page.locator('#shoreshBtn').click();
     await page.locator('#v-meet:not(.hidden)').waitFor({ timeout: 20_000 });
     expect(await page.locator('#meetHe').innerText(), 'the word with nekudos').toMatch(/[\u05B0-\u05BC]/);
     await expect(page.locator('#meetRoot')).toHaveText(/^[\u05D0-\u05EA](־[\u05D0-\u05EA])+$/);
@@ -523,8 +478,8 @@ for (const size of SIZES) {
     expect(new Set(met).size, 'five different new words').toBe(5);
     await page.locator('#v-q:not(.hidden)').waitFor({ timeout: 20_000 });
     await expect(page.locator('#sideNew')).toBeVisible();
-    // in a game the side panel has My level (the only place the level shows then) and the new words: no streak or journey repeats
-    await expect(page.locator('#side .sidecard:visible')).toHaveCount(2); await expect(page.locator('#sideLvlSub')).toContainText('of 5 mastered');
+    // in a game the side panel has only the new words: no level (owner 2026-12-28), no streak or journey repeats
+    await expect(page.locator('#side .sidecard:visible')).toHaveCount(1); await expect(page.locator('#side')).not.toContainText(/level/i);
     const t = await page.locator('#sideNewWords').innerText(); expect(hebOnly(t), 'Hebrew only, never the meaning: ' + t).toBe(true);
     await expect(page.locator('#sideNewWords .he')).toHaveCount(5);
     const bad = await problems(page); await page.screenshot({ path: path.join(SHOTS, `new-words-side-${size.width}x${size.height}.png`) });
@@ -572,41 +527,41 @@ for (const size of SIZES) {
 }
 
 
-/* ---------- Words I know (owner 2026-12-13): a level picker, that level's words as cards, pick and unpick, saved; picked words are not mastered ---------- */
-for (const size of SIZES) {
-  test(`Words I know at ${size.width}x${size.height}: level picker, cards with 🔊, pick and unpick, saved, then mixed into his games`, async ({ context, page }) => {
+/* ---------- Words I know (owner 2026-12-26): every word on one searchable screen, Hebrew only; a marked word is for review, not mastered ---------- */
+for (const size of [...SIZES, { width: 1093, height: 526 }, { width: 910, height: 438 }]) {
+  test(`Words I know, Dictionary, Print cards and More at ${size.width}x${size.height}: nothing overlaps, only the lists scroll`, async ({ context, page }) => {
     test.setTimeout(120_000);
-    const L3: string[] = BANK().levels[2].ids;
-    await page.setViewportSize(size); await setUp(page, context, 'mc');
+    const errors: string[] = []; page.on('pageerror', e => errors.push(String(e)));
+    const bank = BANK(), first = bank.entries[0].id, word = (id: string) => page.evaluate(i => (window as any).__mem['shorashimPath/b3-2026/tc/students/s1/words/' + i], id);
+    await page.setViewportSize(size); await setUp(page, context, 'intro', { pics: true });
     await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
     await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 });
-    await page.locator('#knowBtn').click();
-    await expect(page.locator('#v-know')).toBeVisible();
-    expect(await page.locator('#knowLv [data-lv]').count(), '20 levels at a time, and an arrow to the later ones').toBe(21);
-    await page.locator('#knowLv [aria-label="Later levels"]').click(); await expect(page.locator('#knowLv button.on')).toHaveText('21'); await expect(page.locator('#knowLv [data-lv]')).toHaveCount(22);
-    await page.locator('#knowLv [aria-label="Earlier levels"]').click();
-    await page.locator('#knowLv [data-lv="3"]').click();
-    await expect(page.locator('#knowBox .kcard')).toHaveCount(L3.length);
-    expect(await page.locator('#knowBox .kpick .he').first().innerText(), 'Hebrew with nekudos').toMatch(/[\u05B0-\u05BC]/);
-    await expect(page.locator('#knowBox .kcard .say')).toHaveCount(L3.length);
-    // pick two words from Level 3
-    await page.locator('#knowBox .kpick').nth(0).click(); await page.locator('#knowBox .kpick').nth(1).click();
-    await expect(page.locator('#knowBox .kcard.picked')).toHaveCount(2); await expect(page.locator('#knowBox .ktag.p')).toHaveCount(2);
-    await expect(page.locator('#knowCount')).toHaveText('2 words picked');
-    const saved = await page.evaluate(id => (window as any).__mem['shorashimPath/b3-2026/tc/students/s1/words/' + id], L3[0]);
-    expect(saved && saved.src, 'saved to his account as picked').toBe('picked'); expect(saved.s, 'NOT mastered').toBe('learning');
-    const bad = await problems(page); await page.screenshot({ path: path.join(SHOTS, `words-i-know-${size.width}x${size.height}.png`) });
-    expect(bad, bad.join('\n')).toEqual([]);
-    // unpick one: it goes away again
-    await page.locator('#knowBox .kpick').nth(1).click();
-    await expect(page.locator('#knowBox .kcard.picked')).toHaveCount(1);
-    expect(await page.evaluate(id => (window as any).__mem['shorashimPath/b3-2026/tc/students/s1/words/' + id], L3[1]), 'unpicked: taken off his account').toBeUndefined();
-    // another level keeps its own cards; the picked mark stays on Level 3
-    await page.locator('#knowLv [data-lv="1"]').click(); await expect(page.locator('#knowBox .kcard.picked')).toHaveCount(0);
-    await page.locator('#knowLv [data-lv="3"]').click(); await expect(page.locator('#knowBox .kcard.picked')).toHaveCount(1);
-    // back home: the picked word is learning, not mastered
-    await page.locator('#knowBack').click(); await expect(page.locator('#v-home')).toBeVisible();
-    await expect(page.locator('#mwTotal')).not.toContainText(/[1-9]\d* words? mastered/);
+    const look = async (name: string) => { await page.waitForTimeout(300); const bad = await problems(page); await page.screenshot({ path: path.join(SHOTS, `guided-${name}-${size.width}x${size.height}.png`) }); expect.soft(bad, name + ': ' + bad.slice(0, 8).join(' | ')).toEqual([]); };
+    await look('home');
+    await page.locator('#knowBtn').click(); await expect(page.locator('#knowBox .ktile')).toHaveCount(bank.entries.length);
+    expect(await page.locator('#knowBox').innerText(), 'Hebrew only').not.toMatch(/[a-z]/i); await expect(page.locator('#knowBox img, #knowBox .picemoji, #knowBox .say')).toHaveCount(0);
+    await page.locator('#knowBox .ktile').nth(0).click(); await page.locator('#knowBox .ktile').nth(1).click();
+    await expect(page.locator('#knowBox .ktile.picked')).toHaveCount(2); await expect(page.locator('#knowCount')).toHaveText('2 words marked');
+    const saved = await word(first); expect(saved.src).toBe('picked'); expect(saved.s, 'NOT mastered').toBe('learning');
+    await look('words-i-know');
+    await page.locator('#knowBox .ktile').nth(1).click(); await expect(page.locator('#knowBox .ktile.picked')).toHaveCount(1); expect(await word(bank.entries[1].id), 'unmarked: taken off his account').toBeUndefined();
+    await page.locator('#knowLv [data-show="known"]').click(); await expect(page.locator('#knowBox .ktile')).toHaveCount(1);
+    await page.locator('#knowLv [data-show="open"]').click(); await expect(page.locator('#knowBox .ktile')).toHaveCount(bank.entries.length - 1);
+    await page.locator('#knowFind').fill('zz'); await page.locator('#knowFind').fill('קקקק'); await expect(page.locator('#knowBox .wallempty')).toBeVisible();
+    await page.locator('#knowBack').click(); await expect(page.locator('#tally .review')).toHaveAttribute('data-n', '1'); await expect(page.locator('#tally .mastered')).toHaveAttribute('data-n', '0');
+    const before = await page.evaluate(() => JSON.stringify((window as any).__mem));
+    await page.locator('#dictBtn').click(); await expect(page.locator('#dictBox .dictrow')).toHaveCount(60); await look('dictionary');
+    await page.locator('#dictFind').fill(bank.entries[0].en); await expect(page.locator('#dictBox .dictrow').first().locator('.en')).toHaveText(bank.entries[0].en);
+    await page.locator('#dictFind').fill(''); await page.locator('#dictWhere').selectOption('p23'); await expect(page.locator('#dictCount')).toHaveText(/^7\d words$/);
+    await page.locator('#dictBack').click();
+    await page.locator('#printBtn').click(); await expect(page.locator('#v-print')).toBeVisible(); // he prints his own words or his class's, never another list or perek: the teacher alone chooses the source (owner 2026-12-28)
+    expect(await page.locator('#prWhat option').evaluateAll(l => l.map(o => (o as HTMLOptionElement).value))).toEqual(['my:learn', 'my:review', 'vocab1']);
+    await page.locator('#prWhat').selectOption('vocab1'); await page.locator('#prNone').click(); await expect(page.locator('#prGo')).toBeDisabled();
+    for (let i = 0; i < 9; i++) await page.locator('#prList .prword').nth(i).click();
+    await expect(page.locator('#prCount')).toHaveText('9 cards, 2 sheets of paper'); await expect(page.locator('#prSheets .psheet')).toHaveCount(4); await look('print');
+    await page.locator('#prBack').click(); await openMore(page); await look('more');
+    expect(await page.evaluate(() => JSON.stringify((window as any).__mem)), 'the Dictionary and Print cards save nothing').toBe(before);
+    expect(errors).toEqual([]);
   });
 }
 
@@ -651,20 +606,22 @@ for (const [name, words, my, perek] of [
   ['closed', done23(1), '🔒 Shoresh games', '🔒 Shoresh games 1 word to go'],
   ['open', { ...done23(), ...masteredLevels(2) }, '🔍 Shoresh games', '🔍 Shoresh games'],
 ] as [string, Record<string, any>, string, string][]) {
-  test(`the Shoresh games button, ${name}: fits at every size on My Path and in Perakim`, async ({ context, page }) => {
+  test(`the Shoresh games button, ${name}: fits at every size on the regular path and in a perek`, async ({ context, page: first }) => {
+    let page = first;
     test.setTimeout(120_000);
     await setUp(page, context, 'intro', { words });
     await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
-    const btn = page.locator('#shoreshBtn'), bad: string[] = [];
+    let btn = page.locator('#shoreshBtn'); const bad: string[] = [];
     const sweep = async (where: string) => { for (const s of HOME_SIZES) { await page.setViewportSize(s); await page.waitForTimeout(250); const at = `${where} ${s.width}x${s.height}: `; bad.push(...(await problems(page)).map(x => at + x), ...(await headFits(page)).map(x => at + 'does not fit ' + x)); await page.screenshot({ path: path.join(SHOTS, `shoresh-button-${name}-${where}-${s.width}x${s.height}.png`) }); } };
-    await expect(btn).toContainText(my); await sweep('my-path');
+    await page.locator('#startBtn').waitFor({ state: 'visible', timeout: 20_000 }); await openMore(page); await expect(btn).toContainText(my); await sweep('my-path');
     await page.setViewportSize(SIZES[0]);
-    await page.locator('.tab[data-tab="perek"]').click(); await page.locator('#perakimBox [data-perek="23"]').click();
-    await expect(btn).toHaveText(perek); await sweep('perek');
+    page = await context.newPage(); await page.setViewportSize(SIZES[0]); await setUp(page, context, 'intro', { words, key: 'c-perek23' }); await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });   // the teacher chose perek 23
+    btn = page.locator('#shoreshBtn'); await expect(page.locator('#lvlTag')).toHaveText('Perek 23', { timeout: 20_000 });
+    await openMore(page); await expect(btn).toHaveText(perek); await sweep('perek');
     expect(bad, bad.join('\n')).toEqual([]);
     await page.setViewportSize(SIZES[0]); await btn.click();
-    if (name === 'closed') { await expect(page.locator('#status')).toHaveText('🔒 Master 1 more word to open it.'); expect(await page.locator('#status').evaluate(e => e.scrollWidth - e.clientWidth), 'the message is not cut off').toBeLessThanOrEqual(1); await expect(page.locator('#v-home')).toBeVisible(); }
-    else await expect(page.locator('#v-home')).toBeHidden();
+    if (name === 'closed') { await expect(page.locator('#status')).toHaveText('🔒 Master 1 more word to open it.'); expect(await page.locator('#status').evaluate(e => e.scrollWidth - e.clientWidth), 'the message is not cut off').toBeLessThanOrEqual(1); await expect(page.locator('#v-more')).toBeVisible(); }
+    else await expect(page.locator('#v-more')).toBeHidden();
   });
 }
 
@@ -673,7 +630,7 @@ test('a Shoresh round only gives points: right or wrong, his words stay exactly 
   const errors: string[] = []; page.on('pageerror', e => errors.push(String(e)));
   await page.setViewportSize(SIZES[0]); await setUp(page, context, 'findshoresh');
   await page.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
-  await page.locator('#shoreshBtn').click();
+  await openMore(page); await page.locator('#shoreshBtn').click();
   const saved = () => page.evaluate(() => { const m = (window as any).__mem; return JSON.stringify(Object.keys(m).filter(k => k.includes('/words/')).sort().map(k => [k, m[k]])); });
   const points = () => page.evaluate(() => { const m = (window as any).__mem; return m['shorashimPath/b3-2026/tc/students/s1/points/total'] ?? m['shorashimPath/b3-2026/tc/students/s1/points'].total; });
   const before = await saved(), pts = await points(), games = new Set<string>(); let wrong = 0;
@@ -730,7 +687,7 @@ test('drag and drop with a finger', async ({ browser }) => {
 const learning = (sp: number, right: Record<string, number>) => ({ s: 'learning', right, wrong: {}, rightDays: ['2026-12-01'], recheck: 0, sp, due: '2020-01-01', gap: 1, recent: [1], first: '2020-01-01', last: '2020-01-01', lastAct: '', m: 0, src: 'new' });
 for (const game of ['mc', 'mc2', 'match', 'race', 'shoot', 'whack', 'catch', 'truefalse', 'flash', 'trace', 'memory']) test('the picture on a new word in ' + game + ', and none in its last round', async ({ context, page }) => {
   test.setTimeout(90_000);
-  const ids = JSON.parse(fs.readFileSync(path.join(ROOT, 'shorashim', 'revamp', 'bank.json'), 'utf8')).levels.slice(0, game === 'match' ? 999 : 2).flatMap((l: any) => l.ids);
+  const ids = JSON.parse(fs.readFileSync(path.join(ROOT, 'shorashim', 'revamp', 'bank.json'), 'utf8')).levels.slice(0, game === 'match' || game === 'memory' ? 999 : 2).flatMap((l: any) => l.ids);   // memory may add a word from further on: a new word rightly has its picture, so all of them are set
   for (const last of [false, true]) {
     const p = last ? await context.newPage() : page; await p.setViewportSize(FIT[1]);
     // last round: a right answer now would master the word (2 steps done, 2 kinds of question)
@@ -752,9 +709,9 @@ test('say it 3 times, and the extra games menu', async ({ context, page }) => {
   await expect(page.locator('#meet3')).toHaveText('Say the word and its translation out loud 3 times.'); await expect(page.locator('#meetGo')).toHaveText('I said it 3 times ✓'); await expect(page.locator('#meetPic')).toBeVisible(); await expect(page.locator('#meetSay button')).toHaveCount(1); await expect(page.locator('#meetForms')).toBeHidden();
   for (const size of FIT) { await page.setViewportSize(size); await page.waitForTimeout(300); const bad = await problems(page); await page.screenshot({ path: path.join(SHOTS, `say-it-${size.width}x${size.height}.png`) }); expect.soft(bad, 'say it ' + size.width + ': ' + bad.join(' | ')).toEqual([]); }
   const p = await context.newPage(); await setUp(p, context, 'mc', { pics: true }); await p.setViewportSize(FIT[0]); await p.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' });
-  await expect(p.locator('#extraBtn')).toBeVisible(); for (const size of FIT) { await p.setViewportSize(size); await p.waitForTimeout(300); const bad = await problems(p); expect.soft(bad, 'home ' + size.width + ': ' + bad.join(' | ')).toEqual([]); }
-  await p.setViewportSize(FIT[0]); await p.screenshot({ path: path.join(SHOTS, 'home-extra-games.png') });
-  for (const g of ['trace', 'memory']) { await p.locator('#extraBtn').click(); await expect(p.locator('#v-extra')).toBeVisible(); if (g === 'trace') await p.screenshot({ path: path.join(SHOTS, 'extra-games.png') });
+  await openMore(p); await expect(p.locator('#extraBtn')).toBeVisible(); for (const size of FIT) { await p.setViewportSize(size); await p.waitForTimeout(300); const bad = await problems(p); expect.soft(bad, 'home ' + size.width + ': ' + bad.join(' | ')).toEqual([]); }
+  await p.setViewportSize(FIT[0]); await p.screenshot({ path: path.join(SHOTS, 'home-extra-games.png') }); await p.locator('#moreBack').click();
+  for (const g of ['trace', 'memory']) { await openMore(p); await p.locator('#extraBtn').click(); await expect(p.locator('#v-extra')).toBeVisible(); if (g === 'trace') await p.screenshot({ path: path.join(SHOTS, 'extra-games.png') });
     await p.locator(`.extrag[data-g="${g}"]`).click(); await expect(p.locator('#v-q')).toHaveAttribute('data-game', g); const n = await p.locator('#qCount').textContent(); await p.locator('#skipBtn').click(); await expect(p.locator('#v-q')).toHaveAttribute('data-game', g); void n; await p.locator('#stopBtn').click(); if (await p.locator('#v-done:not(.hidden)').count()) await p.locator('#finishBtn').click(); await expect(p.locator('#v-home')).toBeVisible(); }
 });
 
@@ -777,7 +734,7 @@ test('timed matching: every size fits every screen, a wrong pair costs nothing, 
   await p.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' }); await expect(p.locator('#v-home')).toBeVisible({ timeout: 20_000 });
   const saved = () => p.evaluate(() => { const m = (window as any).__mem, base = 'shorashimPath/b3-2026/tc/students/s1/'; return { best: m[base + 'points/unlocked/best:match-12'] || 0, rest: JSON.stringify(Object.keys(m).filter(k => k.startsWith(base) && !/best:|\/daily/.test(k)).sort().map(k => [k, m[k]])).replace(/"best:match-\d+":\d+/g, '') }; });
   const before = await saved();
-  await p.locator('#extraBtn').click(); await expect(p.locator('#pairsBtn')).toBeVisible(); await p.screenshot({ path: path.join(SHOTS, 'matching-1-extra-games.png') });
+  await openMore(p); await p.locator('#extraBtn').click(); await expect(p.locator('#pairsBtn')).toBeVisible(); await p.screenshot({ path: path.join(SHOTS, 'matching-1-extra-games.png') });
   for (const size of [...FIT, PHONE]) { await p.setViewportSize(size); await p.waitForTimeout(300); const bad = await problems(p); expect.soft(bad, 'extra games ' + size.width + ': ' + bad.join(' | ')).toEqual([]); }
   await p.locator('#pairsBtn').click();
   for (const size of [...FIT, PHONE]) { await p.setViewportSize(size); await p.waitForTimeout(300); const bad = await problems(p); expect.soft(bad, 'sizes ' + size.width + ': ' + bad.join(' | ')).toEqual([]); }
@@ -806,7 +763,7 @@ test('timed matching: every size fits every screen, a wrong pair costs nothing, 
 });
 test('timed matching: only the sizes he has enough words for are open', async ({ context, page: p }) => {
   await p.setViewportSize(FIT[0]); await setUp(p, context, 'mc');   // 8 words
-  await p.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' }); await p.locator('#extraBtn').click(); await p.locator('#pairsBtn').click();
+  await p.goto(BASE + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' }); await expect(p.locator('#v-home')).toBeVisible({ timeout: 20_000 }); await openMore(p); await p.locator('#extraBtn').click(); await p.locator('#pairsBtn').click();
   await expect(p.locator('.pairn[data-n="6"]')).toBeEnabled(); await expect(p.locator('.pairn[data-n="9"]')).toBeDisabled(); await expect(p.locator('.pairn[data-n="9"]')).toContainText('1 more word'); await expect(p.locator('.pairn[data-n="12"]')).toContainText('4 more words');
   await p.screenshot({ path: path.join(SHOTS, 'matching-some-sizes-locked.png') });
 });

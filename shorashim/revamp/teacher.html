@@ -24,7 +24,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shorashim · Teacher view | SOLS Tools</title>
-<link rel="stylesheet" href="style.css?v=20261223-weeks3">
+<link rel="stylesheet" href="style.css?v=20261228-source3">
 <script src="../../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
 <script src="../../vendor/firebase/12.15.0/firebase-auth-compat.js"></script>
 <script src="../../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
@@ -46,19 +46,18 @@
       <p class="eyebrow">For this class</p>
       <p class="rule" id="gateNote">Boys can open Shorashim whenever it is open for your class (the usual open/close on Teacher Home).</p>
       <p class="eyebrow">Link for the boys</p>
-      <input class="linkbox" id="studentLink" readonly aria-label="Link for the boys">
-      <button class="btn ghost" id="copyLink" type="button">Copy link</button>
+      <div class="linkrow"><input class="linkbox" id="studentLink" readonly aria-label="Link for the boys"><button class="btn ghost small" id="copyLink" type="button">Copy link</button></div>
+      <div class="tlinks"><a class="btn ghost" id="dictLink" href="index.html">📖 Dictionary</a><a class="btn ghost" id="cardsLink" href="index.html">🖨️ Print cards</a><a class="btn ghost" id="solsLink" href="../../sols-shoroshim/teacher.html">🗓️ Weekly booklet</a><button class="btn ghost hidden" id="oldBookBtn" type="button">📘 Previous booklet</button></div>
     </div>
     <div class="card tlist" id="listCard">
       <p class="eyebrow">Words for this class</p>
       <p class="listname" id="listName">&hellip;</p>
       <p class="rule" id="listNote"></p>
-      <button class="btn ghost" id="changeList" type="button">Change the list</button>
+      <div class="row left"><button class="btn primary" id="changeList" type="button">Change the words</button><button class="btn ghost hidden" id="switchBack" type="button"></button></div>
     </div>
     <div class="card tstudents">
-      <div class="weekbox" id="weekBox"><p class="eyebrow">3rd grade booklet</p><select id="weekSel" aria-label="The booklet week of this class"></select><label><input type="checkbox" id="weekAuto"> Move up every Sunday</label><p class="rule" id="weekNote"></p><p class="weekwords" id="weekWords"></p></div>
       <h2>Boys</h2>
-      <div class="scrollbox"><table id="boys"><thead><tr><th>Name</th><th>Starts at</th><th>Mastered</th><th>Learning</th><th>Needs work</th><th>Now on</th><th title="The boy pressed Test my level again">Tested again</th><th id="practicedHead">Today</th><th>Last on</th><th></th></tr></thead><tbody id="boysBody"></tbody></table></div>
+      <div class="scrollbox"><table id="boys"><thead><tr><th>Name</th><th>Starts at</th><th>Mastered</th><th>Learning</th><th>Needs work</th><th>Now on</th><th title="The boy pressed Check what I know">Tested again</th><th id="practicedHead">Today</th><th>Last on</th><th></th></tr></thead><tbody id="boysBody"></tbody></table></div>
       <div class="skiprow"><h3>Games the boys skip most</h3><ol id="skipped"></ol><span class="rule" id="skippedNote"></span></div>
     </div>
     <div class="card tmissed">
@@ -72,13 +71,22 @@
 <div class="modal hidden" id="pickModal" role="dialog" aria-modal="true" aria-labelledby="pickTitle" data-overlap-ok="dialog: only open while choosing a list">
   <div class="mbox">
     <h2 id="pickTitle">Choose the words for this class</h2>
-    <p class="rule">The path, the word check, practice and the games use only the words of this list.</p>
+    <p class="rule">Choose one. The boys go straight into it and cannot change it. <b id="pickNow"></b></p>
     <div class="pickcols">
-      <div><p class="eyebrow">Built in</p><div id="builtinRows" class="rows"></div></div>
-      <div><p class="eyebrow">My lists</p><div id="mineRows" class="rows scrollbox"></div><button class="btn ghost" id="newList" type="button">+ Make my own list</button></div>
+      <div><div id="builtinRows" class="rows"></div><p class="eyebrow">Or a perek of Bereishis</p><div id="perekGrid" class="perekgrid" role="radiogroup" aria-label="Perek"></div></div>
+      <div><p class="eyebrow">Or one of my lists</p><div id="mineRows" class="rows scrollbox"></div><button class="btn ghost" id="newList" type="button">+ Make my own list</button></div>
     </div>
     <p class="rule" id="pickWarn"></p>
-    <div class="row"><button class="btn ghost" id="pickCancel" type="button">Cancel</button><button class="btn primary" id="pickUse" type="button" disabled>Use this list</button></div>
+    <div class="row"><button class="btn ghost" id="pickCancel" type="button">Cancel</button><button class="btn primary" id="pickUse" type="button" disabled>Use these words</button></div>
+  </div>
+</div>
+<div class="modal hidden" id="oldModal" role="dialog" aria-modal="true" aria-labelledby="oldTitle" data-overlap-ok="dialog: only open while looking at the previous booklet">
+  <div class="mbox oldbox">
+    <h2 id="oldTitle">Previous booklet (saved records)</h2>
+    <p class="rule">The weekly booklet is now in <b>SOLS Shoroshim</b>. Here you only see and manage what the boys saved in Shorashim before.</p>
+    <div class="weekbox"><b>Boys can practice up to</b><select id="weekSel" aria-label="The last week of the previous booklet the boys can practice"></select><label><input type="checkbox" id="weekAuto"> Move up every Sunday</label><p class="rule" id="weekNote"></p></div>
+    <div class="scrollbox"><table><thead><tr><th>Name</th><th>Saved words</th><th>Mastered</th><th>Weeks</th><th>Can practice now</th></tr></thead><tbody id="oldRows"></tbody></table></div>
+    <div class="row"><button class="btn primary" id="oldClose" type="button">Close</button></div>
   </div>
 </div>
 <div class="modal hidden" id="editModal" role="dialog" aria-modal="true" aria-labelledby="editTitle" data-overlap-ok="dialog: only open while editing a list">
@@ -104,13 +112,14 @@
     <div class="row"><button class="btn ghost" id="editCancel" type="button">Cancel</button><button class="btn primary" id="editSave" type="button">Save the list</button></div>
   </div>
 </div>
-<script src="engine.js?v=20261223-five1"></script>
-<script src="quiz.js?v=20261223-five1"></script>
-<script src="lists.js?v=20261223-weeks3"></script>
+<script src="engine.js?v=20261226-guided7"></script>
+<script src="quiz.js?v=20261228-source1"></script>
+<script src="source.js?v=20261228-source1"></script>
+<script src="lists.js?v=20261228-source1"></script>
 <script src="rounds.js?v=20261208-skip"></script>
-<script src="store.js?v=20261222-demo1"></script>
-<script src="teacher-lists.js?v=20261223-weeks3"></script>
-<script src="../../shared/report-view.js?v=20261222-reports1"></script><script src="teacher.js?v=20261223-weeks3"></script>
+<script src="store.js?v=20261228-source1"></script>
+<script src="teacher-lists.js?v=20261228-source1"></script>
+<script src="../../shared/report-view.js?v=20261222-reports1"></script><script src="teacher.js?v=20261228-source1"></script>
 <script defer src="../../back-nav.js"></script>
 </body>
 </html>

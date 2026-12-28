@@ -67,13 +67,15 @@ test('a whole run: a boy new to the booklet in Week 5 learns Week 5, then 1, 2, 
   assert.deepEqual(first, [5, 1, 2, 3, 4]); assert.ok(b.entries.every(e => E.statusOf(words[e.id]) === 'mastered'));
 });
 
-test('the page: weeks in the Booklet, levels everywhere else; same saved words; no word check', () => {
+test('the page: weeks in the Booklet, no level shown anywhere else (owner 2026-12-28); same saved words; no word check', () => {
   const app = read('app.js'), html = read('teacher.html'), tl = read('teacher-lists.js');
-  assert.ok(app.includes("const topName = () => (byWeek() ? 'Week ' + st.bank.week : 'Level ' + levelInfo().n)"));
-  assert.ok(app.includes('if (st.side || byWeek()) {'), 'a week is never saved as his level on My Path');
-  assert.ok(app.includes('if (weekly) res.needTest = false;') && app.includes('words: practiceWords()'));
+  assert.ok(app.includes("const topName = () => 'Week ' + st.bank.week;") && app.includes("byWeek() ? topName() : ''"));
+  assert.ok(app.includes('if (st.side || byWeek() || st.main.saved) {'), 'a week is never saved as his level on My Path');
+  assert.ok(app.includes('kept = weekly || v.keep;') && app.includes('if (kept) res.needTest = res.changed = false;') && app.includes('words: practiceWords()'));
   assert.ok(app.includes('L.perekBank(perakim, perek, st.main.full)'), 'Perakim still knows every word of the class list');
-  for (const id of ['weekSel', 'weekAuto', 'weekNote', 'weekWords']) { assert.ok(html.includes('id="' + id + '"')); assert.ok(tl.includes("$('" + id + "')")); }
+  // owner 2026-12-26: SOLS Shoroshim owns the weekly booklet, so the page itself has no week box; the saved week is only in the "Previous booklet" window (2026-12-27)
+  assert.ok(!html.slice(0, html.indexOf('id="oldModal"')).includes('id="weekSel"') && html.includes('id="weekSel"')); assert.ok(!html.includes('id="weekWords"') && tl.includes("$('oldModal')") === false);
+  assert.ok(app.includes('L.weekNow(await st.readWeek()'));
   assert.ok(!L.weekBank(booklet, 3).levels.some(l => l.was));
 });
 

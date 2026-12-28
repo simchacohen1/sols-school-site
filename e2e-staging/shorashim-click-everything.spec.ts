@@ -2,7 +2,9 @@ import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
+import { reviewCardsDone } from '../e2e/helpers/shorashim-review-cards';
 import { loadCredentials, signInAdult } from './staging-common';
+import { openMore } from './shorashim-nav';
 
 // Shorashim boy page: click EVERY button and card on the home and game screens. Each one must be reachable (nothing sits on top of it)
 // and must do something: open its screen, play the sound, or show what it is for (Booklet and Perakim open their own words).
@@ -18,6 +20,7 @@ const teacherAccount = credentials?.adultAccounts.find(a => a.role === 'teacher'
 const ownerAccount = credentials?.adultAccounts.find(a => a.role === 'owner') as any;
 const tempClass = (...args: string[]) => execFileSync('node', ['scripts/staging-test-class.mjs', ...args], { encoding: 'utf8' }).trim().split(/\s+/).pop()!;
 test.skip(!SITE || alef.length < 1 || !teacherAccount || !ownerAccount, 'NOT VERIFIED: set FTT_SHORASHIM_PREVIEW and the fictional staging credentials');
+test.beforeEach(({ browser }) => reviewCardsDone(browser));
 const STUDENTS = ['test_student_alef'];
 let n = 0;
 const shot = async (p: Page, name: string) => { n += 1; await p.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
@@ -38,6 +41,8 @@ async function signInBoy(p: Page, acct: { name: string; passcode: string }, cls:
 }
 // no visible control or text box may sit on top of another one
 const overlaps = (p: Page) => p.evaluate(() => {
+  // a long list scrolls inside its own box: only the part of a row that is really on screen counts
+  const seen = (e: Element) => { const r = e.getBoundingClientRect(), l = e.parentElement && e.parentElement.closest('.knowbox, .allbox, .prlist, .prsheets'); if (!l) return r; const q = l.getBoundingClientRect(); return { left: Math.max(r.left, q.left), top: Math.max(r.top, q.top), right: Math.min(r.right, q.right), bottom: Math.min(r.bottom, q.bottom) }; };
   const els = Array.from(document.querySelectorAll('button, .choice, .say, .target, .tab, .tile, .sidecard, .feedback, .progress, .hud, .qsub, .gprompt, .prompt, .status')).filter((e: any) => {
     const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 2 && r.height > 2 && cs.visibility !== 'hidden' && cs.display !== 'none' && !e.closest('.hidden') && !e.closest('[data-overlap-ok]');
   }) as HTMLElement[];
@@ -45,7 +50,7 @@ const overlaps = (p: Page) => p.evaluate(() => {
   for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
     const a = els[i], b = els[j]; if (a.contains(b) || b.contains(a)) continue;
     if (a.closest('.arena') && b.closest('.arena')) continue;
-    const x = a.getBoundingClientRect(), y = b.getBoundingClientRect();
+    const x = seen(a), y = seen(b);
     const w = Math.min(x.right, y.right) - Math.max(x.left, y.left), h = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top);
     if (w > 3 && h > 3) bad.push((a.className || a.tagName) + ' / ' + (b.className || b.tagName));
   }
@@ -137,18 +142,18 @@ test('every button and card on the boy home and game screens does something; Ski
       await expect.poll(async () => (await hits()) > h0 || (await spokenN()) > sp0, { message: what + ' did nothing', timeout: 4000 }).toBe(true);
     };
 
-    // ---- tabs: My Path says where he is; Booklet opens on its week, Perakim on the list of perakim, and My Path comes back
+    const leftOver = async () => (await s.evaluate(() => Array.from(document.querySelectorAll('#stage button, #stage a[href], #stage [tabindex], header a[href], #tabs a[href], #tabs button')).filter((e: any) => {
+      const cs = getComputedStyle(e); return cs.display !== 'none' && cs.visibility !== 'hidden' && !e.closest('.hidden') && !e.disabled && !e.dataset.e2eClicked;
+    }).map((e: any) => e.id || e.className || e.tagName))).sort();
+    // ---- tabs: nothing to choose (the teacher chooses the words, owner 2026-12-28); the weekly booklet is a link to SOLS Shoroshim (owner 2026-12-26)
     const tabs = s.locator('#tabs .tab');
-    await expect(tabs).toHaveCount(3);
-    await doesSomething(tabs.nth(0), 'My Path tab'); await expect(s.locator('#status')).toContainText('My Path');
-    await tabs.nth(1).click(); await expect(s.locator('.tab.on')).toContainText('Booklet', { timeout: 15000 }); await expect(s.locator('#levelTitle')).toHaveText(/^Week \d+$/);
-    await shot(s, 'booklet-tab-opens-on-its-week');
-    await tabs.nth(2).click(); await expect(s.locator('#v-perakim')).toBeVisible({ timeout: 15000 });
-    await tabs.nth(0).click(); await expect(s.locator('.tab.on')).toHaveText('My Path', { timeout: 15000 });
+    await expect(tabs).toHaveCount(1); await expect(s.locator('[data-tab]')).toHaveCount(0); await expect(s.locator('#solsLink')).toHaveAttribute('href', /sols-shoroshim\/index\.html$/);
     await expect(s.locator('#v-home')).toBeVisible();
     await mark('#tabs .tab');
 
     // ---- the five word cards of his level: each shows its word and how he is doing (sound only from a speaker button)
+    const homeLeft = await leftOver(); expect(homeLeft, 'buttons on home that are clicked below').toEqual(['b3NavHome', 'dictBtn', 'knowBtn', 'moreActs', 'printBtn', 'startBtn']);
+    await openMore(s); await noScroll(s, 'more'); expect(await overlaps(s), 'more overlaps').toEqual([]);
     const tiles = s.locator('#tiles .tile');
     await expect(tiles).toHaveCount(5);
     const states: string[] = [];
@@ -171,28 +176,27 @@ test('every button and card on the boy home and game screens does something; Ski
     await shot(s, 'home-after-clicking-cards-and-tabs');
 
     // ---- nothing on the home screen was left unclicked (a new dead button would show up here)
-    const left = await s.evaluate(() => Array.from(document.querySelectorAll('#stage button, #stage a[href], #stage [tabindex], header a[href], #tabs a[href], #tabs button')).filter((e: any) => {
-      const cs = getComputedStyle(e); return cs.display !== 'none' && cs.visibility !== 'hidden' && !e.closest('.hidden') && !e.disabled && !e.dataset.e2eClicked;
-    }).map((e: any) => e.id || e.className || e.tagName));
-    expect(left.sort(), 'buttons the screen has that this test has not clicked yet (the rest are clicked below or in the speed-wall spec)').toEqual(['b3NavHome', 'extraBtn', 'friendsBtn', 'knowBtn', 'retestBtn', 'rewardsBtn', 'shoreshBtn', 'speedBtn', 'startBtn', 'wallBtn']);
+    const left = await leftOver();
+    expect(left, 'buttons the screen has that this test has not clicked yet (the rest are clicked below or in the speed-wall spec)').toEqual(['b3NavHome', 'back', 'extraBtn', 'friendsBtn', 'moreBack', 'retestBtn', 'rewardsBtn', 'shoreshBtn', 'speedBtn', 'wallBtn']);
 
     // ---- Extra games (tracing and memory flip, his own choice), Words I know, Test my level again: each opens its screen and comes back
-    for (const [btn, view, back] of [['#extraBtn', '#v-extra', '#extraBack'], ['#knowBtn', '#v-know', '#knowBack'], ['#retestBtn', '#v-rintro', '#rbackBtn']]) {
+    for (const [btn, view, back] of [['#extraBtn', '#v-extra', '#extraBack'], ['#knowBtn', '#v-know', '#knowBack'], ['#dictBtn', '#v-dict', '#dictBack'], ['#printBtn', '#v-print', '#prBack'], ['#retestBtn', '#v-rintro', '#rbackBtn']]) {
+      if (/extra|retest/.test(btn)) await openMore(s); else if (await s.locator('#v-more').isVisible()) await s.locator('#moreBack').click();
       await s.locator(btn).click(); await expect(s.locator(view), btn + ' opens its screen').toBeVisible();
       expect(await unreachable(s), btn + ': every button reachable').toEqual([]); expect(await overlaps(s), btn + ' overlaps').toEqual([]); await noScroll(s, btn);
-      await s.locator(back).click(); await expect(s.locator('#v-home'), back + ' goes back').toBeVisible();
+      await s.locator(back).click(); await expect(s.locator(btn === '#extraBtn' ? '#v-more' : '#v-home'), back + ' goes back to where he opened it').toBeVisible();
     }
     // Shoresh games are closed until he finishes a level, and the button says so
-    await doesSomething(s.locator('#shoreshBtn'), 'Shoresh games (closed)'); await expect(s.locator('#v-home')).toBeVisible();
+    await openMore(s); await doesSomething(s.locator('#shoreshBtn'), 'Shoresh games (closed)'); await expect(s.locator('#v-more')).toBeVisible(); await s.locator('#moreBack').click(); await expect(s.locator('#v-home')).toBeVisible();
 
     // ---- rewards, friends and the two links
-    await s.locator('#rewardsBtn').click();
+    await openMore(s); await s.locator('#rewardsBtn').click();
     await expect(s.locator('#v-rewards')).toBeVisible();
     for (const b of await s.locator('#rwThemes button:not(:disabled)').all()) { await b.click(); await expect(s.locator('#rwThemes .themebtn.cur')).toHaveCount(1); }
     expect(await unreachable(s), 'rewards: every button reachable').toEqual([]);
     await noScroll(s, 'rewards'); await shot(s, 'rewards-screen');
     await s.locator('#rwBack').click(); await expect(s.locator('#v-home')).toBeVisible();
-    await s.locator('#friendsBtn').click();
+    await openMore(s); await s.locator('#friendsBtn').click();
     await expect(s.locator('#v-friends')).toBeVisible();
     expect(await unreachable(s), 'friends: every button reachable').toEqual([]);
     await noScroll(s, 'friends'); await shot(s, 'play-with-friends-screen');

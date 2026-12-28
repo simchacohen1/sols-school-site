@@ -141,7 +141,7 @@ test('every Hebrew-to-English multiple choice uses the picture answers: word che
 });
 
 test('the 🔊 only speaks: the page-wide speaker click never answers, and answers are wired to .choice only', () => {
-  assert.match(app, /document\.addEventListener\('click', ev => \{ const b = ev\.target\.closest && ev\.target\.closest\('\[data-say\]'\); if \(b && b\.dataset\.sayhe\) sayWord\(b\.dataset\.sayhe, b\.dataset\.say\); else if \(b && b\.dataset\.say\) speak\(b\.dataset\.say\); \}\);/);
+  assert.match(app, /document\.addEventListener\('click', ev => \{ const b = ev\.target\.closest && ev\.target\.closest\('\[data-say\]'\); if \(b && b\.dataset\.say\) speak\(b\.dataset\.say\); \}\);/);
   assert.match(app, /\$\('choices'\)\.querySelectorAll\('\.choice'\)\.forEach\(b => b\.onclick = \(\) => choose\(b\.dataset\.id\)\)/);
   assert.match(app, /\$\('speedChoices'\)\.querySelectorAll\('\.choice'\)\.forEach\(b => \{ b\.onclick = \(\) => speedAnswer\(b\.dataset\.id\); \}\)/);
 });

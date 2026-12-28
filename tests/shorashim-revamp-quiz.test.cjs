@@ -56,6 +56,6 @@ test('a word with no look-alikes asked as odd-one-out falls back to a normal que
 test('the line under Start says what is waiting; there is no daily plan or limit', () => {
   assert.match(Q.homeText({ reviews: 3, hasNew: true }), /3 words to review and new words waiting. Go as long as you like/);
   assert.match(Q.homeText({ reviews: 1, hasNew: false }), /1 word to review/);
-  assert.match(Q.homeText({ allDone: true }), /Everything in your levels is mastered/);
+  assert.match(Q.homeText({ allDone: true }), /You mastered every word here/);
   assert.ok(!/minutes|questions/.test(Q.homeText({ reviews: 3, hasNew: true })));
 });

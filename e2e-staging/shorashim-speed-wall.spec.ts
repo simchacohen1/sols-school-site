@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { loadCredentials, signInAdult } from './staging-common';
+import { openMore } from './shorashim-nav';
 
 // Shorashim boy page: "Speed run" (10, 25 or 50 of his own words, tap the English, next word at once, one finish screen, answers saved and counted)
 // and "My Words Wall" (every mastered word as a colourful tile, big count, newest first, level filter, tap flips, a word that slipped back leaves the wall).
@@ -123,13 +124,13 @@ test('Speed run and My Words Wall: every button works, answers are saved and cou
 
     await s.goto(`${SITE}/shorashim/revamp/index.html`, { waitUntil: 'domcontentloaded' });
     await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
-    await expect(s.locator('#speedBtn')).toBeVisible(); await expect(s.locator('#wallBtn')).toBeVisible();
+    await openMore(s); await expect(s.locator('#speedBtn')).toBeVisible(); await expect(s.locator('#wallBtn')).toBeVisible();
     await noScroll(s, 'home'); expect(await overlaps(s), 'home overlaps').toEqual([]);
     expect(await unreachable(s), 'home: every button reachable').toEqual([]);
     await shot(s, 'home-with-speed-run-and-words-wall-buttons');
 
     // ================= My Words Wall =================
-    await s.locator('#wallBtn').click();
+    await openMore(s); await s.locator('#wallBtn').click();
     await expect(s.locator('#v-wall')).toBeVisible();
     await expect(s.locator('#wallCount')).toHaveText('10 words mastered!');
     const tilesWall = s.locator('#wallBox .wtile');
@@ -154,18 +155,12 @@ test('Speed run and My Words Wall: every button works, answers are saved and cou
     await first.click({ position: { x: 14, y: 14 } }); await expect(first).not.toHaveClass(/flip/);
     // every tile flips (each one is a working button)
     for (let i = 0; i < 10; i++) { await tilesWall.nth(i).click({ position: { x: 14, y: 14 } }); await expect(tilesWall.nth(i)).toHaveClass(/flip/); }
-    // the level filter: Level 1 has 5, Level 2 has 1, Level 3 has 4, All has 10
-    const filters = s.locator('#wallFilter button');
-    await expect(filters).toHaveText(['All', 'Level 1', 'Level 2', 'Level 3']);
-    await filters.nth(1).click(); await expect(s.locator('#wallBox .wtile')).toHaveCount(5);
-    await expect(s.locator('#wallFilter button.on')).toHaveText('Level 1');
-    await filters.nth(3).click(); await expect(s.locator('#wallBox .wtile')).toHaveCount(4);
-    await shot(s, 'words-wall-level-3-only');
-    await filters.nth(0).click(); await expect(s.locator('#wallBox .wtile')).toHaveCount(10);
+    // no level filter (owner 2026-12-28: no levels on the boys' page)
+    await expect(s.locator('#wallFilter button')).toHaveCount(0); await expect(s.locator('#wallBox .wtile')).toHaveCount(10);
     await s.locator('#wallBack').click(); await expect(s.locator('#v-home')).toBeVisible();
 
     // ================= Speed run =================
-    await s.locator('#speedBtn').click();
+    await openMore(s); await s.locator('#speedBtn').click();
     await expect(s.locator('#v-speedpick')).toBeVisible();
     await expect(s.locator('#speedNote')).toContainText('14 words');
     await expect(s.locator('.speedn')).toHaveText(['10', '25', '50']);
@@ -173,7 +168,7 @@ test('Speed run and My Words Wall: every button works, answers are saved and cou
     expect(await unreachable(s), 'picker: every button reachable').toEqual([]);
     await shot(s, 'speed-run-pick-10-25-50');
     await s.locator('#speedPickBack').click(); await expect(s.locator('#v-home')).toBeVisible();
-    await s.locator('#speedBtn').click();
+    await openMore(s); await s.locator('#speedBtn').click();
 
     // a speed run of 10: needs practice and learning words come first, then the rest from his mastered words
     await s.locator('.speedn[data-n="10"]').click();
@@ -223,14 +218,14 @@ test('Speed run and My Words Wall: every button works, answers are saved and cou
 
     // ...and it leaves the Words Wall; words he newly mastered join it
     await s.locator('#speedHome').click(); await expect(s.locator('#v-home')).toBeVisible();
-    await s.locator('#wallBtn').click();
+    await openMore(s); await s.locator('#wallBtn').click();
     await expect(s.locator('#wallCount')).toHaveText(`${10 - 1 + newlyMastered} words mastered!`);
     expect(await s.locator('#wallBox .wtile').evaluateAll(els => els.map((e: any) => e.dataset.id))).not.toContain(slippedId);
     await shot(s, 'words-wall-after-speed-run');
     await s.locator('#wallBack').click();
 
     // Speed run again, then Stop part way: the finish screen counts only what he answered
-    await s.locator('#speedBtn').click(); await s.locator('.speedn[data-n="25"]').click();
+    await openMore(s); await s.locator('#speedBtn').click(); await s.locator('.speedn[data-n="25"]').click();
     await expect(s.locator('#v-speed')).toBeVisible();
     const total25 = Number((((await s.locator('#speedCount').textContent()) || '').match(/of (\d+)/) || [])[1]);
     expect(total25, 'a 25 run is capped at the words he has').toBeGreaterThan(0); expect(total25).toBeLessThanOrEqual(25);

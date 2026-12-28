@@ -6,6 +6,7 @@
 // Every tool and game starts CLOSED for a class (arcade-open-policy.js). So existing browser tests keep working, `create`
 // opens everything by default for the temp class (itemAccess/defaultOn). Pass --closed to test the real closed-by-default start.
 //   node scripts/staging-test-class.mjs delete <classId>
+//   node scripts/staging-test-class.mjs source <classId> <listKey>   (Shorashim: what the teacher chose for the class, saved the way his page saves it)
 //
 // `create` prints the class id (TEST-<SLUG>, from --name or the current git branch).
 // `delete` removes the class and everything `create` wrote for it. It only deletes
@@ -15,6 +16,7 @@
 import { execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 const policy = createRequire(import.meta.url)('../arcade-open-policy.js');
+const Src = createRequire(import.meta.url)('../shorashim/revamp/source.js');
 
 const PROJECT = 'fun-torah-tools-staging';
 const DB = `https://${PROJECT}-default-rtdb.firebaseio.com`;
@@ -121,12 +123,30 @@ async function create(o) {
   console.log(id);
 }
 
+// Only a temporary class: the same guard as delete. One write to the class's settings and its switch log, nothing on any boy.
+const shorashimPath = (id) => `shorashimPath/${WS}/${id}`;
+async function source(o) {
+  const [id, key] = o.rest; guard(id);
+  if (!/^(vocab1|booklet|perek18|perek19|c-[a-z0-9]{3,38})$/.test(key || '')) fail('bad list key ' + key);
+  const cls = await read(classPath(id)); if (!cls || cls.tempTestClass !== true) fail('refusing: ' + id + ' was not created by this helper');
+  const set = (await read(shorashimPath(id) + '/settings')) || {}, from = set.listKey || Src.PATH, at = Math.max(Date.now(), (Number(set.updatedAt) || 0) + 1);
+  const n = Src.perekOf(key), e = Src.entry(from, key, at, set.updatedAt), p = shorashimPath(id);
+  await multi({ [`${p}/settings/listKey`]: key, [`${p}/settings/listName`]: n ? 'Perek ' + n : key, [`${p}/settings/updatedAt`]: at, [`${p}/lists/${Src.LOG_ID}/name`]: 'Source log', [`${p}/lists/${Src.LOG_ID}/updatedAt`]: at, [`${p}/lists/${Src.LOG_ID}/words/${e.id}`]: e.word });
+  console.log(id);
+}
+// The class's Shorashim settings and lists go with the class, so the next class of the same name starts on the regular path.
+async function clearShorashim(id) {
+  try { const lists = (await read(shorashimPath(id) + '/lists', '&shallow=true')) || {}, up = { [shorashimPath(id) + '/settings']: null }; Object.keys(lists).forEach((k) => { up[`${shorashimPath(id)}/lists/${k}`] = null; }); await multi(up); }
+  catch (e) { console.error('note: Shorashim settings not cleared (' + String(e.message).slice(0, 40).replace(/\s+/g, ' ') + ')'); }
+}
+
 async function del(o) {
   const id = o.rest[0];
   guard(id);
   const cls = await read(classPath(id));
   if (!cls) { console.log(id + ' not found (nothing to delete)'); return; }
   if (cls.tempTestClass !== true) fail('refusing: ' + id + ' was not created by this helper (no tempTestClass marker)');
+  await clearShorashim(id);
   const updates = {};
   const studentIds = new Set(Object.keys(cls.members || {}));
   const teachers = (await read(`${BASE}/workspaces/${WS}/teachers`, '&shallow=true')) || {};
@@ -165,6 +185,6 @@ async function del(o) {
 
 const [cmd, ...args] = process.argv.slice(2);
 const o = parse(args);
-if (cmd !== 'create' && cmd !== 'delete') fail('usage: create [--name slug] [--student id]... [--teacher uid]... | delete <classId>');
+if (!['create', 'delete', 'source'].includes(cmd)) fail('usage: create [--name slug] [--student id]... [--teacher uid]... | delete <classId> | source <classId> <listKey>');
 TOKEN = token();
-await (cmd === 'create' ? create(o) : del(o));
+await (cmd === 'create' ? create(o) : cmd === 'source' ? source(o) : del(o));

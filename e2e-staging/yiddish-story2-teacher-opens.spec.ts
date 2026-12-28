@@ -54,18 +54,17 @@ test('Story 2 steps stay closed until the teacher opens them, on one 1366x768 sc
     await signInStudent(page, student!, SITE);
   }
 
-  // 1. Before Story 1 is finished: Story 2 is locked.
+  // 1. The teacher has opened no Story 2 step: Story 2 is locked.
   await openLibrary(page, '');
   const chips0 = await page.$$eval('#storyPath .story-chip', a => a.map(x => x.textContent || ''));
   expect(chips0[1]).toMatch(/Story 2: Living Dream 🔒/);
   await shot(page, 'story1-boy-story2-locked');
   expect(await pageScrolls(page), 'no page scrolling').toBeLessThanOrEqual(0);
 
-  // 2. Story 1 finished, teacher has opened nothing yet: Story 2 is his story, every step closed.
+  // 2. Story 1 finished, still nothing opened: Story 2 stays locked and he stays on Story 1.
   await openLibrary(page, '?stagingStory1Done=1&stagingStory2Open=0');
   const chips1 = await page.$$eval('#storyPath .story-chip', a => a.map(x => x.textContent || ''));
-  expect(chips1[1]).toMatch(/Story 2: Living Dream/);
-  expect(await page.$$eval('#segments button:not(:disabled)', a => a.length)).toBeLessThanOrEqual(1);
+  expect(chips1[1]).toMatch(/Story 2: Living Dream 🔒/);
   await shot(page, 'story2-nothing-opened-yet');
   expect(await pageScrolls(page), 'no page scrolling').toBeLessThanOrEqual(0);
 

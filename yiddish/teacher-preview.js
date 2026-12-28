@@ -46,10 +46,10 @@
     if (!state) return liveCall(action, data);
     const n = data.story === 2 ? 2 : 1;
     if (n === 2 && action === 'status') {
-      if (!state2 || !state.story1Done) return {student:state.student, story:2, locked:true, story1Done:false, config:state2?.config || null, progress:{}, story1Progress:state.progress, round:null};
-      return {student:state.student, story:2, locked:false, story1Done:true, config:state2.config, progress:state2.progress, story1Progress:state.progress, round:snapshot(rounds[2])};
+      if (!state2) return {student:state.student, story:2, locked:true, story1Done:false, config:state2?.config || null, progress:{}, story1Progress:state.progress, round:null};
+      return {student:state.student, story:2, locked:false, story1Done:state.story1Done, config:state2.config, progress:state2.progress, story1Progress:state.progress, round:snapshot(rounds[2])};
     }
-    if (n === 2 && (!state2 || !state.story1Done)) throw Error('Finish Story 1 first. Then Story 2 opens.');
+    if (n === 2 && !state2) throw Error('Your teacher has not opened Story 2 yet.');
     const cur = n === 2 ? state2 : state;
     if (action === 'status') return {...state, round:snapshot(rounds[1])};
     if (action === 'storyAnswer') return {ok:true};

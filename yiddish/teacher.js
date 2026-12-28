@@ -131,12 +131,12 @@ B3SiteSettings.onAuthStateChanged(async(u,ok)=>{user=ok?u:null;$('signIn').hidde
 
 // ---- Story 2 (Living Dream) -------------------------------------------------
 // Steps are opened one track at a time with teacherSetUnlock (story: 2), like Story 1.
-function story1Finished(data){const ids=(config?.sections||[]).flatMap(s=>s.words||[]),w=data?.words||{};return ids.length>0&&ids.every(id=>Number(w[id]?.rounds)>=1)}
+// The open steps alone decide who may use Story 2; finishing Story 1 is not needed.
 function story2Summary(id,data){
   if(!config2)return '—';
-  if(!story1Finished(data))return '🔒 Story 1 not finished';
   const p=students2[id]?.words||{},learned=STORY2_WORDS.filter(w=>p[w.id]?.credits>=2).length,practicing=STORY2_WORDS.filter(w=>p[w.id]&&p[w.id].credits<2).length;
-  return learned||practicing?learned+' learned · '+practicing+' practicing':'Open, not started';
+  const open=Number(config2.unlockedSteps?.[roster[id]?.classId])||0;
+  return (open?'':'🔒 ')+(learned||practicing?learned+' learned · '+practicing+' practicing':open?'Open, not started':'Closed');
 }
 function story2Editors(){
   const box=$('story2Settings');box.hidden=!config2;if(!config2)return;

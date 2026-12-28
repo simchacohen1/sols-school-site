@@ -1,6 +1,6 @@
 /* Staging only (fun-torah-tools-staging): the live Yiddish function is never called. Practice runs here in
    the browser tab and is kept in sessionStorage, so both stories can be tried with fictional accounts.
-   Add ?stagingStory1Done=1 to the page address to start as a boy who has finished Story 1.
+   Add ?stagingStory1Done=1 to the page address to start as a boy who has finished Story 1 (Story 2 does not need it).
    Story 2 steps start closed, as on live until the teacher opens them. Add ?stagingStory2Open=N (0 to 8) to
    play a teacher who opened the first N steps; it is remembered in this tab. */
 window.YiddishStagingFixture=(function(){
@@ -28,19 +28,21 @@ window.YiddishStagingFixture=(function(){
     const studentId=String(data.studentId||sessionStorage.getItem('b3Games_studentId')||'staging-student');
     const student={id:studentId,name:sessionStorage.getItem('b3Games_studentName')||'Staging Student',classId};
     if(action==='login')return {token:'staging-yiddish-session',student};
+    if(action==='teacherStory1Words')return {classId,story1Words:story1Config(classId).sections.flatMap(s=>s.words)};
     if(action.startsWith('teacher'))throw new Error('This Yiddish action is not enabled on staging.');
     const all=load(),c1=story1Config(classId),c2=story2Config(classId);
     all[1]=all[1]||{words:{}};all[2]=all[2]||{words:{}};
     if(new URLSearchParams(location.search).get('stagingStory1Done')==='1'&&!done(c1,all[1].words)){for(const id of c1.sections.flatMap(s=>s.words))all[1].words[id]=all[1].words[id]||{credits:1,rounds:1};save(all)}
-    // The Story 2 reader page has no Story 1 word list: it uses what the Yiddish page last worked out in this tab.
-    let finished;if(window.YIDDISH_CONTENT){finished=done(c1,all[1].words);try{sessionStorage.setItem('yiddishStagingStory1Done',finished?'1':'0')}catch(e){}}else{try{finished=sessionStorage.getItem('yiddishStagingStory1Done')==='1'}catch(e){finished=false}}
+    // As on the server: the teacher's open steps alone open Story 2; finishing Story 1 is only reported.
+    const finished=done(c1,all[1].words),open2=c2?Number(c2.unlockedSteps[classId])||0:0;
+    const lastStep=(g,part)=>c2.sections.slice(0,g).reduce((k,s)=>k+Math.ceil(s.words.length/4),0)+(Number.isInteger(part)?part+1:Math.ceil(c2.sections[g].words.length/4));
     const n=data.story===2?2:1,c=n===2?c2:c1,p=all[n];
     if(action==='status'){
-      if(n===1)return {student,config:c1,progress:all[1].words,round:pub(all[1].round),story1Done:finished};
-      return {student,story:2,locked:!finished||!c2,story1Done:finished,config:c2,progress:finished?all[2].words:{},story1Progress:all[1].words,round:finished?pub(all[2].round):null};
+      if(n===1)return {student,config:c1,progress:all[1].words,round:pub(all[1].round),story1Done:finished,story2Open:open2>0};
+      return {student,story:2,locked:open2<1,story1Done:finished,config:c2,story1Words:c1.sections.flatMap(s=>s.words),progress:all[2].words,story1Progress:all[1].words,round:all[2].round&&lastStep(all[2].round.group,all[2].round.part)<=open2?pub(all[2].round):null};
     }
-    if(n===2&&(!finished||!c2))throw new Error('Finish Story 1 first. Then Story 2 opens.');
-    if(action==='storyAnswer')return {ok:true};
+    if(n===2&&open2<1)throw Object.assign(new Error('Your teacher has not opened Story 2 yet.'),{status:403});
+    if(action==='storyAnswer'){if(n===2&&window.YIDDISH_STORY_2_CONTENT.steps.findIndex(s=>data.paragraph>=s.first&&data.paragraph<=s.last)>=open2)throw Object.assign(new Error('This step is not open yet.'),{status:403});return {ok:true}}
     if(action==='start'){
       const sec=c.sections[data.group];if(!sec)throw new Error('Choose a story section.');
       const part=Number(data.part)||0,fresh=sec.words.slice(part*4,part*4+4);
@@ -61,6 +63,7 @@ window.YiddishStagingFixture=(function(){
     if(action==='answer'){
       const r=p.round,q=r?.items[r.index];
       if(!q||data.roundId!==r.id||data.index!==r.index)throw Object.assign(new Error('This answer is no longer current.'),{status:409});
+      if(n===2&&lastStep(r.group,r.part)>open2)throw Object.assign(new Error('Your teacher closed this step.'),{status:409});
       const correct=data.answer===q.wordId;
       if(!correct&&!r.missed.includes(q.wordId))r.missed.push(q.wordId);
       const firstTry=!r.missed.includes(q.wordId);

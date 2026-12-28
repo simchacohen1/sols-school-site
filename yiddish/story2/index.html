@@ -77,7 +77,7 @@ main{height:auto;flex:1 1 auto;min-height:0;display:grid;grid-template-columns:v
   <span id="lessonCount" aria-live="polite"></span><span class="lesson-end" id="lessonEnd" role="status"></span>
 </nav>
 <main><section class="card pic-card" aria-label="Pictures"><div class="bar"><label>Picture width <input id="width" type="range" min="30" max="75" value="55"></label></div><div id="stage" class="stage"></div><div id="caption" class="caption"></div><div id="picNav" class="bar nav"><button id="prev">← Previous</button><strong id="count"></strong><button id="next">Next →</button></div><div id="thumbs" class="thumbs"></div><div class="hint" id="picHint">Pictures follow the audio. You can also use ← / → or click a paragraph.</div></section><section class="card" aria-label="Story text"><div class="bar textbar"><button id="smaller">A−</button><strong id="fontLabel">28 px</strong><button id="bigger">A+</button><button id="top">Text top</button><label><input type="checkbox" id="follow" checked> Follow the audio</label></div><div class="vw-legend" id="vocabLegend" hidden><span class="vw learned">Learned</span><span class="vw practicing">Practicing</span><span class="vw new">New in this step</span></div><div class="transcript" id="text"></div><div class="hint">Original wording preserved. Click a paragraph to highlight it<span id="seekHint" hidden> and play from there</span>. <span id="notice" role="status"></span></div></section></main>
-<script src="story.js?v=2"></script><script src="word-times.js?v=2"></script><script src="words.js?v=20261211-1"></script><script src="../content.js"></script><script src="vocab.js?v=20261227-1"></script><script src="../../firebase-config.js"></script><script src="../api.js?v=20261213-story2-closed2"></script>
+<script src="story.js?v=2"></script><script src="word-times.js?v=2"></script><script src="words.js?v=20261211-1"></script><script src="../content.js"></script><script src="vocab.js?v=20261227-1"></script><script src="../../firebase-config.js"></script><script src="../api.js?v=20261227-access2"></script>
 <script>
 (() => {
   const S = window.YIDDISH_STORY_2 || {}, WT = window.YIDDISH_STORY_2_WORD_TIMES || null, $ = id => document.getElementById(id);
@@ -286,25 +286,50 @@ main{height:auto;flex:1 1 auto;min-height:0;display:grid;grid-template-columns:v
   const askedPart = Number(new URLSearchParams(location.search).get('part'));
   const startPart = new URLSearchParams(location.search).has('part') && Number.isInteger(askedPart) ? askedPart : (Number.isInteger(lastSaved) ? lastSaved : 0);
   settings(); renderPic(); chooseLesson(startPart);
-  // A signed-in boy reads Story 2 only after he finishes Story 1, and only the steps his teacher opened.
+  // A boy reads only the Story 2 steps his teacher opened (issue 1580; finishing Story 1 is not needed). The story stays hidden until
+  // the server has said so, and is asked again every 15 seconds, like Story 1's reader. A teacher (no student session) reads it all.
+  const note = document.createElement('p'); note.className = 'locked-note'; note.setAttribute('role', 'status'); note.hidden = true;
+  document.querySelector('header').after(note);
+  function closeStory(text) {
+    audio.pause(); document.querySelector('main').hidden = true; document.querySelector('.lesson-bar').hidden = true; document.querySelector('.player').hidden = true;
+    const back = document.createElement('a'); back.href = '../index.html'; back.textContent = '← Back to Yiddish';
+    note.replaceChildren(text, ' ', back); note.hidden = false;
+  }
+  function openStory(n) {
+    const changed = n !== openSteps; openSteps = n;
+    Array.from($('lessonSelect').options).forEach((o, i) => { o.disabled = i >= n; o.textContent = (o.disabled ? '🔒 ' : '') + 'Step ' + (i + 1); });
+    note.hidden = true; document.querySelector('main').hidden = false; document.querySelector('.lesson-bar').hidden = false; document.querySelector('.player').hidden = false;
+    if (!changed) return;
+    if (currentLesson >= n) chooseLesson(n - 1); else $('lessonNext').disabled = currentLesson >= Math.min(lessons.length, n) - 1;
+  }
+  async function checkAccess() {
+    const st = await window.YiddishAPI.call('status', {story:2});
+    progress = { one: st.story1Progress || {}, two: st.progress || {} }; paintVocab();
+    if (st.noStory) return closeStory('Your teacher has not added a Yiddish story for your class yet.');
+    const n = Number(st.config?.unlockedSteps?.[st.student.classId]) || 0;
+    if (st.locked || n < 1) return closeStory('Your teacher has not opened Story 2 yet.');
+    openStory(Math.min(n, lessons.length));
+  }
   (async () => {
-    let session = null; try { session = sessionStorage.getItem('yiddishSession'); } catch (e) {}
-    if (!session || !window.YiddishAPI) return;
-    try {
-      const st = await window.YiddishAPI.call('status', {story:2});
-      if (st.noStory || st.locked || !st.config) {
-        audio.pause(); document.querySelector('main').hidden = true; document.querySelector('.lesson-bar').hidden = true;
-        const msg = document.createElement('p'); msg.className = 'locked-note'; msg.setAttribute('role', 'status');
-        msg.textContent = st.noStory ? 'Your teacher has not added a Yiddish story for your class yet.' : 'Story 2 opens when you finish Story 1. Keep going!';
-        const back = document.createElement('a'); back.href = '../index.html'; back.textContent = '← Back to Yiddish';
-        msg.append(' ', back); document.querySelector('header').after(msg); return;
-      }
-      progress = { one: st.story1Progress || {}, two: st.progress || {} };
-      const n = Number(st.config.unlockedSteps && st.config.unlockedSteps[st.student.classId]);
-      openSteps = Number.isInteger(n) ? Math.max(1, n) : lessons.length;
-      Array.from($('lessonSelect').options).forEach((o, i) => { o.disabled = i >= openSteps; if (o.disabled) o.textContent = '🔒 Step ' + (i + 1); });
-      chooseLesson(Math.min(currentLesson, openSteps - 1));
-    } catch (e) { console.warn('Could not check Story 2 access:', e.message); }
+    const saved = key => { try { return sessionStorage.getItem(key); } catch (e) { return null; } };
+    if (window.B3Guest && window.B3Guest.isGuest()) return closeStory('Story 2 is for signed-in boys.');
+    if (!saved('yiddishSession')) {
+      if (!saved('b3Games_studentId')) return;
+      closeStory('One moment…');
+      const account = await window.B3TeacherAccountReady;
+      if (account && account.user && account.authorized) return openStory(lessons.length);
+      return closeStory('Open Yiddish first, then choose your story.');
+    }
+    closeStory('One moment…');
+    let known = false, asking = false;
+    const ask = async () => {
+      if (asking) return; asking = true;
+      try { await checkAccess(); known = true; }
+      catch (e) { if (!known || e.status === 401 || e.status === 403) closeStory(e.message || 'Could not connect. Please try again.'); }
+      finally { asking = false; }
+    };
+    await ask();
+    setInterval(() => { if (!document.hidden) ask(); }, 15000);
   })();
 })();
 </script></html>

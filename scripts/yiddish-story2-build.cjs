@@ -27,7 +27,7 @@ const STAGES = [
   {first: 25, last: 34, words: [['קינדער', 'קינדער', 'children'], ['טאטע', 'טאַטע', 'father'], ['שווימען', 'שווימען', 'swim'], ['וואסער', 'וואַסער', 'water']]},
   {first: 35, last: 44, words: [['צימער', 'צימער', 'room'], ['זייגער', 'זייגער', 'clock'], ['פרי', 'פֿרי', 'morning'], ['לעבן', 'לעבן', 'life']]}
 ];
-// At most this many Story 1 words are shown per stage as "you know this" review words.
+// At most this many Story 1 words are shown per stage as "From Story 1" review words.
 const KNOWN_PER_STAGE = 4;
 
 const plain = s => String(s)

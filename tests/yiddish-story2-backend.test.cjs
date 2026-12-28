@@ -1,4 +1,4 @@
-// Story 2 (Living Dream) on the Yiddish backend: locked until Story 1 is finished,
+// Story 2 (Living Dream) on the Yiddish backend: open for the steps the teacher opened (Story 1 need not be finished),
 // its own progress and settings paths, teacher-opened stages, Story 1 words as review.
 const test=require('node:test'),assert=require('node:assert/strict');
 const {makeService,defaults}=require('../backend/functions/yiddish-service/core.cjs');
@@ -24,25 +24,56 @@ test('Story 2 data: 8 stages of 4 new words, none from Story 1',()=>{
  const yi1=new Set(words1.map(w=>w.yi));for(const w of story2.words)assert.ok(!yi1.has(w.yi),w.yi+' is a Story 1 word');
  const ids1=new Set(words1.map(w=>w.id));for(const k of story2.known)for(const id of k)assert.ok(ids1.has(id));
 });
-test('Story 2 stays locked until Story 1 is finished',async()=>{
- const x=setup(),token=await login(x);
- const st=await x.service({action:'status',token,story:2});
- assert.equal(st.locked,true);assert.equal(st.story1Done,false);assert.deepEqual(st.progress,{});assert.equal(st.round,null);
- assert.equal((await x.service({action:'status',token})).story1Done,false);
- await assert.rejects(x.service({action:'start',token,story:2,group:0,part:0}),/Finish Story 1 first/);
- // Almost finished is still locked.
- finishStory1(x);delete x.data[p1Path(x)].words[words1[31].id];
- assert.equal((await x.service({action:'status',token,story:2})).locked,true);
+// Issue 1580: the teacher's open steps alone decide. Finishing Story 1 is reported, never needed.
+const PROGRESS={none:()=>{},partial:x=>{finishStory1(x);for(const w of words1.slice(5))delete x.data[p1Path(x)].words[w.id]},complete:finishStory1};
+for(const classId of ['alpha','et'])for(const [name,practiced] of Object.entries(PROGRESS))test(`${classId}, Story 1 practice ${name}: steps 0, 1, N and N+1 follow the teacher only`,async()=>{
+ const x=setup(classId),token=await login(x);practiced(x);const before=structuredClone(x.data[p1Path(x)]);
+ const start=(group,part)=>x.service({action:'start',token,story:2,group,part}),status=()=>x.service({action:'status',token,story:2});
+ let st=await status();assert.equal(st.locked,true);assert.equal(st.story1Done,name==='complete');
+ assert.equal((await x.service({action:'status',token})).story2Open,false);
+ await assert.rejects(start(0,0),e=>e.code===403&&/has not opened Story 2/.test(e.message));
+ await openStory2(x,1);
+ st=await status();assert.equal(st.locked,false);assert.equal(st.config.unlockedSteps[classId],1);assert.equal((await x.service({action:'status',token})).story2Open,true);
+ assert.ok((await start(0,0)).round);
+ await assert.rejects(start(0,1),e=>e.code===403&&/not open yet/.test(e.message));
+ await assert.rejects(start(0,undefined),e=>e.code===403,'a whole section with a closed step in it');
+ await openStory2(x,3);
+ assert.ok((await start(1,0)).round);assert.ok((await start(0,undefined)).round);await assert.rejects(start(1,1),e=>e.code===403);await assert.rejects(start(2,0),e=>e.code===403);
+ assert.deepEqual(x.data[p1Path(x)],before,'Story 1 progress is not touched');
 });
-test('finished Story 1 opens Story 2; the teacher opens its stages one at a time',async()=>{
- const x=setup(),token=await login(x);finishStory1(x);
- const st=await x.service({action:'status',token,story:2});
- assert.equal(st.locked,false);assert.equal(st.story1Done,true);assert.equal(st.config.unlockedSteps.alpha,0);
- assert.equal((await x.service({action:'status',token})).story1Done,true);
- await assert.rejects(x.service({action:'start',token,story:2,group:0,part:0}),/not open yet/);
- const r=await openStory2(x,1);assert.equal(r.config.unlockedSteps.alpha,1);assert.equal(r.config.unlocked.alpha,1);
- await assert.rejects(x.service({action:'start',token,story:2,group:0,part:1}),/not open yet/);
- assert.ok((await x.service({action:'start',token,story:2,group:0,part:0})).round);
+test('closing refuses new practice, answers and Story Detective; opening again goes on where he was',async()=>{
+ const x=setup(),token=await login(x);await openStory2(x,2);
+ const {round}=await x.service({action:'start',token,story:2,group:0,part:1});
+ const answer=n=>x.service({action:'answer',token,story:2,roundId:round.id,index:0,answer:round.question.wordId,requestId:RID(n)});
+ const detective=paragraph=>x.service({action:'storyAnswer',token,story:2,group:0,paragraph,wrongCount:0,position:1,total:4,requestId:RID(50+paragraph)});
+ await openStory2(x,1);
+ await assert.rejects(answer(1),/closed this step/);await assert.rejects(detective(3),e=>e.code===403);assert.deepEqual(await detective(2),{ok:true});
+ assert.equal((await x.service({action:'status',token,story:2})).round,null);
+ await openStory2(x,0);
+ await assert.rejects(answer(1),e=>e.code===403);await assert.rejects(detective(2),e=>e.code===403);
+ assert.equal((await x.service({action:'status',token,story:2})).locked,true);
+ await openStory2(x,2);
+ assert.equal((await x.service({action:'status',token,story:2})).round.id,round.id);assert.equal((await answer(1)).correct,true);
+});
+test('a boy in two classes gets each class\'s own open steps; other boys, classes and guests are refused',async()=>{
+ const x=setup();
+ x.data['b3Games/students/s1/memberships'].b={workspaceId:'b3-2026',classId:'beta',active:true};
+ x.data['b3Games/workspaces/b3-2026/classes/beta']=structuredClone(x.data['b3Games/workspaces/b3-2026/classes/alpha']);
+ x.data['yiddishPrivate/classes/b3-2026/beta/config']={...structuredClone(x.data['yiddishPrivate/classes/b3-2026/alpha/config']),unlocked:{beta:4}};
+ x.data['b3Games/workspaces/b3-2026/contentGrants/beta/yiddishWineMerchant']=true;
+ await openStory2(x,2);
+ const [a,b]=[await login(x),await login({...x,classId:'beta'})],start=(token,part)=>x.service({action:'start',token,story:2,group:0,part});
+ assert.ok((await start(a,1)).round);await assert.rejects(start(b,0),e=>e.code===403);
+ assert.equal((await x.service({action:'status',token:b,story:2})).locked,true);
+ // The teacher of alpha cannot open steps for beta, and a class in the request does not change whose steps count.
+ await assert.rejects(x.service({action:'teacherSetUnlock',story:2,idToken:'teacher',classId:'beta',track:'beta',steps:8}),e=>e.code===403);
+ await assert.rejects(x.service({action:'start',token:b,classId:'alpha',story:2,group:0,part:0}),e=>e.code===403);
+ for(const token of [undefined,'','f'.repeat(48)])await assert.rejects(x.service({action:'status',token,story:2}),e=>e.code===401);
+ // The other locks still win over open steps: tool off for him, class without the story, membership ended.
+ x.data['b3Games/workspaces/b3-2026/contentGrants/alpha/yiddishWineMerchant']=false;await assert.rejects(start(a,0),e=>e.code===403);
+ x.data['b3Games/workspaces/b3-2026/contentGrants/alpha/yiddishWineMerchant']=true;assert.ok((await start(a,0)).round);
+ x.data['b3Games/siteSettings'].siteEnabled=false;await assert.rejects(start(a,0),e=>e.code===403);x.data['b3Games/siteSettings'].siteEnabled=true;
+ x.data['b3Games/workspaces/b3-2026/classes/alpha'].members.s1.active=false;await assert.rejects(start(a,0),e=>e.code===403);
 });
 test('a Story 2 round has the 4 new words plus known Story 1 words as review, and saves apart from Story 1',async()=>{
  const x=setup(),token=await login(x);finishStory1(x);await openStory2(x,8);
@@ -95,4 +126,14 @@ test('B3 ET/WT classes use the legacy Story 2 paths, one track at a time',async(
  assert.deepEqual(x.data['yiddishPrivate/story2/config'].unlockedSteps,{et:1,wt:2});
  await x.service({action:'start',token,story:2,group:0,part:0});
  assert.ok(x.data['yiddishPrivate/story2/students/s1'].round);
+});
+test('the class\'s own Story 1 words go to its boys and its teacher alike, without students or progress; other teachers are refused',async()=>{
+ const x=setup(),token=await login(x),cfg=x.data['yiddishPrivate/classes/b3-2026/alpha/config'],removed=cfg.sections[1].words.pop();
+ const ids=cfg.sections.flatMap(s=>s.words),st=await x.service({action:'status',token,story:2});
+ assert.ok(!ids.includes(removed));assert.deepEqual(st.story1Words,ids);
+ finishStory1(x);assert.deepEqual((await x.service({action:'status',token,story:2})).story1Words,ids,'his progress changes nothing');
+ assert.deepEqual(await x.service({action:'teacherStory1Words',idToken:'teacher',classId:'alpha'}),{classId:'alpha',story1Words:ids});
+ await assert.rejects(x.service({action:'teacherStory1Words',idToken:'teacher',classId:'beta'}),e=>e.code===403);
+ await assert.rejects(x.service({action:'teacherStory1Words',idToken:'teacher',classId:'et'}),e=>e.code===403);
+ assert.equal((await x.service({action:'teacherLoad',idToken:'teacher',classId:'alpha'})).story2.teacherOnly,true);
 });

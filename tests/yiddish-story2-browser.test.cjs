@@ -77,7 +77,7 @@ let browser;
 test.before(async()=>{browser=await chromium.launch()});
 test.after(async()=>{await browser?.close()});
 
-test('before Story 1 is finished: Story 2 is locked, one Continue link for Story 1',async()=>{
+test('no Story 2 step open: Story 2 is locked, one Continue link for Story 1',async()=>{
  const svc=backend();const {page,ctx,errors}=await openPage(browser,svc,'student');
  const chips=await page.$$eval('#storyPath .story-chip',a=>a.map(x=>x.textContent));
  assert.match(chips[0],/Story 1: The Wine Merchant · you’re here/);assert.match(chips[1],/Story 2: Living Dream 🔒/);
@@ -91,7 +91,7 @@ test('before Story 1 is finished: Story 2 is locked, one Continue link for Story
  assert.deepEqual(errors,[]);await ctx.close();
 });
 
-test('finished Story 1: Story 2 opens as his story, with new words and “you know this” words',async()=>{
+test('finished Story 1: Story 2 opens as his story, with new words and “From Story 1” words',async()=>{
  const svc=backend({finished:true,story2Steps:2});const {page,ctx,errors}=await openPage(browser,svc,'student');
  const chips=await page.$$eval('#storyPath .story-chip',a=>a.map(x=>x.textContent));
  assert.match(chips[0],/Story 1: The Wine Merchant ✓/);assert.match(chips[1],/Story 2: Living Dream · you’re here/);
@@ -100,7 +100,7 @@ test('finished Story 1: Story 2 opens as his story, with new words and “you kn
  assert.equal(await page.$$eval('#segments button:not(:disabled)',a=>a.length),2);
  const cards=await page.$$eval('#words .word',a=>a.map(x=>({known:x.classList.contains('known'),tag:x.querySelector('.status').textContent,yi:x.querySelector('.yi').textContent})));
  const fresh=cards.filter(c=>!c.known),known=cards.filter(c=>c.known);
- assert.equal(fresh.length,4);assert.ok(known.length>=1);known.forEach(c=>assert.equal(c.tag,'✓ you know this'));
+ assert.equal(fresh.length,4);assert.ok(known.length>=1);known.forEach(c=>assert.equal(c.tag,'From Story 1'));
  const yi1=new Set(words1.map(w=>w.yi));fresh.forEach(c=>assert.ok(!yi1.has(c.yi.replace(/[\u0591-\u05C7]/g,'')),'new words are not Story 1 words'));
  await shot(page,'2-story2-step2-words');
  assert.ok(await pageScrolls(page)<=0,'no page scrolling at 1366x768');
@@ -171,8 +171,25 @@ test('every Game Shelf game uses Story 2 words with Story 1 words mixed in',asyn
  assert.deepEqual(tooTall,[],'every screen fits 1366x768');assert.deepEqual(errors,[]);await ctx.close();
 });
 
-test('teacher page: open Story 2 steps per class and see who has finished Story 1',async()=>{
- const svc=backend({finished:true});const {page,ctx,errors}=await openPage(browser,svc,'teacher',{width:1366,height:900});
+test('Story 1 not finished: the teacher\'s open steps open Story 2, he starts on Story 1, and closing sends him back',async()=>{
+ const svc=backend({story2Steps:1});const {page,ctx,errors}=await openPage(browser,svc,'student');
+ assert.match(await page.textContent('#readStory'),/Continue Story 1/);
+ await page.click('#storyPath button.story-chip >> text=Story 2');
+ assert.match(await page.textContent('#readStory'),/Continue Story 2: Living Dream — Step 1/);
+ assert.equal(await page.$$eval('#segments button:not(:disabled)',a=>a.length),1);
+ // Story Detective asks only about the open step's paragraphs, though its section holds two steps.
+ await page.click('#storyQuizStart');await page.waitForSelector('.story-para');
+ const asked=await page.evaluate(()=>storyQuiz.ids);assert.ok(asked.length&&asked.every(i=>i<=story2.steps[0].last),'only the open step\'s paragraphs are asked: '+asked);
+ svc.data['yiddishPrivate/classes/b3-2026/alpha/story2/config'].unlockedSteps.alpha=0;
+ await page.waitForFunction(()=>/Your teacher closed Story 2/.test(document.body.textContent)&&/Continue Story 1/.test(document.getElementById('readStory').textContent),null,{timeout:25000});
+ assert.match(await page.textContent('#storyPath'),/Story 2: Living Dream 🔒/);
+ await shot(page,'10-teacher-closed-story2');
+ assert.deepEqual(await overlaps(page),[]);assert.deepEqual(errors,[]);await ctx.close();
+});
+
+test('teacher page: open Story 2 steps per class, also for a boy who has not finished Story 1',async()=>{
+ const svc=backend();const {page,ctx,errors}=await openPage(browser,svc,'teacher',{width:1366,height:900});
+ assert.match(await page.textContent('#roster'),/🔒 Closed/);
  assert.equal(await page.isVisible('#story2Settings'),true);
  await page.selectOption('#s2et','3');
  await page.waitForFunction(()=>/Story 2, Class: Steps 1–3/.test(document.getElementById('notice').textContent));

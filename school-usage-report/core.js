@@ -22,7 +22,7 @@
     { id: 'prize', label: 'Prize Store', kind: 'count' },
     { id: 'daily', label: 'Daily Points', kind: 'count', teacherPosted: true },
     { id: 'points', label: 'Teacher Points', kind: 'count', teacherPosted: true },
-    { id: 'pointer', label: 'Class Pointer lessons', kind: 'count', teacherPosted: true, classLevel: true },
+    { id: 'pointer', label: 'Class Pointer opened', kind: 'count', teacherPosted: true, classLevel: true },
     /* From the usage log (usage-log.js, database node b3UsageLog: who / when / which class only). Opens by a teacher or a student
        count for the class; they never make a boy "active". Games are a student action and are counted per boy. */
     { id: 'activities', label: 'Class Activities opens', kind: 'count', teacherPosted: true, classLevel: true },
@@ -57,21 +57,24 @@
      Anything that cannot be matched is left out: it never counts for every teacher of the class.
      input: teachers [{id, uid?, email?, classIds}], classes [{id, teacherIds:[uid]}], people? [{id, uid, name}] (staffPeople).
      Returns fn(row) -> teacher id, people id, or ''. */
+  /* A sign-in id (or email) saved for two different people says nothing about which of them it was: it is matched to neither, never to the last one. */
   function teacherMatcher(teachers, classes, people) {
-    var staff = {};
-    (people || []).forEach(function (p) { if (p && p.uid) staff[p.uid] = p.id; });
+    var staff = {}, twice = {};
+    var put = function (map, key, id) { if (Object.prototype.hasOwnProperty.call(map, key) && map[key] !== id) twice[key] = 1; else map[key] = id; };
+    (people || []).forEach(function (p) { if (p && p.uid) put(staff, p.uid, p.id); });
     var classMap = {}, byUid = {}, byEmail = {};
     (classes || []).forEach(function (c) { classMap[c.id] = setOf(c.teacherIds); });
     var assigned = {};
     (teachers || []).forEach(function (t) {
       assigned[t.id] = setOf((t.classIds || []).filter(function (c) { return classMap[c]; }));
-      if (t.uid) byUid[t.uid] = t.id;
-      if (t.email) byEmail[String(t.email).trim().toLowerCase()] = t.id;
+      if (t.uid) put(byUid, t.uid, t.id);
+      if (t.email) put(byEmail, String(t.email).trim().toLowerCase(), t.id);
     });
     return function (r) {
       r = obj(r);
       if (!isTeacherRow(r) || !classMap[r.classId]) return '';
       var id = '';
+      if (twice[r.teacherUid || String(r.teacherEmail || '').trim().toLowerCase()]) return '';
       if (r.teacherUid) {
         id = classMap[r.classId][r.teacherUid] ? byUid[r.teacherUid] || '' : '';
         if (!(id && assigned[id] && assigned[id][r.classId])) return staff[r.teacherUid] || '';
@@ -249,8 +252,8 @@
     (input.classes || []).forEach(function (c) { classMap[c.id] = c; });
     return inRange(input.rows, b).filter(function (r) { return r.tool === 'pointer' && classMap[r.classId]; }).map(function (r) {
       var c = classMap[r.classId], l = r.lesson || {}, tid = whoDid ? whoDid(r) : '';
-      return { classId: r.classId, className: c.name, teacher: (c.teacherNames || []).join(', '), taughtBy: tid ? (tName[tid] || tid) : '', when: r.when, minutes: l.minutes == null ? null : l.minutes,
-        joined: l.joined == null ? null : l.joined, features: l.features ? l.features.map(function (code) { return FEATURE_BY_CODE[code].label; }) : null, detailed: !!l.ended };
+      return { classId: r.classId, className: c.name, teacher: (c.teacherNames || []).join(', '), taughtBy: tid ? (tName[tid] || tid) : '', taughtById: tid || '', when: r.when, minutes: l.minutes == null ? null : l.minutes,
+        joined: l.joined == null ? null : l.joined, kind: joinedKind(l), features: l.features ? l.features.map(function (code) { return FEATURE_BY_CODE[code].label; }) : null, detailed: !!l.ended };
     }).sort(function (a, b2) { return b2.when - a.when; });
   }
   function gameBreakdown(input) {
@@ -401,16 +404,20 @@
               people? (staffPeople), range, compare? ({from,to} ms: the same span one week earlier) }
      Someone who is not a teacher of this school's classes but taught a lesson here (a cover, the owner, a principal) is added to the teachers.
      Each lesson counts for the class. It counts for a teacher only when it can be matched to that one teacher (teacherMatcher);
-     a lesson that cannot be matched still counts for the class and the total, under "teacher not recorded". No student names. */
+     a lesson that cannot be matched still counts for the class and the total, under "teacher not recorded". No student names.
+     Opening Class Pointer is not proof of a lesson, so "lessons" (every time it was opened) is split by the end record of each one:
+     withBoys = at least one boy joined, noBoys = it says 0 boys joined, notKnown = no end record or no number of boys. The three always
+     add up to lessons. minutes is the sum of the timed ones only, and timed says how many of them that is. */
+  function joinedKind(l) { var n = l ? l.joined : null; return typeof n !== 'number' || !isFinite(n) ? 'notKnown' : n > 0 ? 'withBoys' : 'noBoys'; }
   function pointerUsage(input) {
     var b = bounds(input.range), whoDid = teacherMatcher(input.teachers, input.classes, input.people), teacherName = staffNames(input.teachers, input.people);
     var per = {};
-    (input.classes || []).forEach(function (c) { per[c.id] = { lessons: 0, minutes: 0, byTeacher: {}, unmatched: 0, prev: 0 }; });
+    (input.classes || []).forEach(function (c) { per[c.id] = { lessons: 0, withBoys: 0, noBoys: 0, notKnown: 0, minutes: 0, timed: 0, byTeacher: {}, unmatched: 0, prev: 0 }; });
     var lessonsBy = {};
     inRange(input.rows || [], b).forEach(function (r) {
       var pc = per[r.classId]; if (!pc || r.tool !== 'pointer') return;
-      pc.lessons++;
-      if (r.lesson && typeof r.lesson.minutes === 'number') pc.minutes += r.lesson.minutes;
+      pc.lessons++; pc[joinedKind(r.lesson)]++;
+      if (r.lesson && typeof r.lesson.minutes === 'number') { pc.minutes += r.lesson.minutes; pc.timed++; }
       var tid = whoDid(r);
       if (tid) { pc.byTeacher[tid] = (pc.byTeacher[tid] || 0) + 1; lessonsBy[tid] = (lessonsBy[tid] || 0) + 1; } else pc.unmatched++;
     });
@@ -421,7 +428,7 @@
       var sid = c.schoolId || '_none', sch = schools[sid] || (schools[sid] = { id: sid, name: c.schoolName || 'No school set', grades: {} });
       var g = c.grade || gradeOf(c), gr = sch.grades[g] || (sch.grades[g] = { grade: g, classes: [] });
       var pc = per[c.id];
-      var card = { id: c.id, name: c.name, grade: g, schoolName: sch.name, teachers: (c.teacherNames || []).slice(), lessons: pc.lessons, minutes: pc.minutes, unmatched: pc.unmatched,
+      var card = { id: c.id, name: c.name, grade: g, schoolName: sch.name, teachers: (c.teacherNames || []).slice(), lessons: pc.lessons, withBoys: pc.withBoys, noBoys: pc.noBoys, notKnown: pc.notKnown, minutes: pc.minutes, timed: pc.timed, unmatched: pc.unmatched,
         taughtBy: Object.keys(pc.byTeacher).map(function (id) { return { id: id, name: teacherName[id] || id, count: pc.byTeacher[id] }; }).sort(function (x, y) { return y.count - x.count || x.name.localeCompare(y.name); }),
         prevLessons: cmp ? pc.prev : null, change: cmp ? pc.lessons - pc.prev : null };
       gr.classes.push(card); list.push(card);
@@ -439,11 +446,12 @@
     var listed = {}; teachers.forEach(function (t) { listed[t.id] = 1; });
     Object.keys(lessonsBy).forEach(function (id) { if (!listed[id]) teachers.push({ id: id, name: teacherName[id] || id, lessons: lessonsBy[id], classNames: [] }); });
     teachers.sort(function (x, y) { return y.lessons - x.lessons || x.name.localeCompare(y.name); });
-    var lessons = list.reduce(function (n, c) { return n + c.lessons; }, 0);
+    var total = function (k) { return list.reduce(function (n, c) { return n + c[k]; }, 0); }, lessons = total('lessons');
     return {
       schools: schoolList, classes: list, teachers: teachers,
       used: teachers.filter(function (t) { return t.lessons > 0; }), notUsed: teachers.filter(function (t) { return !t.lessons; }).sort(function (x, y) { return x.name.localeCompare(y.name); }),
-      summary: { teachersUsed: teachers.filter(function (t) { return t.lessons > 0; }).length, teachersTotal: teachers.length, lessons: lessons,
+      summary: { teachersUsed: teachers.filter(function (t) { return t.lessons > 0; }).length, teachersTotal: teachers.length, lessons: lessons, withBoys: total('withBoys'), noBoys: total('noBoys'), notKnown: total('notKnown'), minutes: total('minutes'), timed: total('timed'),
+        classesJoined: list.filter(function (c) { return c.withBoys > 0; }).length,
         classesWith: list.filter(function (c) { return c.lessons > 0; }).length, classesTotal: list.length,
         unmatched: list.reduce(function (n, c) { return n + c.unmatched; }, 0), prevLessons: cmp ? list.reduce(function (n, c) { return n + c.prevLessons; }, 0) : null }
     };
@@ -460,12 +468,12 @@
   function pointerCsv(p) {
     var lines = [];
     p.schools.forEach(function (s) { s.grades.forEach(function (g) { g.classes.forEach(function (c) {
-      lines.push([s.name, g.grade, c.name, c.teachers.join('; '), c.lessons, c.minutes || '', c.taughtBy.map(function (t) { return t.name + ' (' + t.count + ')'; }).join('; '), c.unmatched || '']);
+      lines.push([s.name, g.grade, c.name, c.teachers.join('; '), c.lessons, c.withBoys, c.noBoys, c.notKnown, c.timed ? c.minutes : '', c.timed, c.taughtBy.map(function (t) { return t.name + ' (' + t.count + ')'; }).join('; '), c.unmatched || '']);
     }); }); });
     lines.push([]);
-    lines.push(['Teacher', 'Class Pointer lessons', 'Classes']);
+    lines.push(['Teacher', 'Class Pointer opened', 'Classes']);
     p.teachers.forEach(function (t) { lines.push([t.name, t.lessons, t.classNames.join('; ')]); });
-    return toCsv(['School', 'Grade', 'Class', 'Teacher(s)', 'Class Pointer lessons', 'Minutes', 'Taught by', 'Teacher not recorded'], lines);
+    return toCsv(['School', 'Grade', 'Class', 'Teacher(s)', 'Class Pointer opened', 'With boys', 'No boys joined', 'Not known', 'Minutes recorded', 'Times with a length', 'Opened by', 'Teacher not recorded'], lines);
   }
 
   /* ---------- Usage tab: cards, top numbers, tool ranking, one class's side panel ---------- */
@@ -710,7 +718,7 @@
     return toCsv(h, list.map(function (s) { return [s.schoolName, s.className, s.name, s.activities, s.toolNames.join('; '), s.lastActive ? new Date(s.lastActive).toISOString().slice(0, 10) : 'Never']; }));
   }
 
-  return { RECORDING: RECORDING, coverage: coverage, classStudents: classStudents, pointerUsage: pointerUsage, pointerStatus: pointerStatus, filterPointer: filterPointer, pointerCsv: pointerCsv,
+  return { joinedKind: joinedKind, RECORDING: RECORDING, coverage: coverage, classStudents: classStudents, pointerUsage: pointerUsage, pointerStatus: pointerStatus, filterPointer: filterPointer, pointerCsv: pointerCsv,
     TOOLS: TOOLS, TOOL_BY_ID: TOOL_BY_ID, RULES: RULES, SCORED: SCORED, isStudentTool: isStudentTool, periodRange: periodRange, gradeOf: gradeOf, gradeOrder: gradeOrder,
     classStatus: classStatus, usageSummary: usageSummary, compareRange: compareRange, filterClasses: filterClasses, toolGroups: toolGroups, toolClasses: toolClasses,
     TOOL_GROUPS: TOOL_GROUPS, isTeacherRow: isTeacherRow, teacherMatcher: teacherMatcher, staffPeople: staffPeople, staffFromSignIns: staffFromSignIns, toolRanking: toolRanking, classDetail: classDetail, allUsageClasses: allUsageClasses,

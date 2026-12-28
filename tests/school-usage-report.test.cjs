@@ -418,7 +418,7 @@ test('Class Pointer tab: teachers who used it (x / all), lessons, classes with a
   assert.equal(C.filterPointer(p.classes, '').length, 3);
   assert.equal(k1.prevLessons, 1, 'one lesson in the same days last week');
   const csv = C.pointerCsv(p);
-  assert.match(csv, /Class Pointer lessons/); assert.match(csv, /Rabbi A \(2\)/);
+  assert.match(csv, /Class Pointer opened/); assert.match(csv, /Rabbi A \(2\)/);
   // The lesson list names the teacher who taught it, or nothing when the lesson cannot be matched.
   const list = C.lessonList({ rows, classes: cls, teachers, range: C.periodRange('week', NOW) });
   assert.deepEqual(list.filter(l => l.classId === 'k2').map(l => l.taughtBy).sort(), ['', 'Rabbi B']);
@@ -480,4 +480,26 @@ test('the principal page reads the sign-in ids from his own invitation only', ()
   const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'school-usage-report', 'index.html'), 'utf8');
   assert.match(html, /get\(WSP\+'\/teacherInvites\/'\+inviteId\+'\/staffSignIns'\)/);
   assert.match(html, /staffPeople=U\.staffFromSignIns\(signIns,/);
+});
+
+/* ---------- Opened is not the same as taught (issue 347, Dec 27) ---------- */
+test('30 min with 8 boys, 1 min with 0 boys, one with no end: 3 opened, 1 with boys, 1 with none, 1 not known, 31 minutes from 2 of 3', () => {
+  const at = day(1), events = {
+    a: { tool: 'class-pointer', by: 'uA', at, s: 'L1' }, a2: { tool: 'class-pointer-end', by: 'uA', at: at + 30 * 60000, st: at, s: 'L1', n: 8, f: 'wb' },
+    b: { tool: 'class-pointer', by: 'uA', at: at + 40 * 60000, s: 'L2' }, b2: { tool: 'class-pointer-end', by: 'uA', at: at + 41 * 60000, st: at + 40 * 60000, s: 'L2', n: 0, f: '' },
+    c: { tool: 'class-pointer', by: 'uA', at: at + 50 * 60000, s: 'L3' } };
+  const rows = C.prepare(C.usageLogRows({ classId: 'k1', className: 'B3 ET', studentIds: [], events }));
+  const input = { rows, classes: [{ id: 'k1', name: 'B3 ET', teacherIds: ['uA'] }], teachers: [{ id: 'tA', name: 'Rabbi A', uid: 'uA', classIds: ['k1'] }], range: C.periodRange('week', NOW) };
+  const p = C.pointerUsage(input), pick = o => [o.lessons, o.withBoys, o.noBoys, o.notKnown, o.minutes, o.timed];
+  assert.deepEqual(pick(p.summary), [3, 1, 1, 1, 31, 2]);
+  assert.deepEqual(pick(p.classes[0]), [3, 1, 1, 1, 31, 2]);
+  assert.deepEqual([p.summary.classesWith, p.summary.classesJoined], [1, 1]);
+  assert.deepEqual(C.lessonList(input).map(l => l.kind), ['notKnown', 'noBoys', 'withBoys']);
+});
+test('a missing number of boys is not known, never zero; the three kinds always add up to opened', () => {
+  assert.deepEqual([undefined, null, {}, { joined: null }, { joined: 0 }, { joined: 3 }, { joined: NaN }].map(C.joinedKind), ['notKnown', 'notKnown', 'notKnown', 'notKnown', 'noBoys', 'withBoys', 'notKnown']);
+  const rows = C.prepare([null, 0, 4, 2].map((joined, i) => row('', 'k1', 'pointer', day(1) + i, { byTeacher: true, lesson: { minutes: null, joined } })));
+  const s = C.pointerUsage({ rows, classes: [{ id: 'k1', name: 'B3 ET' }], teachers: [], range: C.periodRange('week', NOW) }).summary;
+  assert.equal(s.withBoys + s.noBoys + s.notKnown, s.lessons);
+  assert.deepEqual([s.minutes, s.timed], [0, 0]);
 });

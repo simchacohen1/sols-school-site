@@ -63,7 +63,7 @@ test('class usage: search, grade, status filters and sorting drive both the tabl
 test('Class Pointer: who used it and who did not; names of those who did not only when asked', () => {
   const d = base({ rows: [lesson('am', NOW - DAY, 'u1', { minutes: 30, joined: 5, features: ['po'], ended: true })] });
   const used = show(d, { page: 'teaching' }), not = show(d, { page: 'teaching', teacherList: 'not' });
-  const side = h => h.slice(h.indexOf('id="teacherList"'), h.indexOf('View lesson history'));
+  const side = h => h.slice(h.indexOf('id="teacherList"'), h.indexOf('View Class Pointer history'));
   assert.match(side(used.html), /Rabbi One/); assert.doesNotMatch(side(used.html), /Rabbi Two/);
   assert.match(side(not.html), /Rabbi Two/); assert.doesNotMatch(side(not.html), /Rabbi One/);
 });
@@ -124,7 +124,46 @@ test('no teachers linked to a principal: "Not enough data", never "0 / 0"', () =
   assert.match(card(show(d).html, 'stTeachers'), /Not enough data/);
   assert.match(card(show(d, { page: 'teaching' }).html, 'stCpTeachers'), /Not enough data/);
   assert.doesNotMatch(text(show(d).html), /0 of 0/);
-  assert.doesNotMatch(text(show(d, { page: 'teaching' }).html), /No lessons in this period/, 'there was a lesson, only its teacher is unknown');
+  assert.doesNotMatch(text(show(d, { page: 'teaching' }).html), /Not opened in this period/, 'there was a lesson, only its teacher is unknown');
   assert.match(card(show(d).html, 'stLessons'), /1/);
   assert.ok(P.model(d).notes.some(n => /No teachers are linked/.test(n)));
+});
+
+test('Class Pointer page: opened, with boys, no boys and not known are apart, and minutes say how many times they come from', () => {
+  const rows = [lesson('am', NOW - DAY, 'u1', { minutes: 30, joined: 8, features: [], ended: true }), lesson('am', NOW - DAY + 9, 'u1', { minutes: 1, joined: 0, features: [], ended: true }), lesson('am', NOW - DAY + 99, 'u1'), lesson('b3', NOW - DAY, 'u2')];
+  const d = base({ rows }), v = show(d, { page: 'teaching' });
+  assert.match(card(v.html, 'stLessons'), /Class Pointer opened .*4 1 with boys · 1 no boys · 2 not known/);
+  assert.match(card(v.html, 'stWith'), /Classes where boys joined .*1 \/ 3 Opened in 2 classes/);
+  assert.match(text(v.html), /31 min \(2 of 3 timed\)/);
+  assert.match(text(v.html), /Length not recorded/);
+  const am = v.csv.lines.find(l => l[0] === 'B5 ET Morning'), H = v.csv.header, at = h => am[H.indexOf(h)];
+  assert.deepEqual(['Opened', 'With boys', 'No boys joined', 'Not known', 'Minutes recorded', 'Times with a length', 'Status'].map(at), [3, 1, 1, 1, 31, 2, 'Boys joined']);
+  assert.doesNotMatch(v.html, /<th[^>]*>(<button[^>]*>)?Status/, 'Status is only in the CSV: with it the table scrolled sideways');
+  assert.match(v.html, /<span class="muted">Not known<\/span>/, 'a class with only unknown times does not say 0');
+  const st = id => v.csv.lines.find(l => l[0] === id).at(-1);
+  assert.equal(st('B3 ET'), 'Not known'); assert.equal(st('B5 ET Afternoon'), 'Not opened');
+  const names = s => show(d, { page: 'teaching', status: s }).csv.lines.map(l => l[0]);
+  assert.deepEqual([names('joined'), names('nojoined'), names('nolessons')], [['B5 ET Morning'], ['B3 ET'], ['B5 ET Afternoon']]);
+});
+test('a time with nobody recorded is never listed under a teacher assigned to that class, by the filter or by typing his name', () => {
+  const d = base({ rows: [lesson('am', NOW - DAY, 'u1'), lesson('am', NOW - DAY + 9, 'uStranger'), lesson('am', NOW - DAY + 99, '')] }), n = s => show(d, Object.assign({ page: 'activity' }, s)).csv.lines.length;
+  assert.deepEqual([n({}), n({ activityTeacher: 't1' }), n({ query: 'Rabbi One' }), n({ activityTeacher: 'none' })], [3, 1, 1, 2]);
+  assert.match(show(base({ rows: [] }), { page: 'activity', activityTeacher: 't1' }).html, /<option value="t1" selected>Rabbi One/, 'the filter still shows whose times these are when he has none');
+});
+test('from a teacher to his own times, and by whether boys joined', () => {
+  const rows = [lesson('am', NOW - DAY, 'u1', { minutes: 30, joined: 8, ended: true }), lesson('am', NOW - DAY + 9, 'u1', { minutes: 1, joined: 0, ended: true }), lesson('b3', NOW - DAY, 'u2')], d = base({ rows });
+  assert.match(show(d, { page: 'teaching' }).html, /data-arg="\{&quot;page&quot;:&quot;activity&quot;,&quot;activityTab&quot;:&quot;lessons&quot;,&quot;activityTeacher&quot;:&quot;t1&quot;\}"/);
+  const n = s => show(d, Object.assign({ page: 'activity' }, s)).csv.lines.length;
+  assert.deepEqual([n({ activityTeacher: 't1' }), n({ activityKind: 'withBoys' }), n({ activityKind: 'noBoys' }), n({ activityKind: 'notKnown' }), n({ activityKind: 'withBoys', activityClass: 'b3' })], [2, 1, 1, 1, 0]);
+  assert.match(text(show(d, { page: 'activity', activityKind: 'notKnown' }).html), /Not known/);
+});
+test('Class Pointer teachers: "No named use" is never said as "did not", and tells unrecorded, known empty and unread apart', () => {
+  const side = x => { const h = show(base(x), { page: 'teaching', teacherList: 'not' }).html; return text(h.slice(h.indexOf('aria-label="Teachers"'), h.indexOf('View Class Pointer history'))); };
+  const unnamed = side({ rows: [lesson('am', NOW - DAY, 'u1'), lesson('b3', NOW - DAY, 'nobody')] });
+  assert.match(unnamed, /No named use · 1/); assert.match(unnamed, /Not sure: 1 time had no teacher recorded, so one of these may have opened it\./); assert.match(unnamed, /Rabbi Two/);
+  const empty = side({ rows: [lesson('am', NOW - DAY, 'u1')] });
+  assert.match(empty, /Nothing is recorded in their name in this period\./); assert.doesNotMatch(empty, /Not sure/);
+  const unread = side({ failed: { b3: { log: true } } });
+  assert.match(unread, /Not enough data/); assert.doesNotMatch(unread, /No named use ·|Nothing is recorded|Rabbi Two/);
+  for (const t of [unnamed, empty, unread]) assert.doesNotMatch(t, /did not/i);
 });

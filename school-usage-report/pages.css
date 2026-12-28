@@ -50,7 +50,7 @@ body.embed .top{display:none}
 .stat-icon{flex:none;border-radius:6px;background:#eef4ff;color:var(--blue);height:22px;width:22px;display:grid;place-items:center;font-size:14px}
 .statvalue{font-size:25px;font-weight:780;letter-spacing:-.7px;line-height:1.2}.statvalue small{font-size:15px;letter-spacing:0;color:#75859a;font-weight:550}
 .statvalue.none{font-size:16px;letter-spacing:0;color:var(--amber);line-height:30px;font-weight:700}
-.stathint{font-size:12px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stathint{font-size:12px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#stLessons .stathint,#stClassLessons .stathint{white-space:normal}
 .good{color:var(--green)}.warn{color:var(--amber)}.muted{color:#6b7c90}.small{font-size:12px;padding:6px 0}.ned{color:var(--amber);font-weight:650;font-size:12px;white-space:nowrap}
 .track{height:7px;background:#e6edf4;border-radius:10px;overflow:hidden;min-width:0}.track>i{display:block;height:100%;border-radius:10px;background:var(--blue)}
 .track.green>i{background:#29a080}.track.amber>i{background:#e5ad4b}.track.learning>i{background:#22a889}.track.rewards>i{background:#8a69d2}
@@ -121,7 +121,7 @@ tr.clickrow{cursor:pointer}tr.clickrow:hover td{background:#f5f9ff}
 .notes{margin:0;padding-left:18px}.notes li{margin-bottom:9px}
 .toast{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);background:#193b64;color:#fff;padding:7px 16px;border-radius:8px;font-weight:650;z-index:50}.toast[hidden]{display:none}
 @media(max-width:1180px){#app{grid-template-columns:174px minmax(0,1fr)}.sidebar{padding-inline:8px}.nav button{font-size:13px;gap:7px;padding:9px 7px}.main{padding-inline:14px}.two{grid-template-columns:minmax(0,1fr) 240px}.clip{max-width:150px}th,td{padding-inline:8px}.activitycell .track{width:44px}.stathead{font-size:11px}#status{display:none}}
-#table-teaching td:first-child .rowbtn{white-space:normal}#table-teaching td:first-child{min-width:104px;white-space:normal}
+#table-teaching td:first-child .rowbtn{white-space:normal}#table-teaching td:first-child{min-width:104px}#table-teaching td{white-space:normal}#table-teaching .clip{overflow-wrap:anywhere;min-width:84px}
 @media(max-height:830px){.main{gap:8px;padding-top:10px}#panel{gap:8px}.overviewgrid{gap:10px}.stat{padding:6px 14px}.statvalue{font-size:22px}.stat-icon{height:20px;width:20px}.cardhead{padding-block:5px 4px}.overviewgrid .cardhead p{line-height:1.2}.graderow{flex-basis:23px}.gradehead{padding-block:3px}.actionrow{flex-basis:38px}.actioncopy span{line-height:1.2}.attention{padding-bottom:3px}.toolscard .cardhead p{display:none}.toolitem{line-height:1.45}.toolgrid{padding-bottom:6px}}
 @media(max-height:730px){.pagetitle p{display:none}.pagetitle h1{font-size:19px}.top{min-height:44px;padding-block:3px}.main{padding-top:8px;gap:7px}#panel{gap:7px}.stat{padding:5px 12px}.statvalue{font-size:20px}.stat-icon{height:18px;width:18px;font-size:12px}.cardhead{padding-block:6px 4px}.cardhead p{display:none}.actionrow{flex-basis:36px}.actioncopy span{line-height:1.15}}
 @media(max-height:680px){.actioncopy span{display:none}.actioncopy strong{font-size:12px;line-height:1.1}.actionrow{flex-basis:28px;padding-block:1px}.attention{padding-bottom:0}.actiondot{width:22px;height:22px;font-size:13px}.graderow{flex-basis:20px}.toolgroup .track{display:none}.toolitem{line-height:1.35}}

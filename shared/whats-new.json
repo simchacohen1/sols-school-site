@@ -9,6 +9,7 @@
           "title": "For every class",
           "icon": "🎓",
           "items": [
+            "Principals: reports count Class Pointer only for the teacher who opened it, show how often boys joined, and say “Not known” when something could not be read.",
             "Chazara: on the class report, Choose pesukim your class learned. Every boy's list fills in by itself. Pressing Next saves his place, and you see each session's date and pesukim.",
             "Chazara: boys now get 3 points for every full minute they review aloud (5 minutes = 15 points), up to 20 minutes a day. Points already earned stay as they were.",
             "Yiddish Story 2: the words a boy knows are now colored in the story, as in Story 1. Green is learned, orange is practicing, blue is new in this step. Words he learned in Story 1 are green too.",

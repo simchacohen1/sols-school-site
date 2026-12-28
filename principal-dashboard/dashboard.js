@@ -12,7 +12,9 @@
   /* "Me" in Owner Admin is the owner himself: show his real name (school-scope.js). */
   var teacherName = function (id, name) { var S = typeof window !== 'undefined' && window.B3SchoolScope; return S && S.teacherDisplayName ? S.teacherDisplayName(id, name) : String(name || id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]; }); };
-  var NOT_ENOUGH = 'Not enough data yet';
+  var NOT_ENOUGH = 'Not enough data yet', NOT_KNOWN = 'Not known';
+  /* A number to show. unread = part of it could not be read: what was found is "at least" (3+), and nothing found is not known, never 0. */
+  function val(n, unread, covered) { return unread ? (n ? '<span title="At least ' + n + ': some classes could not be read">' + n + '+</span>' : '<span class="pd-meta">' + NOT_KNOWN + '</span>') : covered === false ? '—' : (n || 0); }
   var fmtDay = function (t) { return t ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'never'; };
   var ago = function (t, now) { if (!t) return 'never used'; var d = Math.floor(((now || Date.now()) - t) / 86400000); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; };
 
@@ -100,22 +102,39 @@
     function save() { if (readOnly) return; try { localStorage.setItem(KEY, JSON.stringify(C.layoutToSave(layout))); } catch (e) { /* storage blocked: the layout lasts for this visit */ } }
     var get = function (p) { return db.ref(p).once('value').then(function (s) { return s.val(); }, function () { return undefined; }); };
 
+    /* Whose sign-in is whose: ids saved on the principal's OWN invitation (staffSignIns, principal-scope.js), the same place the School usage
+       report reads. No other staff record is read. In view-as it is the viewed principal's invitation. */
+    function staffSignIns() {
+      var S = window.B3SchoolScope, sup = obj(access.supervisedTeachers), viewId = '';
+      try { viewId = readOnly && o.preview ? new URLSearchParams(String(o.preview).replace(/^\?/, '')).get('previewTeacher') || '' : ''; } catch (e) { viewId = ''; }
+      /* A preview id is an invitation, or a sign-in id when no invitation is claimed: then his invitation is found by his email, as when he signs in himself. */
+      var ownId = readOnly ? (viewId ? get(WSP + '/teachers/' + viewId).then(function (r) { return obj(r).inviteId || (obj(r).email && S && S.inviteKey ? S.inviteKey(r.email) : viewId); }) : Promise.resolve('')) : get(WSP + '/teachers/' + user.uid).then(function (r) { return obj(r).inviteId || (S && S.inviteKey ? S.inviteKey(user.email) : ''); });
+      return ownId.then(function (inviteId) {
+        if (!inviteId) return { ids: {}, unread: true, nameOf: function () { return ''; } };
+        return get(WSP + '/teacherInvites/' + inviteId + '/staffSignIns').then(function (v) {
+          var ownerId = S && S.OWNER_EMAIL ? S.inviteKey(S.OWNER_EMAIL) : '';
+          return { ids: obj(v), unread: !Object.keys(obj(v)).length, nameOf: function (id) { return sup[id] ? teacherName(id, sup[id].name) : id === ownerId ? S.OWNER_NAME : id === inviteId ? (readOnly ? 'The principal' : String(user.displayName || user.email || 'The principal')) : ''; } };
+        });
+      });
+    }
+
     /* ---------- Load: only what the cards need (usage log, quizzes, class lists). Boys' own data loads only when asked. ---------- */
     function loadLight() {
       var cids = (access.classIds || []).filter(function (id) { return id && id !== '*'; });
       var teachers = Object.keys(obj(access.supervisedTeachers)).map(function (id) {
-        var t = access.supervisedTeachers[id]; return { id: id, name: teacherName(id, t.name), classIds: Object.keys(obj(t.classIds)).filter(function (c) { return t.classIds[c] === true && cids.indexOf(c) !== -1; }) };
+        var t = access.supervisedTeachers[id]; return { id: id, uid: '', name: teacherName(id, t.name), classIds: Object.keys(obj(t.classIds)).filter(function (c) { return t.classIds[c] === true && cids.indexOf(c) !== -1; }) };
       });
-      var out = { classes: [], teachers: teachers, events: [], quizzes: [], completions: [], logSince: 0, notes: [] };
-      var logUnreadable = false, queue = cids.slice(), done = 0;
+      var out = { classes: [], teachers: teachers, people: [], events: [], quizzes: [], completions: [], logSince: 0, notes: [] };
+      var queue = cids.slice(), done = 0;
       function one(id) {
         var legacy = LEGACY.indexOf(id) !== -1, qroot = legacy ? 'b3Quiz' : 'b3Quiz/classes/' + id;
         return Promise.all([get(WSP + '/classes/' + id), get('b3UsageLog/' + WS + '/' + id), get(qroot + '/launches'), get(qroot + '/completions')]).then(function (r) {
-          var rec = r[0]; if (!rec || rec.active === false) return;
+          /* undefined = the read failed; null = read, and there is nothing. The class stays in the list either way, with what is not known marked. */
+          var src = { roster: r[0] !== undefined, log: r[1] !== undefined, quizzes: r[2] !== undefined, completions: r[3] !== undefined };
+          var rec = src.roster ? r[0] : {}; if (!rec || rec.active === false) return;
           var members = obj(rec.members), ids = Object.keys(members).filter(function (m) { return /^[A-Za-z0-9_-]{1,100}$/.test(m) && (!members[m] || members[m].active !== false); });
           var set = {}; ids.forEach(function (m) { set[m] = 1; });
-          out.classes.push({ id: id, name: String(rec.name || id.toUpperCase()), grade: rec.grade, studentIds: ids, members: members, teacherNames: teachers.filter(function (t) { return t.classIds.indexOf(id) !== -1; }).map(function (t) { return t.name; }) });
-          if (r[1] === undefined) logUnreadable = true;
+          out.classes.push({ id: id, src: src, name: String(rec.name || id.toUpperCase()), grade: rec.grade, teacherIds: Object.keys(obj(rec.teacherIds)).filter(function (u) { return rec.teacherIds[u] === true; }), studentIds: ids, members: members, teacherNames: teachers.filter(function (t) { return t.classIds.indexOf(id) !== -1; }).map(function (t) { return t.name; }) });
           Object.keys(obj(r[1])).forEach(function (k) {
             var e = obj(r[1][k]), at = Number(e.at); if (!(at > 0)) return;
             var tool = e.tool === 'class-pointer' ? 'pointer' : e.tool === 'class-activities' ? 'activities' : e.tool === 'game' ? 'games' : ''; if (!tool) return;
@@ -134,21 +153,34 @@
           Object.keys(obj(r[3])).forEach(function (lid) { Object.keys(obj(r[3][lid])).forEach(function (sid) { var c = obj(r[3][lid][sid]), w = Number(c.completedAt) || 0; if (w) out.completions.push({ classId: id, sid: sid, when: w }); }); });
         });
       }
-      return Promise.all([0, 1, 2].map(function () {
-        return (function next() { if (!queue.length) return Promise.resolve(); var id = queue.shift(); return one(id).catch(function (e) { out.notes.push('Could not load a class.'); }).then(function () { done++; loadingMsg = 'Loaded ' + done + ' of ' + cids.length + ' classes…'; paintStatus(); return next(); }); })();
-      })).then(function () {
-        if (logUnreadable) out.notes.push('The usage log could not be read, so Class Pointer, Class Activities and games are not counted.');
+      /* A class that broke half way: nothing of it is counted, and all of it is not known. */
+      function unreadClass(id) {
+        ['events', 'quizzes', 'completions'].forEach(function (k) { out[k] = out[k].filter(function (x) { return x.classId !== id; }); });
+        out.classes = out.classes.filter(function (c) { return c.id !== id; });
+        out.classes.push({ id: id, src: { roster: false, log: false, quizzes: false, completions: false }, name: id.toUpperCase(), teacherIds: [], studentIds: [], members: {}, teacherNames: teachers.filter(function (t) { return t.classIds.indexOf(id) !== -1; }).map(function (t) { return t.name; }) });
+      }
+      return Promise.all([loadScript(USAGE_CORE), staffSignIns()]).then(function (x) {
+        if (!window.SchoolUsageCore) throw new Error('part of the page did not load. Please refresh.');
+        out.people = window.SchoolUsageCore.staffFromSignIns(x[1].ids, x[1].nameOf);
+        teachers.forEach(function (t) { t.uid = typeof x[1].ids[t.id] === 'string' ? x[1].ids[t.id] : ''; });
+        if (x[1].unread) out.notes.push('The teachers\' sign-ins are not linked to this page yet, so it cannot say who used each tool.');
+        var byUid = {}; out.people.forEach(function (p) { (byUid[p.uid] = byUid[p.uid] || []).push(p.name); });
+        Object.keys(byUid).forEach(function (u) { if (byUid[u].length > 1) out.notes.push('One sign-in is linked to ' + byUid[u].join(' and ') + ', so what it did is not counted for either.'); });
+      }).then(function () { return Promise.all([0, 1, 2].map(function () {
+        return (function next() { if (!queue.length) return Promise.resolve(); var id = queue.shift(); return one(id).catch(function () { unreadClass(id); }).then(function () { done++; loadingMsg = 'Loaded ' + done + ' of ' + cids.length + ' classes…'; paintStatus(); return next(); }); })();
+      })); }).then(function () {
         out.classes.sort(function (a, b) { return a.name.localeCompare(b.name); });
         return out;
       });
     }
 
     /* ---------- Boys (loaded when a drill-down needs them) ---------- */
-    var SCRIPTS = ['weekly-quiz/question-types.js', 'student-report/quiz-history.js', 'shorashim/booklet-3rd-grade.js', 'shorashim/chumash-vocab.js', 'activity-history/core.js', 'school-usage-report/core.js'];
-    var scriptsP = null;
+    var SCRIPTS = ['weekly-quiz/question-types.js', 'student-report/quiz-history.js', 'shorashim/booklet-3rd-grade.js', 'shorashim/chumash-vocab.js', 'activity-history/core.js'], USAGE_CORE = 'school-usage-report/core.js?v=20261227-opened2';
+    var scriptsP = null, scriptP = {};
+    function loadScript(src) { return scriptP[src] || (scriptP[src] = new Promise(function (res) { var s = document.createElement('script'); s.src = BASE + src + (src.indexOf('?') < 0 ? '?v=pd1' : ''); s.onload = res; s.onerror = function () { delete scriptP[src]; res(); }; document.head.appendChild(s); })); }
     function loadScripts() {
       if (scriptsP) return scriptsP;
-      scriptsP = SCRIPTS.reduce(function (p, src) { return p.then(function () { return new Promise(function (res) { var s = document.createElement('script'); s.src = BASE + src + '?v=pd1'; s.onload = res; s.onerror = res; document.head.appendChild(s); }); }); }, Promise.resolve());
+      scriptsP = SCRIPTS.concat(USAGE_CORE).reduce(function (p, src) { return p.then(function () { return loadScript(src); }); }, Promise.resolve());
       return scriptsP;
     }
     function ensureBoys(cids) {
@@ -202,7 +234,22 @@
     var bar = function (pct, cls) { return '<span class="pd-track" aria-hidden="true"><span class="pd-fill ' + (cls || '') + '" style="width:' + Math.max(0, Math.min(100, Math.round(pct))) + '%"></span></span>'; };
     function nameBtn(act, id, label) { return '<button type="button" class="pd-link" data-act="' + act + '" data-id="' + esc(id) + '">' + esc(label) + '</button>'; }
     function noData(extra) { return '<div class="pd-none"><b>' + NOT_ENOUGH + '.</b>' + (extra ? ' ' + esc(extra) : '') + '</div>'; }
-    function logNote(r) { return r.logSince ? 'Class Pointer, Class Activities and games are counted from ' + fmtDay(r.logSince) + ' (when the usage log started).' : 'The usage log has no records yet.'; }
+    function unreadNames(r, k) { var n = r.unread[k].map(function (c) { return c.name; }); return n.slice(0, 2).join(', ') + (n.length > 2 ? ' and ' + (n.length - 2) + ' more' : ''); }
+    /* What could not be read, for which classes. */
+    function readNote(r) {
+      var part = [['log', 'Class Pointer, Class Activities and games'], ['quizzes', 'quizzes'], ['completions', 'finished quizzes'], ['roster', 'class list']].filter(function (k) { return r.unread[k[0]].length; }).map(function (k) { return k[1] + ' (' + unreadNames(r, k[0]) + ')'; });
+      return part.length ? 'Could not be read: ' + part.join('; ') + '. This is “' + NOT_KNOWN + '”, not zero; 3+ means at least 3. Refresh to try again.' : '';
+    }
+    function rosterNote(r, cids) { var n = r.classes.filter(function (c) { return !c.known.roster && cids.indexOf(c.id) !== -1; }).map(function (c) { return c.name; }); return n.length ? '<div class="pd-none">The boys of ' + esc(n.join(', ')) + ' are not listed: the class list could not be read.</div>' : ''; }
+    function logNote(r) { return !r.logSince && r.unread.log.length ? 'The usage log could not be read (' + unreadNames(r, 'log') + ').' : r.logSince ? 'Class Pointer, Class Activities and games are counted from ' + fmtDay(r.logSince) + ' (when the usage log started).' : 'The usage log has no records yet.'; }
+
+    var NOT_REC = 'Teacher not recorded';
+    /* Someone who taught here but is not on this principal's teacher list has no page of his own, so his name is not a link. */
+    function whoBtn(t) { return t.outside ? esc(t.name) : nameBtn('teacher', t.id, t.name); }
+    function unknownNote(r) {
+      var u = r.unknown, part = [[u.pointer, 'Class Pointer open', 'Class Pointer opens'], [u.activities, 'Class Activities open', 'Class Activities opens'], [u.quiz, 'quiz', 'quizzes']].filter(function (x) { return x[0]; }).map(function (x) { return x[0] + ' ' + x[x[0] === 1 ? 1 : 2]; });
+      return part.length ? 'No teacher recorded for ' + part.join(', ') + ': counted for the class only.' : '';
+    }
 
     /* ---------- Cards ---------- */
     function cardShell(id, title, sub, body, openLabel) { return '<section class="pd-card pd-fit" data-card="' + id + '"><h3>' + esc(title) + '</h3><p class="pd-sub">' + sub + '</p><div class="pd-cbody">' + body + '</div>' + (openLabel ? '<button type="button" class="pd-open" data-act="card-open" data-id="' + id + '">' + esc(openLabel) + ' →</button>' : '') + '</section>'; }
@@ -211,44 +258,45 @@
       if (id === 'activity') {
         if (none) return cardShell(id, 'Teacher activity', '', noData('No teachers are set up for your school yet.'));
         var rows = T.slice().sort(function (a, b) { return b.total - a.total || a.name.localeCompare(b.name); }), mx = Math.max(1, rows[0].total);
-        var show = rows.map(function (t) { return '<div class="pd-row"><span class="nm" title="' + esc(t.name) + '">' + nameBtn('teacher', t.id, t.name) + '</span>' + bar(t.total / mx * 100, t.total ? '' : 'alt') + '<span class="pd-val">' + t.total + '</span></div><div class="pd-meta" style="margin:-4px 0 4px 0">' + (t.total ? t.toolCount + ' tool' + (t.toolCount === 1 ? '' : 's') + ' · ' + t.lessons + ' lesson' + (t.lessons === 1 ? '' : 's') + '/quizzes · ' + (t.joinPct === null ? NOT_ENOUGH.toLowerCase() : t.joinPct + '% of his class took part') : (r.covered ? 'No activity ' + esc(r.range.name) : NOT_ENOUGH.toLowerCase())) + '</div>'; }).join('');
+        var show = rows.map(function (t) { return '<div class="pd-row"><span class="nm" title="' + esc(t.name) + '">' + nameBtn('teacher', t.id, t.name) + '</span>' + bar(t.total / mx * 100, t.total ? '' : 'alt') + '<span class="pd-val">' + (t.active === null ? '—' : val(t.total, t.partial)) + '</span></div><div class="pd-meta" style="margin:-4px 0 4px 0">' + (t.total ? t.toolCount + ' tool' + (t.toolCount === 1 ? '' : 's') + ' · Class Pointer ' + (t.lessons === null ? 'not known' : 'opened ' + val(t.lessons, t.partial) + (t.lessons === 1 && !t.partial ? ' time' : ' times')) + ' · ' + (!t.joinKnown ? 'class part not known' : t.joinPct === null ? NOT_ENOUGH.toLowerCase() : t.joinPct + '% of his class took part') : t.active === null ? NOT_KNOWN + ': ' + esc(t.unreadNames.join(', ')) + ' could not be read' : (r.covered ? (t.unknownInClasses ? 'None in his name; ' + t.unknownInClasses + ' in his classes with no teacher recorded' : 'No recorded activity ' + esc(r.range.name)) : NOT_ENOUGH.toLowerCase())) + '</div>'; }).join('');
         return cardShell(id, 'Teacher activity', 'Teacher actions ' + esc(r.range.name) + ' (' + esc(r.range.text) + ')', show + (false ? '<div class="pd-note">+ ' + (rows.length - 8) + ' more</div>' : ''), 'See every teacher');
       }
       if (id === 'notStarted') {
-        var ns = r.notStarted; if (none) return cardShell(id, 'Not started yet', '', noData());
-        var body = !r.logSince ? noData('The usage log has no records yet.') : ns.length ? '<ul class="pd-list">' + ns.map(function (t) { return '<li><span>' + nameBtn('teacher', t.id, t.name) + '</span><span class="pd-meta">' + (t.last ? 'last used ' + ago(t.last) : 'not used since ' + fmtDay(r.logSince)) + '</span></li>'; }).join('') + '</ul>' + (false ? '<div class="pd-note">+ ' + (ns.length - 8) + ' more</div>' : '') : '<div class="pd-none" style="background:#f0fdf4;border-color:#86efac">Every teacher used it ' + esc(r.range.name) + '. 🎉</div>';
-        return cardShell(id, 'Not started yet', 'Teachers with no activity ' + esc(r.range.name), body, ns.length ? 'See them all' : '');
+        var ns = r.notStarted; if (none) return cardShell(id, 'No named activity', '', noData());
+        var nk = r.notKnown.map(function (t) { return '<li><span>' + nameBtn('teacher', t.id, t.name) + '</span><span class="pd-meta">not known: ' + esc(t.unreadNames.join(', ')) + ' could not be read</span></li>'; }).join('');
+        var body = !r.logSince && !nk ? noData(logNote(r)) : ns.length || nk ? '<ul class="pd-list">' + (r.logSince ? ns : []).map(function (t) { return '<li><span>' + nameBtn('teacher', t.id, t.name) + '</span><span class="pd-meta">' + (t.unknownInClasses ? 'not sure: ' + t.unknownInClasses + ' with no teacher recorded' : t.last ? 'last recorded ' + ago(t.last) : 'none recorded since ' + fmtDay(r.logSince)) + '</span></li>'; }).join('') + nk + '</ul>' + (false ? '<div class="pd-note">+ ' + (ns.length - 8) + ' more</div>' : '') : '<div class="pd-none" style="background:#f0fdf4;border-color:#86efac">Every teacher used it ' + esc(r.range.name) + '. 🎉</div>';
+        return cardShell(id, 'No named activity', 'Nothing recorded in their name ' + esc(r.range.name) + '; may need follow-up', body, ns.length || nk ? 'See them all' : '');
       }
       if (id === 'participation') {
         if (!r.classes.length) return cardShell(id, 'Class participation', '', noData());
         var cl = r.classes.slice().sort(function (a, b) { return (b.pct || 0) - (a.pct || 0) || a.name.localeCompare(b.name); });
-        return cardShell(id, 'Class participation', 'Boys who joined in ' + esc(r.range.name) + ': games, Class Activities or a finished quiz', cl.map(function (c) { return '<div class="pd-row"><span class="nm" title="' + esc(c.name) + '">' + nameBtn('class', c.id, c.name) + '</span>' + (c.pct === null ? '<span class="pd-meta">no boys</span>' : bar(c.pct, 'good')) + '<span class="pd-val">' + (c.pct === null ? '—' : c.pct + '%') + '</span></div>'; }).join('') + (false ? '<div class="pd-note">+ ' + (cl.length - 10) + ' more</div>' : ''), 'See every class');
+        return cardShell(id, 'Class participation', 'Boys who joined in ' + esc(r.range.name) + ': games, Class Activities or a finished quiz', cl.map(function (c) { return '<div class="pd-row"><span class="nm" title="' + esc(c.name) + '">' + nameBtn('class', c.id, c.name) + '</span>' + (!c.known.joined ? '<span class="pd-meta">not known</span>' : c.pct === null ? '<span class="pd-meta">no boys</span>' : bar(c.pct, 'good')) + '<span class="pd-val">' + (c.pct === null ? '—' : c.pct + '%') + '</span></div>'; }).join('') + (false ? '<div class="pd-note">+ ' + (cl.length - 10) + ' more</div>' : ''), 'See every class');
       }
       if (id === 'trend') {
-        var w = r.weeks, known = w.filter(function (x) { return x.active !== null; });
+        var w = r.weeks, known = w.filter(function (x) { return x.lessons !== null; });
         if (!known.length) return cardShell(id, 'Weekly trend', '', noData(logNote(r)));
         var mxL = Math.max(1, Math.max.apply(null, known.map(function (x) { return x.lessons; })));
-        var chart = '<div class="pd-trend" style="height:calc(100% - 4px)">' + w.map(function (x) { return '<div class="pd-tcol' + (x.lessons === null ? ' na' : '') + '" title="' + esc(fmtDay(x.from) + ': ' + (x.lessons === null ? NOT_ENOUGH : x.lessons + ' lessons and quizzes, ' + x.active + ' teachers')) + '"><b>' + (x.lessons === null ? '·' : x.lessons) + '</b><span class="bar" style="height:' + (x.lessons === null ? 3 : Math.max(3, Math.round(x.lessons / mxL * 72))) + '%"></span><small>' + esc(fmtDay(x.from)) + '</small>' + (x.active === null ? '' : '<span class="t">' + x.active + ' 👤</span>') + '</div>'; }).join('') + '</div>';
-        return cardShell(id, 'Weekly trend', 'Last 8 weeks. Bars = lessons and quizzes given; green = active teachers', '<div style="height:calc(100% - 44px);min-height:150px">' + chart + '</div><div class="pd-note">' + esc(logNote(r)) + ' Grey weeks: ' + NOT_ENOUGH.toLowerCase() + '.</div>', 'See the numbers');
+        var chart = '<div class="pd-trend" style="height:calc(100% - 4px)">' + w.map(function (x) { return '<div class="pd-tcol' + (x.lessons === null ? ' na' : '') + '" title="' + esc(fmtDay(x.from) + ': ' + (x.lessons === null ? (x.unread ? NOT_KNOWN : NOT_ENOUGH) : (x.unread ? 'at least ' : '') + x.lessons + ' opens and quizzes, ' + (x.active === null ? (x.activeUnread ? 'teachers not known' : 'teacher not recorded') : (x.activeUnread ? 'at least ' : '') + x.active + ' teachers'))) + '"><b>' + (x.lessons === null ? (x.unread && x.known ? '?' : '·') : x.lessons + (x.unread ? '+' : '')) + '</b><span class="bar" style="height:' + (x.lessons === null ? 3 : Math.max(3, Math.round(x.lessons / mxL * 72))) + '%"></span><small>' + esc(fmtDay(x.from)) + '</small>' + (x.active === null ? '' : '<span class="t">' + x.active + (x.activeUnread ? '+' : '') + ' 👤</span>') + '</div>'; }).join('') + '</div>';
+        return cardShell(id, 'Weekly trend', 'Last 8 weeks. Bars = Class Pointer opens and quizzes; green = active teachers', '<div style="height:calc(100% - 44px);min-height:150px">' + chart + '</div><div class="pd-note">' + esc(logNote(r)) + ' Grey weeks: ' + NOT_ENOUGH.toLowerCase() + '.' + (r.unread.log.length || r.unread.quizzes.length ? ' + = at least, some classes could not be read.' : '') + '</div>', 'See the numbers');
       }
       if (id === 'tools') {
         var tl = r.tools, mxT = Math.max(1, Math.max.apply(null, tl.map(function (t) { return Math.max(t.count || 0, t.prev || 0); })));
         return cardShell(id, 'Most-used tools', esc(r.range.name.charAt(0).toUpperCase() + r.range.name.slice(1)) + ' compared with ' + esc(r.range.prevName), tl.map(function (t) {
-          return '<div class="pd-row"><span class="nm">' + nameBtn('tool', t.id, t.label) + '</span><span>' + (t.count === null ? '<span class="pd-meta">' + NOT_ENOUGH + '</span>' : bar(t.count / mxT * 100) + '<span style="display:block;height:4px"></span>' + (t.prev === null ? '' : bar(t.prev / mxT * 100, 'alt'))) + '</span><span class="pd-val">' + (t.count === null ? '—' : t.count) + '<span class="pd-meta"> / ' + (t.prev === null ? '—' : t.prev) + '</span></span></div>';
+          return '<div class="pd-row"><span class="nm">' + nameBtn('tool', t.id, t.label) + '</span><span>' + (t.count === null ? '<span class="pd-meta">' + (t.partial ? NOT_KNOWN : NOT_ENOUGH) + '</span>' : bar(t.count / mxT * 100) + '<span style="display:block;height:4px"></span>' + (t.prev === null ? '' : bar(t.prev / mxT * 100, 'alt'))) + '</span><span class="pd-val">' + (t.count === null ? '—' : val(t.count, t.partial)) + '<span class="pd-meta"> / ' + (t.prev === null ? '—' : val(t.prev, t.partial)) + '</span></span></div>';
         }).join('') + '<div class="pd-note">Blue = ' + esc(r.range.name) + ', grey = ' + esc(r.range.prevName) + '. ' + esc(logNote(r)) + '</div>', 'See all tools');
       }
       if (id === 'pointer') {
-        var p = r.pointer; if (!r.covered) return cardShell(id, 'Class Pointer lessons', '', noData(logNote(r)));
-        var mxP = Math.max(1, p[0] ? p[0].lessons : 1);
-        return cardShell(id, 'Class Pointer lessons', 'Lessons started ' + esc(r.range.name) + ', per teacher', (p.length ? p.map(function (t) { return '<div class="pd-row"><span class="nm">' + nameBtn('teacher', t.id, t.name) + '</span>' + bar(t.lessons / mxP * 100) + '<span class="pd-val">' + t.lessons + '</span></div>'; }).join('') + (false ? '<div class="pd-note">+ ' + (p.length - 10) + ' more</div>' : '') : noData()) + '<div class="pd-sechead">Average boys joined per lesson</div>' + noData('Boys joining a Class Pointer lesson is not recorded yet.'), 'See who used it');
+        var p = r.pointer; if (!r.covered) return cardShell(id, 'Class Pointer opened', '', noData(logNote(r)));
+        var mxP = Math.max(1, p[0] ? p[0].lessons || 0 : 1);
+        return cardShell(id, 'Class Pointer opened', 'Times opened ' + esc(r.range.name) + ', per teacher', (p.length ? p.map(function (t) { return '<div class="pd-row"><span class="nm">' + whoBtn(t) + '</span>' + bar((t.lessons || 0) / mxP * 100) + '<span class="pd-val">' + (t.lessons === null ? '—' : val(t.lessons, t.partial)) + '</span>' + '</div>'; }).join('') + (false ? '<div class="pd-note">+ ' + (p.length - 10) + ' more</div>' : '') : noData()) + (r.unknown.pointer ? '<div class="pd-note">+ ' + r.unknown.pointer + ' with no teacher recorded</div>' : '') + '<div class="pd-note">Whether boys joined is in the School usage report, Class Pointer.</div>', 'See who used it');
       }
       if (id === 'quiz') {
-        var q = r.quiz, tot = q.reduce(function (a, x) { return a + x.given; }, 0), sent = q.reduce(function (a, x) { return a + x.sent; }, 0), mxQ = Math.max(1, q[0] ? q[0].given : 1);
-        return cardShell(id, 'Quiz Center and Nigri', 'Quizzes given ' + esc(r.range.name) + ', and whether marks went to Nigri', '<div class="pd-meta" style="margin-bottom:6px"><b style="color:#172033;font-size:16px">' + sent + ' of ' + tot + '</b> quizzes had marks sent to Nigri</div>' + (q.length ? q.map(function (t) { return '<div class="pd-row"><span class="nm">' + nameBtn('teacher', t.id, t.name) + '</span>' + bar(t.given / mxQ * 100) + '<span class="pd-val">' + t.given + '<span class="pd-meta"> · ' + t.sent + ' sent</span></span></div>'; }).join('') + (false ? '<div class="pd-note">+ ' + (q.length - 10) + ' more</div>' : '') : noData()), 'See who gave quizzes');
+        var q = r.quiz, tot = q.reduce(function (a, x) { return a + x.given; }, 0), sent = q.reduce(function (a, x) { return a + x.sent; }, 0), mxQ = Math.max(1, q[0] ? q[0].given || 0 : 1), qGap = r.unread.quizzes.length;
+        return cardShell(id, 'Quiz Center and Nigri', 'Quizzes given ' + esc(r.range.name) + ', per class, and whether marks went to Nigri', '<div class="pd-meta" style="margin-bottom:6px"><b style="color:#172033;font-size:16px">' + (qGap && !tot ? NOT_KNOWN : sent + (qGap ? '+' : '') + ' of ' + tot + (qGap ? '+' : '')) + '</b> quizzes had marks sent to Nigri</div>' + (q.length ? q.map(function (t) { return '<div class="pd-row"><span class="nm" title="' + esc(t.name + ': ' + t.teacherNames.join(', ')) + '">' + nameBtn('class', t.id, t.name) + '</span>' + bar((t.given || 0) / mxQ * 100) + '<span class="pd-val">' + (t.known ? t.given + '<span class="pd-meta"> · ' + t.sent + ' sent</span>' : '<span class="pd-meta">not known</span>') + '</span></div>'; }).join('') + (false ? '<div class="pd-note">+ ' + (q.length - 10) + ' more</div>' : '') : noData()), 'See the classes');
       }
       if (id === 'newTools') {
         if (!r.newKnown) return cardShell(id, 'New this period', '', noData('The usage log started on ' + fmtDay(r.logSince) + ', so first-time use cannot be told for this period.'));
-        return cardShell(id, 'New this period', 'Teachers who used a tool for the first time ' + esc(r.range.name), r.newTools.length ? '<ul class="pd-list">' + r.newTools.map(function (n) { return '<li><span>' + nameBtn('teacher', n.teacherId, n.name) + '</span><span class="pd-meta">' + esc(n.label) + ' · ' + fmtDay(n.when) + '</span></li>'; }).join('') + '</ul>' : '<div class="pd-none">No first-time use ' + esc(r.range.name) + '.</div>', r.newTools.length ? 'See all' : '');
+        return cardShell(id, 'New this period', 'Teachers who used a tool for the first time ' + esc(r.range.name), r.newTools.length ? '<ul class="pd-list">' + r.newTools.map(function (n) { return '<li><span>' + nameBtn('teacher', n.teacherId, n.name) + '</span><span class="pd-meta">' + esc(n.label) + ' · ' + fmtDay(n.when) + '</span></li>'; }).join('') + '</ul>' : '<div class="pd-none">No first-time use ' + esc(r.range.name) + (r.unread.log.length ? ' in the classes that could be read' : '') + '.</div>', r.newTools.length ? 'See all' : '');
       }
       return '';
     }
@@ -262,51 +310,55 @@
     }
     function viewTeachersAll(r) {
       var f = state.f, list = r.teachers.slice();
-      if (f.sort === 'inactive') list = list.filter(function (t) { return !t.active; });
+      if (f.sort === 'inactive') list = list.filter(function (t) { return !t.active; }); /* also those not known, each marked */
       list.sort(function (a, b) { return f.sort === 'least' || f.sort === 'inactive' ? a.total - b.total || a.name.localeCompare(b.name) : b.total - a.total || a.name.localeCompare(b.name); });
-      return '<h3 class="pd-sechead" style="font-size:20px">Every teacher · ' + esc(r.range.name) + '</h3><div class="pd-controls" style="margin-bottom:10px"><div class="pd-seg">' + [['most', 'Most active'], ['least', 'Least active'], ['inactive', 'Not started']].map(function (s) { return '<button type="button" data-act="sort" data-id="' + s[0] + '" aria-pressed="' + (f.sort === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div></div>' +
-        tbl([{ t: 'Teacher' }, { t: 'Tools used' }, { t: 'Class Pointer', n: 1 }, { t: 'Quiz Center', n: 1 }, { t: 'Class Activities', n: 1 }, { t: 'Lessons', n: 1 }, { t: 'Class took part', n: 1 }, { t: 'Last used' }], list.map(function (t) {
-          return '<tr><td><b>' + nameBtn('teacher', t.id, t.name) + '</b><div class="pd-meta">' + esc(t.classNames.join(', ')) + '</div></td><td>' + (t.toolCount ? t.toolCount + ' of 3' : '<span class="pd-pill r">None</span>') + '</td><td class="n">' + (r.covered ? (t.tools.pointer || 0) : '—') + '</td><td class="n">' + (t.tools.quiz || 0) + '</td><td class="n">' + (r.covered ? (t.tools.activities || 0) : '—') + '</td><td class="n"><b>' + t.lessons + '</b></td><td class="n">' + (t.joinPct === null ? '—' : t.joinPct + '%') + '</td><td>' + esc(t.last ? ago(t.last) : 'not since ' + fmtDay(r.logSince)) + '</td></tr>';
-        }), 'No teachers.') + '<div class="pd-note">' + esc(logNote(r)) + ' “Class took part” = boys of his classes who joined in (games, Class Activities or a finished quiz).</div>';
+      return '<h3 class="pd-sechead" style="font-size:20px">Every teacher · ' + esc(r.range.name) + '</h3><div class="pd-controls" style="margin-bottom:10px"><div class="pd-seg">' + [['most', 'Most active'], ['least', 'Least active'], ['inactive', 'No named activity']].map(function (s) { return '<button type="button" data-act="sort" data-id="' + s[0] + '" aria-pressed="' + (f.sort === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div></div>' +
+        tbl([{ t: 'Teacher' }, { t: 'Tools used' }, { t: 'Class Pointer', n: 1 }, { t: 'Class Activities', n: 1 }, { t: 'Quizzes in his classes', n: 1 }, { t: 'Class took part', n: 1 }, { t: 'Last used' }], list.map(function (t) {
+          return '<tr><td><b>' + nameBtn('teacher', t.id, t.name) + '</b><div class="pd-meta">' + esc(t.classNames.join(', ')) + '</div></td><td>' + (t.active === null ? '<span class="pd-pill">' + NOT_KNOWN + '</span><div class="pd-meta">' + esc(t.unreadNames.join(', ')) + ' could not be read</div>' : t.toolCount ? t.toolCount + (t.partial ? '+' : '') + ' of 2' : '<span class="pd-pill r">' + (t.unknownInClasses ? 'None in his name' : 'None recorded') + '</span>' + (t.unknownInClasses ? '<div class="pd-meta">' + t.unknownInClasses + ' in his classes with no teacher recorded</div>' : '')) + '</td><td class="n">' + val(t.tools.pointer, t.partial, r.covered) + '</td><td class="n">' + val(t.tools.activities, t.partial, r.covered) + '</td><td class="n">' + val(t.classQuizzes, t.classIds.some(function (c) { return r.unread.quizzes.some(function (u) { return u.id === c; }); })) + '</td><td class="n">' + (!t.joinKnown ? val(0, true) : t.joinPct === null ? '—' : t.joinPct + '%') + '</td><td>' + esc(t.last ? ago(t.last) : t.partial ? NOT_KNOWN : 'none recorded since ' + fmtDay(r.logSince)) + '</td></tr>';
+        }), 'No teachers.') + '<div class="pd-note">' + esc(logNote(r)) + ' A quiz does not record who gave it, so it is counted for the class. “Class took part” = boys of his classes who joined in (games, Class Activities or a finished quiz).</div>';
     }
     function viewClassesAll(r) {
       return '<h3 class="pd-sechead" style="font-size:20px">Every class · ' + esc(r.range.name) + '</h3>' + tbl([{ t: 'Class' }, { t: 'Teacher' }, { t: 'Boys joined in', n: 1 }, { t: '%', n: 1 }, { t: 'Before', n: 1 }], r.classes.map(function (c) {
-        return '<tr><td><b>' + nameBtn('class', c.id, c.name) + '</b></td><td>' + esc(c.teacherNames.join(', ') || '—') + '</td><td class="n">' + c.joined + ' / ' + c.boys + '</td><td class="n"><b>' + (c.pct === null ? '—' : c.pct + '%') + '</b></td><td class="n">' + (c.prevPct === null ? '—' : c.prevPct + '%') + '</td></tr>';
+        return '<tr><td><b>' + nameBtn('class', c.id, c.name) + '</b></td><td>' + esc(c.teacherNames.join(', ') || '—') + '</td><td class="n">' + (c.known.joined ? c.joined + ' / ' + c.boys : val(0, true)) + '</td><td class="n"><b>' + (c.pct === null ? '—' : c.pct + '%') + '</b></td><td class="n">' + (c.prevPct === null ? '—' : c.prevPct + '%') + '</td></tr>';
       }), 'No classes.');
     }
     function viewToolsAll(r) {
       var st = C.STUDENT_TOOLS.filter(function (t) { return t.id !== 'quiz'; });
-      return '<h3 class="pd-sechead" style="font-size:20px">Tools</h3><div class="pd-sechead">What teachers do</div>' + tbl([{ t: 'Tool' }, { t: r.range.name, n: 1 }, { t: r.range.prevName, n: 1 }], r.tools.filter(function (t) { return t.id !== 'games'; }).map(function (t) { return '<tr><td><b>' + nameBtn('tool', t.id, t.label) + '</b></td><td class="n">' + (t.count === null ? NOT_ENOUGH : t.count) + '</td><td class="n">' + (t.prev === null ? NOT_ENOUGH : t.prev) + '</td></tr>'; })) +
+      return '<h3 class="pd-sechead" style="font-size:20px">Tools</h3><div class="pd-sechead">What teachers do</div>' + tbl([{ t: 'Tool' }, { t: r.range.name, n: 1 }, { t: r.range.prevName, n: 1 }], r.tools.filter(function (t) { return t.id !== 'games'; }).map(function (t) { return '<tr><td><b>' + nameBtn('tool', t.id, t.label) + '</b></td><td class="n">' + (t.count === null ? (t.partial ? NOT_KNOWN : NOT_ENOUGH) : val(t.count, t.partial)) + '</td><td class="n">' + (t.prev === null ? (t.partial ? NOT_KNOWN : NOT_ENOUGH) : val(t.prev, t.partial)) + '</td></tr>'; })) +
         '<div class="pd-sechead">What the boys do (pick one to see every boy with his level)</div><ul class="pd-list">' + st.map(function (t) { return '<li>' + nameBtn('tool', t.id, t.label) + '<span class="pd-meta">' + (t.kind === 'pct' ? 'average score' : t.unit || '') + '</span></li>'; }).join('') + '</ul>';
     }
     function viewTrend(r) {
-      return '<h3 class="pd-sechead" style="font-size:20px">Weekly trend, last 8 weeks</h3>' + tbl([{ t: 'Week starting' }, { t: 'Active teachers', n: 1 }, { t: 'Lessons and quizzes', n: 1 }], r.weeks.map(function (w) { return '<tr><td>' + esc(fmtDay(w.from)) + (w.partial ? ' <span class="pd-meta">(usage log started this week)</span>' : '') + '</td><td class="n">' + (w.active === null ? NOT_ENOUGH : w.active) + '</td><td class="n">' + (w.lessons === null ? NOT_ENOUGH : w.lessons) + '</td></tr>'; })) + '<div class="pd-note">' + esc(logNote(r)) + '</div>';
+      return '<h3 class="pd-sechead" style="font-size:20px">Weekly trend, last 8 weeks</h3>' + tbl([{ t: 'Week starting' }, { t: 'Active teachers', n: 1 }, { t: 'Class Pointer opens and quizzes', n: 1 }], r.weeks.map(function (w) { return '<tr><td>' + esc(fmtDay(w.from)) + (w.partial ? ' <span class="pd-meta">(usage log started this week)</span>' : '') + '</td><td class="n">' + (w.active === null ? (w.activeUnread ? NOT_KNOWN : w.nameless ? NOT_REC : NOT_ENOUGH) : val(w.active, w.activeUnread)) + '</td><td class="n">' + (w.lessons === null ? (w.unread ? NOT_KNOWN : NOT_ENOUGH) : val(w.lessons, w.unread)) + '</td></tr>'; })) + '<div class="pd-note">' + esc(logNote(r)) + '</div>';
     }
     function viewNewAll(r) {
       if (!r.newKnown) return noData('The usage log started on ' + fmtDay(r.logSince) + '.');
       return '<h3 class="pd-sechead" style="font-size:20px">New this period · ' + esc(r.range.name) + '</h3>' + tbl([{ t: 'Teacher' }, { t: 'Tool' }, { t: 'First used' }], r.newTools.map(function (n) { return '<tr><td>' + nameBtn('teacher', n.teacherId, n.name) + '</td><td>' + esc(n.label) + '</td><td>' + esc(fmtDay(n.when)) + '</td></tr>'; }), 'No first-time use in this period.');
     }
     function viewTeachersByTool(r) {
-      var f = state.f, list = C.teachersForTool(r, f.tool, f.cls), label = C.TOOL_LABEL[f.tool] || f.tool;
+      var f = state.f, list = C.teachersForTool(r, f.tool, f.cls), none = C.unknownForTool(r, f.tool, f.cls), gap = C.unreadForTool(r, f.tool, f.cls), label = C.TOOL_LABEL[f.tool] || f.tool;
       if ((f.tool === 'pointer' || f.tool === 'activities') && !r.covered) return '<h3 class="pd-sechead" style="font-size:20px">' + esc(label) + '</h3>' + noData(logNote(r));
-      return '<h3 class="pd-sechead" style="font-size:20px">Every teacher who used ' + esc(label) + ' · ' + esc(r.range.name) + (f.cls ? ' · ' + esc(className(f.cls)) : '') + '</h3>' + tbl([{ t: 'Teacher' }, { t: 'Classes' }, { t: 'Times', n: 1 }, { t: 'Last used' }], list.map(function (t) { return '<tr><td><b>' + nameBtn('teacher', t.id, t.name) + '</b></td><td>' + esc(t.classNames.join(', ')) + '</td><td class="n"><b>' + t.count + '</b></td><td>' + esc(ago(t.last)) + '</td></tr>'; }), 'No teacher used ' + label + ' in this period.') + '<div class="pd-note">' + (f.tool === 'quiz' ? 'Quiz Center scores for the boys are on each boy\'s page.' : esc(logNote(r))) + '</div>';
+      return '<h3 class="pd-sechead" style="font-size:20px">' + (f.tool === 'quiz' ? 'Classes that were given a quiz' : 'Every teacher who used ' + esc(label)) + ' · ' + esc(r.range.name) + (f.cls ? ' · ' + esc(className(f.cls)) : '') + '</h3>' + tbl([{ t: 'Teacher' }, { t: 'Classes' }, { t: 'Times', n: 1 }, { t: 'Last used' }], list.map(function (t) { return '<tr><td><b>' + whoBtn(t) + '</b></td><td>' + esc(t.classNames.join(', ')) + '</td><td class="n"><b>' + t.count + '</b></td><td>' + esc(ago(t.last)) + '</td></tr>'; }).concat(none.map(function (c) { return '<tr><td class="pd-meta">' + NOT_REC + '</td><td>' + nameBtn('class', c.id, c.name) + '</td><td class="n"><b>' + c.count + '</b></td><td>—</td></tr>'; })).concat(gap.map(function (c) { return '<tr><td class="pd-meta">Could not be read</td><td>' + nameBtn('class', c.id, c.name) + '</td><td class="n">' + val(0, true) + '</td><td>—</td></tr>'; })), 'No teacher used ' + label + ' in this period.') + '<div class="pd-note">' + (f.tool === 'quiz' ? 'A quiz does not record which teacher gave it. Quiz Center scores for the boys are on each boy\'s page.' : esc(logNote(r))) + '</div>';
     }
     var className = function (id) { var c = data.classes.filter(function (x) { return x.id === id; })[0]; return c ? c.name : id; };
     function viewTeacher(r) {
       var f = state.f, t = r.teachers.filter(function (x) { return x.id === f.teacher; })[0]; if (!t) return noData('That teacher is not in your school.');
-      var cids = f.cls ? [f.cls] : t.classIds, tools = {};
+      var cids = f.cls ? [f.cls] : Object.keys(t.byClassTool), tools = {}; /* also a class he covered that is not on his list */
+      var quizzes = (f.cls ? [f.cls] : t.classIds).reduce(function (n, c) { var k = r.classes.filter(function (x) { return x.id === c; })[0]; return n + (k && k.tools.quiz || 0); }, 0);
+      var gapIn = function (k) { return (f.cls ? [f.cls] : t.classIds).some(function (c) { return r.unread[k].some(function (u) { return u.id === c; }); }); }, logGap = gapIn('log'), nTools;
       cids.forEach(function (c) { var m = t.byClassTool[c] || {}; Object.keys(m).forEach(function (k) { tools[k] = (tools[k] || 0) + m[k]; }); });
-      var tt = C.TEACHER_TOOLS;
-      return '<h3 class="pd-sechead" style="font-size:22px">' + esc(t.name) + '</h3><div class="pd-bigrow"><div class="pd-stat"><b>' + Object.keys(tools).length + ' of 3</b><span>tools used ' + esc(r.range.name) + '</span></div><div class="pd-stat"><b>' + (tools.pointer || 0) + (tools.quiz || 0 ? ' + ' + tools.quiz : '') + '</b><span>Class Pointer lessons' + (tools.quiz ? ' + quizzes' : '') + '</span></div><div class="pd-stat"><b>' + (t.joinPct === null ? '—' : t.joinPct + '%') + '</b><span>of his class took part</span></div><div class="pd-stat"><b>' + esc(t.last ? ago(t.last) : '—') + '</b><span>last used</span></div></div>' +
-        '<div class="pd-sechead">Every tool ' + esc(t.name) + ' used</div>' + tbl([{ t: 'Tool' }, { t: 'Times', n: 1 }], tt.map(function (x) { var n = tools[x.id] || 0, unk = (x.id !== 'quiz') && !r.covered; return '<tr><td>' + nameBtn('tool', x.id, x.label) + '</td><td class="n">' + (unk ? NOT_ENOUGH : n) + '</td></tr>'; })) +
-        '<div class="pd-sechead">Classes</div>' + tbl([{ t: 'Class' }, { t: 'Boys joined in', n: 1 }], t.classIds.map(function (c) { var k = r.classes.filter(function (x) { return x.id === c; })[0] || {}; return '<tr><td>' + nameBtn('class', c, className(c)) + '</td><td class="n">' + (k.joined || 0) + ' / ' + (k.boys || 0) + '</td></tr>'; })) +
+      var tt = C.TEACHER_TOOLS; nTools = Object.keys(tools).length;
+      return '<h3 class="pd-sechead" style="font-size:22px">' + esc(t.name) + '</h3><div class="pd-bigrow"><div class="pd-stat"><b>' + (logGap && !nTools ? NOT_KNOWN : nTools + (logGap ? '+' : '') + ' of 2') + '</b><span>tools used ' + esc(r.range.name) + '</span></div><div class="pd-stat"><b>' + (logGap && !tools.pointer ? NOT_KNOWN : val(tools.pointer, logGap, r.covered)) + '</b><span>Class Pointer opened</span></div><div class="pd-stat"><b>' + (!t.joinKnown ? NOT_KNOWN : t.joinPct === null ? '—' : t.joinPct + '%') + '</b><span>of his class took part</span></div><div class="pd-stat"><b>' + esc(t.last ? ago(t.last) : t.partial ? NOT_KNOWN : '—') + '</b><span>last used</span></div></div>' +
+        '<div class="pd-sechead">Every tool ' + esc(t.name) + ' used</div>' + tbl([{ t: 'Tool' }, { t: 'Times', n: 1 }], tt.map(function (x) { var n = x.id === 'quiz' ? quizzes : tools[x.id] || 0, gap = gapIn(x.id === 'quiz' ? 'quizzes' : 'log'), unk = (x.id !== 'quiz') && !r.covered && !gap; return '<tr><td>' + nameBtn('tool', x.id, x.label) + (x.id === 'quiz' ? ' <span class="pd-meta">(in his classes; who gave it is not recorded)</span>' : '') + '</td><td class="n">' + (unk ? NOT_ENOUGH : val(n, gap)) + '</td></tr>'; })) +
+        '<div class="pd-sechead">Classes</div>' + tbl([{ t: 'Class' }, { t: 'Boys joined in', n: 1 }], t.classIds.map(function (c) { var k = r.classes.filter(function (x) { return x.id === c; })[0] || {}; return '<tr><td>' + nameBtn('class', c, className(c)) + '</td><td class="n">' + (k.known && !k.known.joined ? val(0, true) : (k.joined || 0) + ' / ' + (k.boys || 0)) + '</td></tr>'; })) +
         '<p style="margin-top:12px"><button type="button" class="pd-btn" data-act="fulltable" data-id="' + esc(t.id) + '">Open the full table for ' + esc(t.name) + '</button></p>';
     }
     function viewClass(r) {
       var f = state.f, c = r.classes.filter(function (x) { return x.id === f.cls; })[0]; if (!c) return noData('That class is not in your school.');
-      var perTool = {}; r.teachers.forEach(function (t) { var m = t.byClassTool[c.id] || {}; Object.keys(m).forEach(function (k) { perTool[k] = (perTool[k] || 0) + m[k]; }); });
-      var html = '<h3 class="pd-sechead" style="font-size:22px">' + esc(c.name) + '</h3><div class="pd-bigrow"><div class="pd-stat"><b>' + (c.pct === null ? '—' : c.pct + '%') + '</b><span>of ' + c.boys + ' boys joined in ' + esc(r.range.name) + '</span></div><div class="pd-stat"><b>' + esc(c.teacherNames.join(', ') || '—') + '</b><span>teacher</span></div></div>' +
-        '<div class="pd-sechead">What the teacher used</div>' + tbl([{ t: 'Tool' }, { t: 'Times', n: 1 }], C.TEACHER_TOOLS.map(function (x) { return '<tr><td>' + nameBtn('tool', x.id, x.label) + '</td><td class="n">' + ((x.id !== 'quiz' && !r.covered) ? NOT_ENOUGH : (perTool[x.id] || 0)) + '</td></tr>'; })) + '<div class="pd-sechead">Boys</div>';
+      var by = function (tool) { return (c.by[tool] || []).map(function (w) { return (w.id ? w.name : NOT_REC) + ' (' + w.count + ')'; }).join(', '); };
+      var html = '<h3 class="pd-sechead" style="font-size:22px">' + esc(c.name) + '</h3><div class="pd-bigrow"><div class="pd-stat"><b>' + (!c.known.joined ? NOT_KNOWN : c.pct === null ? '—' : c.pct + '%') + '</b><span>of ' + (c.boys === null ? 'the' : c.boys) + ' boys joined in ' + esc(r.range.name) + '</span></div><div class="pd-stat"><b>' + esc(c.teacherNames.join(', ') || '—') + '</b><span>teacher</span></div></div>' +
+        '<div class="pd-sechead">What was used in this class</div>' + tbl([{ t: 'Tool' }, { t: 'By' }, { t: 'Times', n: 1 }], C.TEACHER_TOOLS.map(function (x) { return '<tr><td>' + nameBtn('tool', x.id, x.label) + '</td><td>' + esc(by(x.id) || '—') + '</td><td class="n">' + ((x.id !== 'quiz' && !r.covered && c.known[x.id]) ? NOT_ENOUGH : val(c.tools[x.id], !c.known[x.id])) + '</td></tr>'; })) + '<div class="pd-sechead">Boys</div>';
+      if (!c.known.roster) return html + rosterNote(r, [c.id]);
+      if (boys.error) return html + '<div class="pd-none">' + esc(boys.error) + '</div>'; /* say so once; trying again on every redraw never ended */
       if (boys.loading) return html + '<div class="pd-none">Loading the boys…</div>';
       if (!boys.loaded[c.id]) { ensureBoys([c.id]); return html + '<div class="pd-none">Loading the boys…</div>'; }
       var list = boysFor([c.id]).sort(function (a, b) { return a.name.localeCompare(b.name); });
@@ -320,37 +372,40 @@
       return '<div class="pd-controls" style="margin-bottom:8px"><button type="button" class="pd-btn" data-act="expand">Expand all</button><button type="button" class="pd-btn" data-act="collapse">Collapse all</button><span class="pd-meta">' + items.length + ' boys in ' + names.length + ' classes</span></div>' +
         names.map(function (n) { return '<details class="pd-group" open><summary>' + esc(n) + ' <span class="pd-meta">· ' + groups[n].length + ' boys</span></summary>' + tbl(head, groups[n].map(rowFn), empty) + '</details>'; }).join('');
     }
+    function gamesGap(r, cid) { return r.unread.log.some(function (u) { return u.id === cid; }); }
     function viewStudentsByTool(r) {
       var f = state.f, cids = scopeClasses(), tool = f.tool, label = C.TOOL_LABEL[tool] || tool;
       var head = '<h3 class="pd-sechead" style="font-size:20px;margin-top:0">' + esc(label) + ': every boy' + (f.cls ? ' in ' + esc(className(f.cls)) : f.teacher ? ' of ' + esc((r.teachers.filter(function (t) { return t.id === f.teacher; })[0] || {}).name) : ' in the school') + '</h3>';
       var pending = cids.filter(function (c) { return !boys.loaded[c]; });
       if (boys.error) return head + '<div class="pd-none">' + esc(boys.error) + '</div>';
       if (pending.length) { if (!boys.loading) ensureBoys(pending); return head + '<div class="pd-none">Loading the boys… (' + (cids.length - pending.length) + ' of ' + cids.length + ' classes ready)</div>'; }
-      var list = boysFor(cids).map(function (b) { return { b: b, lv: C.levelOf(b, tool) }; }).sort(function (a, b2) { return (b2.lv.value === null ? -1 : b2.lv.value) - (a.lv.value === null ? -1 : a.lv.value) || a.b.name.localeCompare(b2.b.name); });
-      return head + groupedBoys(list, [{ t: 'Boy' }, { t: 'Level' }, { t: 'Last used' }], function (x) { var tl = x.b.tools[tool]; return '<tr><td><b>' + nameBtn('boy', x.b.id, x.b.name) + '</b></td><td><b>' + esc(x.lv.text) + '</b></td><td>' + esc(tl ? fmtDay(tl.last) : '—') + '</td></tr>'; }, 'No boys.') +
+      var list = boysFor(cids).map(function (b) { return { b: b, lv: tool === 'games' && !b.tools.games && gamesGap(r, b.classId) ? { text: NOT_KNOWN, value: null } : C.levelOf(b, tool) }; }).sort(function (a, b2) { return (b2.lv.value === null ? -1 : b2.lv.value) - (a.lv.value === null ? -1 : a.lv.value) || a.b.name.localeCompare(b2.b.name); });
+      return head + rosterNote(r, cids) + groupedBoys(list, [{ t: 'Boy' }, { t: 'Level' }, { t: 'Last used' }], function (x) { var tl = x.b.tools[tool]; return '<tr><td><b>' + nameBtn('boy', x.b.id, x.b.name) + '</b></td><td><b>' + esc(x.lv.text) + '</b></td><td>' + esc(tl ? fmtDay(tl.last) : '—') + '</td></tr>'; }, 'No boys.') +
         '<div class="pd-note">' + (tool === 'shorashim' ? 'Level = cards learned.' : C.STUDENT_TOOLS.filter(function (t) { return t.id === tool; })[0].kind === 'pct' ? 'Level = average score; with fewer than 3 tries there is no average yet.' : 'Level = number of times used.') + (tool === 'games' ? ' ' + esc(logNote(r)) : '') + '</div>';
     }
     function viewBoySearch(r) {
       var q = state.f.q.trim().toLowerCase(), cids = scopeClasses(), pending = cids.filter(function (c) { return !boys.loaded[c]; });
+      if (boys.error) return '<div class="pd-none">' + esc(boys.error) + '</div>';
       if (pending.length) { if (!boys.loading) ensureBoys(pending); return '<div class="pd-none">Loading the boys…</div>'; }
       var list = boysFor(cids).filter(function (b) { return b.name.toLowerCase().indexOf(q) !== -1; }).sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (b) { return { b: b }; });
-      return '<h3 class="pd-sechead" style="font-size:20px;margin-top:0">Boys matching “' + esc(state.f.q) + '”</h3>' + groupedBoys(list, [{ t: 'Boy' }, { t: 'Last active' }], function (x) { return '<tr><td><b>' + nameBtn('boy', x.b.id, x.b.name) + '</b></td><td>' + esc(x.b.last ? fmtDay(x.b.last) : 'never') + '</td></tr>'; }, 'No boy found.');
+      return '<h3 class="pd-sechead" style="font-size:20px;margin-top:0">Boys matching “' + esc(state.f.q) + '”</h3>' + rosterNote(r, cids) + groupedBoys(list, [{ t: 'Boy' }, { t: 'Last active' }], function (x) { return '<tr><td><b>' + nameBtn('boy', x.b.id, x.b.name) + '</b></td><td>' + esc(x.b.last ? fmtDay(x.b.last) : 'never') + '</td></tr>'; }, 'No boy found.');
     }
     function viewBoy(r) {
       var cids = data.classes.map(function (c) { return c.id; }), pending = cids.filter(function (c) { return !boys.loaded[c]; });
       var rec = boys.list.filter(function (b) { return b.id === state.f.boy; })[0];
+      if (!rec && boys.error) return '<div class="pd-none">' + esc(boys.error) + '</div>';
       if (!rec) { var guess = data.classes.filter(function (c) { return c.studentIds.indexOf(state.f.boy) !== -1; })[0]; if (guess && !boys.loaded[guess.id]) { if (!boys.loading) ensureBoys([guess.id]); return '<div class="pd-none">Loading…</div>'; } return noData('This boy was not found in your school.'); }
       var b = boysFor([rec.classId]).filter(function (x) { return x.id === rec.id; })[0];
       var rows = boys.rows.filter(function (x) { return x.sid === rec.id; }).sort(function (a, c) { return c.when - a.when; });
       return '<h3 class="pd-sechead" style="font-size:22px">' + esc(rec.name) + ' <span class="pd-meta">' + nameBtn('class', rec.classId, rec.className) + '</span></h3>' +
-        tbl([{ t: 'Subject' }, { t: 'Level' }, { t: 'Times', n: 1 }, { t: 'Last used' }], C.STUDENT_TOOLS.map(function (t) { var lv = C.levelOf(b, t.id), tl = b.tools[t.id]; return '<tr><td><b>' + esc(t.label) + '</b></td><td>' + esc(lv.text) + '</td><td class="n">' + (tl ? tl.n : 0) + '</td><td>' + esc(tl ? fmtDay(tl.last) : '—') + '</td></tr>'; })) +
+        tbl([{ t: 'Subject' }, { t: 'Level' }, { t: 'Times', n: 1 }, { t: 'Last used' }], C.STUDENT_TOOLS.map(function (t) { var tl = b.tools[t.id], gap = t.id === 'games' && !tl && gamesGap(r, rec.classId), lv = gap ? { text: NOT_KNOWN } : C.levelOf(b, t.id); return '<tr><td><b>' + esc(t.label) + '</b></td><td>' + esc(lv.text) + '</td><td class="n">' + (gap ? '—' : tl ? tl.n : 0) + '</td><td>' + esc(tl ? fmtDay(tl.last) : '—') + '</td></tr>'; })) +
         '<div class="pd-sechead">Latest activity</div>' + tbl([{ t: 'When' }, { t: 'What' }, { t: 'Result' }], rows.slice(0, 15).map(function (x) { return '<tr><td>' + esc(fmtDay(x.when)) + '</td><td>' + esc(x.what || (C.TOOL_LABEL[x.tool] || x.tool)) + '</td><td>' + esc(x.result || (typeof x.score === 'number' ? x.score + '%' : '')) + '</td></tr>'; }), 'No activity yet.') +
         '<div class="pd-note">Daily Points, Prize Store and Chayus Meter are in the full Student Report.</div>';
     }
     function viewFullTable(r) {
       var f = state.f, rows = C.fullTable(data, r.range).filter(function (x) { return (!f.teacher || x.teacherId === f.teacher) && (!f.cls || x.classId === f.cls); });
       var pv = o.preview ? o.preview : '';
-      return '<h3 class="pd-sechead" style="font-size:20px">Full table · ' + esc(r.range.name) + '</h3>' + tbl([{ t: 'Teacher' }, { t: 'Class' }, { t: 'Boys', n: 1 }, { t: 'Class Pointer', n: 1 }, { t: 'Quiz Center', n: 1 }, { t: 'Class Activities', n: 1 }], rows.map(function (x) { return '<tr><td>' + nameBtn('teacher', x.teacherId, x.teacher) + '</td><td>' + nameBtn('class', x.classId, x.className) + '</td><td class="n">' + x.boys + '</td><td class="n">' + (r.covered ? x.pointer : '—') + '</td><td class="n">' + x.quiz + '</td><td class="n">' + (r.covered ? x.activities : '—') + '</td></tr>'; }), 'No rows.') +
+      return '<h3 class="pd-sechead" style="font-size:20px">Full table · ' + esc(r.range.name) + '</h3>' + tbl([{ t: 'Teacher' }, { t: 'Class' }, { t: 'Boys', n: 1 }, { t: 'Class Pointer', n: 1 }, { t: 'Quiz Center', n: 1 }, { t: 'Class Activities', n: 1 }], rows.map(function (x) { return '<tr><td>' + (x.listed ? nameBtn('teacher', x.teacherId, x.teacher) : x.teacherId ? esc(x.teacher) : '<span class="pd-meta">' + NOT_REC + '</span>') + '</td><td>' + nameBtn('class', x.classId, x.className) + '</td><td class="n">' + val(x.boys, x.boys === null) + '</td><td class="n">' + val(x.pointer, x.pointer === null, r.covered) + '</td><td class="n">' + (x.teacherId ? '—' : val(x.quiz, x.quiz === null)) + '</td><td class="n">' + val(x.activities, x.activities === null, r.covered) + '</td></tr>'; }), 'No rows.') +
         '<p style="margin-top:12px;display:flex;flex-wrap:wrap;gap:10px"><a class="pd-btn" style="text-decoration:none" href="school-usage-report/index.html' + esc(pv) + '">School usage report (every tool, every boy)</a><a class="pd-btn" style="text-decoration:none" href="' + (o.readOnly ? '#' : 'student-report/index.html') + '">Student Report</a></p>';
     }
 
@@ -397,7 +452,7 @@
         var map = { teachersAll: viewTeachersAll, classesAll: viewClassesAll, toolsAll: viewToolsAll, trendTable: viewTrend, newAll: viewNewAll, teachersByTool: viewTeachersByTool, studentsByTool: viewStudentsByTool, teacher: viewTeacher, class: viewClass, boy: viewBoy, boySearch: viewBoySearch, fullTable: viewFullTable };
         body = '<div class="pd-crumbs pd-controls"><button type="button" class="pd-btn dark" data-act="back" id="pdBack">← Back</button>' + (state.stack.length ? '<button type="button" class="pd-btn" data-act="home">Dashboard</button>' : '') + '<span class="sp"></span>' + (searchable[v] ? '<input id="pdSearch" type="search" placeholder="Search this list" value="' + esc(state.search || '') + '" aria-label="Search this list">' : '') + '</div><div class="pd-view pd-fit" id="pdView">' + (map[v] ? map[v](r) : '') + '</div>';
       }
-      el.innerHTML = '<div class="pd">' + head + panel + filtersBar(r) + '<div class="pd-status" role="status">' + esc(data.notes.join(' ')) + '</div>' + body + '</div>';
+      el.innerHTML = '<div class="pd">' + head + panel + filtersBar(r) + '<div class="pd-status" role="status">' + esc([].concat(readNote(r) || [], data.notes, unknownNote(r) || []).join(' ')) + '</div>' + body + '</div>';
       placeLinks(); applySearch(); fit();
       if (keepFocus) { var n = el.querySelector('#' + keepFocus); if (n) { n.focus(); if (selStart !== null && n.setSelectionRange) try { n.setSelectionRange(selStart, selStart); } catch (e) { /* not a text box */ } } }
       wireDrag();

@@ -144,9 +144,10 @@ test('owner: six pages, filters, class panel, scores, students, activity log and
 
     // Class Pointer
     await go(p, 'teaching');
-    await expect(p.locator('#table-teaching tr', { has: classBtn(p) })).toContainText('Lesson recorded');
-    await p.locator('#panel .seg button, #panel [role="tab"]').filter({ hasText: 'Did not' }).first().click();
+    await expect(p.locator('#table-teaching tr', { has: classBtn(p) })).toContainText('Not known');   // opened, but its end was never recorded
+    await p.locator('#panel .seg button, #panel [role="tab"]').filter({ hasText: 'No named use' }).first().click();
     await expect(p.locator('#teacherList')).toBeVisible();
+    await expect(p.locator('#panel .seg')).not.toContainText('Did not');
     expect(await layoutProblems(p), 'class pointer').toEqual([]);
     await p.screenshot({ path: path.join(SHOTS, '4-class-pointer.png') });
 

@@ -10,14 +10,14 @@ const LOG_START = new Date('2026-12-05T09:00:00').getTime();
 
 const data = () => ({
   classes: [
-    { id: 'a', name: 'B3 ET', studentIds: ['s1', 's2', 's3', 's4'], teacherNames: ['Rabbi A'] },
-    { id: 'b', name: 'B4 ET', studentIds: ['s5', 's6'], teacherNames: ['Rabbi B'] },
-    { id: 'c', name: 'B5 ET', studentIds: ['s7'], teacherNames: ['Rabbi C'] }
+    { id: 'a', name: 'B3 ET', teacherIds: ['u1'], studentIds: ['s1', 's2', 's3', 's4'], teacherNames: ['Rabbi A'] },
+    { id: 'b', name: 'B4 ET', teacherIds: ['u2'], studentIds: ['s5', 's6'], teacherNames: ['Rabbi B'] },
+    { id: 'c', name: 'B5 ET', teacherIds: ['u3'], studentIds: ['s7'], teacherNames: ['Rabbi C'] }
   ],
   teachers: [
-    { id: 't1', name: 'Rabbi A', classIds: ['a'] },
-    { id: 't2', name: 'Rabbi B', classIds: ['b'] },
-    { id: 't3', name: 'Rabbi C', classIds: ['c'] }
+    { id: 't1', name: 'Rabbi A', uid: 'u1', classIds: ['a'] },
+    { id: 't2', name: 'Rabbi B', uid: 'u2', classIds: ['b'] },
+    { id: 't3', name: 'Rabbi C', uid: 'u3', classIds: ['c'] }
   ],
   events: [
     { classId: 'a', tool: 'pointer', when: day(1), by: 'u1', session: 'x1' },
@@ -57,10 +57,11 @@ test('headline is one plain sentence with last period in brackets', () => {
 test('teacher activity counts tools, lessons and the share of his class that took part', () => {
   const r = C.build(data(), C.periodRange('last30', NOW), NOW), a = r.teachers.find(t => t.id === 't1');
   assert.equal(a.tools.pointer, 2);
-  assert.equal(a.tools.quiz, 2);
+  assert.equal(a.tools.quiz, undefined, 'a quiz does not record who gave it, so it is never his');
+  assert.equal(a.classQuizzes, 2);
   assert.equal(a.tools.activities, 1); // the boy's open does not count for the teacher
-  assert.equal(a.toolCount, 3);
-  assert.equal(a.lessons, 4);
+  assert.equal(a.toolCount, 2);
+  assert.equal(a.lessons, 2);
   assert.equal(a.joined, 3); // s1 game, s2 activities, s3 finished quiz
   assert.equal(a.joinPct, 75);
 });
@@ -108,8 +109,8 @@ test('new this period needs the log to start before the period', () => {
   assert.equal(C.build(data(), C.periodRange('lastweek', NOW), NOW).newKnown, false); // the log began Dec 5, inside last week
 });
 
-test('Weekly Quiz per teacher shows quizzes given and whether marks went to Nigri', () => {
-  const r = C.build(data(), C.periodRange('last30', NOW), NOW), q = r.quiz.find(t => t.id === 't1');
+test('Quiz Center is per class: quizzes given and whether marks went to Nigri', () => {
+  const r = C.build(data(), C.periodRange('last30', NOW), NOW), q = r.quiz.find(t => t.id === 'a');
   assert.equal(q.given, 2);
   assert.equal(q.sent, 1);
 });
@@ -124,7 +125,7 @@ test('drill-down: start from a tool, a teacher, a class or a boy', () => {
   const r = C.build(data(), C.periodRange('last30', NOW), NOW);
   assert.deepEqual(C.teachersForTool(r, 'pointer').map(t => t.id), ['t1', 't2']);
   assert.deepEqual(C.teachersForTool(r, 'pointer', 'b').map(t => t.id), ['t2']);
-  assert.equal(C.fullTable(data(), C.periodRange('last30', NOW)).length, 3);
+  assert.equal(C.fullTable(data(), C.periodRange('last30', NOW)).length, 4, 'one row per teacher and class, and one for the quizzes, which have no teacher recorded');
 });
 
 test('boys: Shorashim level is cards learned, scored tools need 3 tries for an average', () => {
@@ -189,4 +190,74 @@ test('Principal Center shows the owner\'s real name, not "Me", in its teacher li
   assert.match(home, /school-scope\.js\?v=20261211-ownername/, 'Teacher Home loads the school-scope.js that has the owner\'s name');
   const S = require('../school-scope.js');
   assert.equal(S.teacherDisplayName('x', 'Me'), S.OWNER_NAME);
+});
+
+/* ---------- Who really did it (issue 347, Dec 27): the event's own sign-in, never every teacher of the class ---------- */
+const shared = () => ({
+  classes: [{ id: 'k', name: 'B6 ET', teacherIds: ['uOne', 'uTwo'], studentIds: ['s1'], teacherNames: ['Rabbi One', 'Rabbi Two'] }, { id: 'm', name: 'B7 ET', teacherIds: ['uTwo'], studentIds: ['s2'], teacherNames: ['Rabbi Two'] }],
+  teachers: [{ id: 'one', name: 'Rabbi One', uid: 'uOne', classIds: ['k'] }, { id: 'two', name: 'Rabbi Two', uid: 'uTwo', classIds: ['k', 'm'] }],
+  people: [{ id: 'one', uid: 'uOne', name: 'Rabbi One' }, { id: 'two', uid: 'uTwo', name: 'Rabbi Two' }, { id: 'own', uid: 'uOwner', name: 'Rabbi Owner' }],
+  events: [], quizzes: [], completions: [], logSince: LOG_START
+});
+const WEEK = C.periodRange('week', NOW), of = (r, id) => r.teachers.find(t => t.id === id), sum = (rows, k) => rows.reduce((n, x) => n + x[k], 0);
+
+test('two teachers share a class, one recorded actor: only he is credited, and the class has it once', () => {
+  const d = shared(); d.events = [{ classId: 'k', tool: 'pointer', when: day(1), by: 'uOne', session: 'x' }, { classId: 'k', tool: 'activities', when: day(1), by: 'uOne' }];
+  const r = C.build(d, WEEK, NOW), k = r.classes.find(c => c.id === 'k');
+  assert.deepEqual([of(r, 'one').total, of(r, 'two').total], [2, 0]);
+  assert.equal(of(r, 'two').active, false);
+  assert.equal(of(r, 'two').last, 0, 'no invented last use either');
+  assert.deepEqual(k.tools, { pointer: 1, activities: 1 });
+  assert.deepEqual(k.by.pointer, [{ id: 'one', name: 'Rabbi One', count: 1 }]);
+  assert.equal(r.headline.active, 1);
+  assert.deepEqual(C.teachersForTool(r, 'pointer', 'k').map(t => t.id), ['one']);
+  assert.equal(sum(C.fullTable(d, WEEK), 'pointer'), 1, 'once in the full table');
+  assert.deepEqual(r.pointer.map(p => [p.id, p.lessons]), [['one', 1], ['two', 0]]);
+});
+
+test('no actor, or a sign-in nobody knows: one class event with teacher unknown, credited to nobody, and the total is kept', () => {
+  for (const by of [undefined, '', 'uStranger']) {
+    const d = shared(); d.events = [{ classId: 'k', tool: 'pointer', when: day(1), by, session: 'x' }];
+    const r = C.build(d, WEEK, NOW);
+    assert.deepEqual(r.teachers.map(t => t.total), [0, 0]);
+    assert.deepEqual(r.classes.find(c => c.id === 'k').by.pointer, [{ id: '', name: '', count: 1 }]);
+    assert.equal(r.tools.find(t => t.id === 'pointer').count, 1);
+    assert.deepEqual(C.unknownForTool(r, 'pointer'), [{ id: 'k', name: 'B6 ET', count: 1 }]);
+    assert.equal(r.unknown.pointer, 1);
+    const rows = C.fullTable(d, WEEK);
+    assert.equal(sum(rows, 'pointer'), 1); assert.equal(rows.filter(x => !x.teacherId).length, 1);
+    assert.equal(r.weeks[7].lessons, 1); assert.equal(r.weeks[7].active, null, 'the number of teachers is not known, it is not 0');
+    assert.deepEqual(r.notStarted.map(t => t.unknownInClasses), [1, 1], 'the list says it is not sure about them');
+  }
+});
+
+test('a quiz in a shared class is one quiz for the class, not one for each teacher', () => {
+  const d = shared(); d.quizzes = [{ id: 'k:q', classId: 'k', when: day(1), nigriSent: true }];
+  const r = C.build(d, WEEK, NOW);
+  assert.equal(r.tools.find(t => t.id === 'quiz').count, 1);
+  assert.equal(sum(r.quiz, 'given'), 1); assert.equal(sum(r.quiz, 'sent'), 1);
+  assert.equal(sum(C.fullTable(d, WEEK), 'quiz'), 1);
+  assert.deepEqual(r.teachers.map(t => t.total), [0, 0]);
+});
+
+test('the owner or a cover who taught the class is named himself, and is not added to the number of teachers', () => {
+  const d = shared(); d.events = [{ classId: 'k', tool: 'pointer', when: day(1), by: 'uOwner', session: 'x' }, { classId: 'm', tool: 'pointer', when: day(1), by: 'uOne', session: 'y' }];
+  const r = C.build(d, WEEK, NOW);
+  assert.deepEqual(r.classes.find(c => c.id === 'k').by.pointer.map(w => w.name), ['Rabbi Owner']);
+  assert.equal(r.headline.teachers, 2);
+  assert.deepEqual(r.others.map(o => o.name), ['Rabbi Owner']);
+  assert.equal(of(r, 'one').tools.pointer, 1, 'covering a class that is not on his list still counts for him');
+  assert.deepEqual(C.teachersForTool(r, 'pointer', 'm').map(t => t.id), ['one']);
+  assert.equal(sum(C.fullTable(d, WEEK), 'pointer'), 2);
+});
+
+test('the dashboard reads sign-ins only from the principal\'s own invitation, and loads the shared matching rule first', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'principal-dashboard', 'dashboard.js'), 'utf8');
+  assert.match(js, /'\/teacherInvites\/' \+ inviteId \+ '\/staffSignIns'/);
+  assert.doesNotMatch(js, /get\(WSP \+ '\/teacherInvites'\)|get\(WSP \+ '\/teachers'\)/, 'never the whole staff list');
+  assert.match(js, /Promise\.all\(\[loadScript\(USAGE_CORE\), staffSignIns\(\)\]\)/);
+  assert.match(js, /staffFromSignIns\(/);
+  // Viewing as a principal whose sign-in has no claimed invitation: found by email in both reports, or everyone shows as not recorded.
+  assert.match(js, /obj\(r\)\.inviteId \|\| \(obj\(r\)\.email && S && S\.inviteKey \? S\.inviteKey\(r\.email\) : viewId\)/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'school-usage-report', 'index.html'), 'utf8'), /preview\.type==='teacher'\?obj\(await get\(WSP\+'\/teachers\/'\+preview\.id\)\)\.inviteId\|\|B3SchoolScope\.inviteKey\(preview\.email\)/);
 });

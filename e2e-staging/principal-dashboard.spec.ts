@@ -123,7 +123,7 @@ test('dashboard: headline, cards, period, customize, drill-downs, view-as read o
     if (await boy.count()) {
       await boy.click();
       await expect(page.locator('#principalDashboard')).toContainText('Latest activity');
-      for (const subject of ['Shorashim', 'Posuk Practice', 'Weekly Quiz']) await expect(page.locator('#principalDashboard')).toContainText(subject);
+      for (const subject of ['Shorashim', 'Posuk Practice', 'Quiz Center']) await expect(page.locator('#principalDashboard')).toContainText(subject);
       await shot(page, '6-drilldown-one-boy-all-subjects.png');
       await page.locator('#pdBack').click();
     }

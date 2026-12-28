@@ -19,7 +19,7 @@
   var act = function (name, arg) { return ' data-act="' + name + '"' + (arg === undefined ? '' : ' data-arg="' + esc(JSON.stringify(arg)) + '"'); };
 
   function newState() {
-    return { page: 'overview', grade: 'all', status: 'all', query: '', sort: {}, studentClass: '', studentStatus: 'all', activityTab: 'lessons', activityClass: 'all', gameOpen: '', teacherList: 'used', scores: 'all' };
+    return { page: 'overview', grade: 'all', status: 'all', query: '', sort: {}, studentClass: '', studentStatus: 'all', activityTab: 'lessons', activityClass: 'all', activityKind: 'all', activityTeacher: 'all', gameOpen: '', teacherList: 'used', scores: 'all' };
   }
 
   /* "Dec 20 – 26, 2026" */
@@ -44,7 +44,7 @@
     var list = p.classes.map(function (c) {
       var x = cards[c.id], f = failed[c.id] || {};
       return { id: c.id, name: c.name, grade: c.grade, gradeNo: U.gradeOrder(c.grade), teacher: c.teachers.join(' / ') || 'No teacher set', active: x.active, total: x.total,
-        change: compare ? x.change : null, tools: x.tools, lessons: c.lessons, minutes: c.minutes, taughtBy: c.taughtBy, unmatched: c.unmatched,
+        change: compare ? x.change : null, tools: x.tools, lessons: c.lessons, withBoys: c.withBoys, noBoys: c.noBoys, notKnown: c.notKnown, minutes: c.minutes, timed: c.timed, taughtBy: c.taughtBy, unmatched: c.unmatched,
         boysKnown: !f.boys, lessonsKnown: !f.log && cov !== 'none' };
     }).sort(function (a, b) { return a.gradeNo - b.gradeNo || a.name.localeCompare(b.name, undefined, { numeric: true }); });
     var m = {
@@ -64,8 +64,8 @@
     m.progress = function () { return cache.progress || (cache.progress = U.progress({ rows: d.rows, classes: d.classes, students: d.students, range: d.range, now: d.now })); };
     m.notes = (d.notes || []).slice();
     if (d.unread && d.unread.length) m.notes.push(plural(d.unread.length, 'boy') + ' could not be read and ' + (d.unread.length === 1 ? 'is' : 'are') + ' left out of the numbers.');
-    if (cov === 'none') m.notes.push('Class Pointer lessons, Class Activities opens and games were not recorded before ' + dayYear(logSince) + '.');
-    if (cov === 'part') m.notes.push('Class Pointer lessons, Class Activities opens and games are counted from ' + dayYear(logSince) + ', when recording began. Earlier days in this period are not complete.');
+    if (cov === 'none') m.notes.push('Class Pointer, Class Activities opens and games were not recorded before ' + dayYear(logSince) + '.');
+    if (cov === 'part') m.notes.push('Class Pointer, Class Activities opens and games are counted from ' + dayYear(logSince) + ', when recording began. Earlier days in this period are not complete.');
     if (U.bounds(d.range).from < d.now - 120 * 86400000) m.notes.push('Chayus Meter goes back 120 days only.');
     if (!d.teachers.length) m.notes.push('No teachers are linked to this school yet, so teachers cannot be counted.');
     return m;
@@ -120,17 +120,22 @@
     return { html: html, csv: { header: x.map(function (c) { return c.h; }), lines: list.map(function (r) { return x.map(function (c) { return c.x(r); }); }) } };
   }
 
+  /* Opened, split by what is known about each time: "1 with boys · 1 no boys · 1 not known". */
+  function kinds(o) { return [[o.withBoys, 'with boys'], [o.noBoys, 'no boys'], [o.notKnown, 'not known']].filter(function (x) { return x[0]; }).map(function (x) { return num(x[0]) + ' ' + x[1]; }).join(' · '); }
+  /* Only what was measured, and out of how many: "31 min (2 of 3 timed)". */
+  function minutesText(o) { return !o.lessons ? '' : !o.timed ? 'Length not recorded' : num(o.minutes) + ' min' + (o.timed < o.lessons ? ' (' + num(o.timed) + ' of ' + num(o.lessons) + ' timed)' : ''); }
+
   /* ---------- Overview ---------- */
   function lessonsHint(m) {
     var s = m.p.summary;
     if (m.cov === 'part') return 'Counted from ' + esc(day(U.dayStart(U.RECORDING.log)));
-    if (!m.lessonsCompare || s.prevLessons == null) return plural(s.classesWith, 'class', 'classes') + ' had a lesson';
+    if (!m.lessonsCompare || s.prevLessons == null) return 'In ' + plural(s.classesWith, 'class', 'classes');
     var n = s.lessons - s.prevLessons;
     return n ? '<span class="' + (n > 0 ? 'good' : 'warn') + '">' + num(Math.abs(n)) + (n > 0 ? ' more' : ' fewer') + ' than ' + esc(m.cmpWord) + '</span>' : 'Same as ' + esc(m.cmpWord);
   }
   var statBoys = function (m, link) { return { id: 'stBoys', label: 'Boys active', value: m.sum.boysActive, den: m.sum.boysTotal, hint: '<strong class="good">' + pct(m.sum.boysActive, m.sum.boysTotal) + '%</strong>&nbsp;of enrolled boys', icon: '◎', act: link && 'go', arg: link && { page: 'classes' }, known: m.boysKnown }; };
   var statClasses = function (m) { return { id: 'stClasses', label: 'Classes active', value: m.sum.classesActive, den: m.sum.classesTotal, hint: '<strong class="good">' + pct(m.sum.classesActive, m.sum.classesTotal) + '%</strong>&nbsp;of classes', icon: '▤', act: 'go', arg: { page: 'classes', status: 'active' }, known: m.boysKnown }; };
-  var statLessons = function (m, link) { return { id: 'stLessons', label: 'Class Pointer lessons', value: m.p.summary.lessons, hint: lessonsHint(m), icon: '▣', act: link && 'go', arg: link && { page: 'teaching' }, known: m.lessonsKnown }; };
+  var statLessons = function (m, link) { return { id: 'stLessons', label: 'Class Pointer opened', value: m.p.summary.lessons, hint: link ? lessonsHint(m) : esc(kinds(m.p.summary)), icon: '▣', act: link && 'go', arg: link && { page: 'teaching' }, known: m.lessonsKnown }; };
 
   function toolsCard(m) {
     var groups = U.toolGroups(m.u.toolTotals);
@@ -157,18 +162,19 @@
     var html = stats([statBoys(m, true), statClasses(m),
       { id: 'stTeachers', label: 'Teachers active', value: s.teachersActive, den: s.teachersTotal, hint: pct(s.teachersActive, s.teachersTotal) + '% used at least one tool', icon: '♙', known: m.teachersKnown }, statLessons(m, true)])
       + '<div class="overviewgrid"><section class="card gradecard">' + head('Engagement by grade', 'Click a grade to view its classes.', '<button type="button" class="linkbtn"' + act('go', { page: 'classes' }) + '>All ' + plural(m.list.length, 'class', 'classes') + ' →</button>')
-      + '<div class="gradehead"><span>Grade</span><span>Boys active</span><span>Classes</span><span>Lessons</span></div><div class="graderows">' + grades.map(function (g) {
+      + '<div class="gradehead"><span>Grade</span><span>Boys active</span><span>Classes</span><span title="Times Class Pointer was opened">Pointer</span></div><div class="graderows">' + grades.map(function (g) {
         var r = pct(g.boys.active, g.boys.total);
         return '<button type="button" class="graderow"' + act('go', { page: 'classes', grade: g.grade }) + '><span class="grade-title">' + esc(g.grade) + '</span><span class="meterwrap">' + (g.boysKnown ? meter(r, r < 50 ? 'amber' : 'green') + '<span class="count">' + g.boys.active + '/' + g.boys.total + '</span>' : ned()) + '</span><span class="num">' + (g.boysKnown ? g.live : '—') + ' <small>/' + g.classes + '</small></span><span class="num">' + (g.lessonsKnown ? num(g.lessons) : '—') + '</span></button>';
       }).join('') + '</div></section><section class="card attcard">' + head('Needs attention', 'Low usage does not mean poor learning.') + '<div class="attention">'
       + row('atNoActivity', 'r', '!', 'Classes with no student activity', noEnroll ? 'Includes ' + plural(noEnroll, 'class', 'classes') + ' with no enrollment' : 'No boy used any tool', m.boysKnown ? none.length : null, { page: 'classes', status: 'none' })
-      + row('atNoLesson', '', '!', 'Classes with no Class Pointer lesson', 'Teaching tool use only', m.lessonsKnown ? p.classesTotal - p.classesWith : null, { page: 'teaching', status: 'nolessons' })
+      + row('atNoLesson', '', '!', 'Classes that did not open Class Pointer', 'Teaching tool use only', m.lessonsKnown ? p.classesTotal - p.classesWith : null, { page: 'teaching', status: 'nolessons' })
       + row('atTeachers', 'b', '♙', 'Teachers without Class Pointer use', m.pointerTeachersKnown ? p.teachersUsed + ' of ' + p.teachersTotal + ' used Class Pointer' : NED, m.pointerTeachersKnown ? p.teachersTotal - p.teachersUsed : null, { page: 'teaching', teacherList: 'not' })
       + row('atProgress', 'b', '↗', 'Classes without enough scores yet', ready + ' of ' + m.list.length + ' have enough data to judge', m.list.length - ready, { page: 'progress' })
       + '</div></section></div>' + toolsCard(m);
     var K = function (ok, v) { return ok ? v : NED; };
-    var lines = [['Boys active', K(m.boysKnown, s.boysActive), s.boysTotal], ['Classes active', K(m.boysKnown, s.classesActive), s.classesTotal], ['Teachers active', K(m.teachersKnown, s.teachersActive), s.teachersTotal], ['Class Pointer lessons', K(m.lessonsKnown, p.lessons), ''],
-      ['Classes with no student activity', K(m.boysKnown, none.length), s.classesTotal], ['Classes with no Class Pointer lesson', K(m.lessonsKnown, p.classesTotal - p.classesWith), p.classesTotal], [], ['Grade', 'Boys active', 'Enrolled', 'Classes active', 'Classes', 'Class Pointer lessons']]
+    var lines = [['Boys active', K(m.boysKnown, s.boysActive), s.boysTotal], ['Classes active', K(m.boysKnown, s.classesActive), s.classesTotal], ['Teachers active', K(m.teachersKnown, s.teachersActive), s.teachersTotal], ['Class Pointer opened', K(m.lessonsKnown, p.lessons), ''], ['Class Pointer with boys', K(m.lessonsKnown, p.withBoys), p.lessons], ['Class Pointer, no boys joined', K(m.lessonsKnown, p.noBoys), p.lessons], ['Class Pointer, not known if boys joined', K(m.lessonsKnown, p.notKnown), p.lessons],
+      ['Class Pointer minutes recorded', K(m.lessonsKnown && p.timed > 0, p.minutes), ''], ['Class Pointer times with a recorded length', K(m.lessonsKnown, p.timed), p.lessons],
+      ['Classes with no student activity', K(m.boysKnown, none.length), s.classesTotal], ['Classes that did not open Class Pointer', K(m.lessonsKnown, p.classesTotal - p.classesWith), p.classesTotal], [], ['Grade', 'Boys active', 'Enrolled', 'Classes active', 'Classes', 'Class Pointer opened']]
       .concat(grades.map(function (g) { return [g.grade, K(g.boysKnown, g.boys.active), g.boys.total, K(g.boysKnown, g.live), g.classes, K(g.lessonsKnown, g.lessons)]; }), [[], ['Tool', 'Times used']], m.u.toolTotals.map(function (t) { return [t.label, K(m.toolKnown(t.id), t.count)]; }));
     return { title: 'School usage report', sub: 'A clear view of how the school is using SOLS Tools.', html: html, fit: 'overview', csv: { header: ['Metric', 'Value', 'Total'], lines: lines } };
   }
@@ -181,6 +187,8 @@
       if (s.status === 'low' && !(c.boysKnown && c.active && c.active / c.total < 0.5)) return false;
       if (s.status === 'active' && !(c.boysKnown && c.active)) return false;
       if (s.status === 'lessons' && !(c.lessonsKnown && c.lessons)) return false;
+      if (s.status === 'joined' && !(c.lessonsKnown && c.withBoys)) return false;
+      if (s.status === 'nojoined' && !(c.lessonsKnown && c.lessons && !c.withBoys)) return false;
       if (s.status === 'nolessons' && !(c.lessonsKnown && !c.lessons)) return false;
       return matches(c.name + ' ' + c.teacher + ' ' + c.taughtBy.map(function (t) { return t.name; }).join(' '), s.query);
     });
@@ -193,36 +201,41 @@
       { h: 'Class', k: 'name', v: function (c) { return c.name; }, x: function (c) { return c.name; }, c: function (c) { return '<button type="button" class="rowbtn"' + act('class', c.id) + '>' + esc(c.name) + '</button><div class="cellsub">' + esc(c.grade) + '</div>'; } },
       { h: 'Grade', x: function (c) { return c.grade; } },
       { h: 'Teacher(s)', k: 'teacher', v: function (c) { return c.teacher; }, x: function (c) { return c.teacher; }, c: function (c) { return '<div class="clip" title="' + esc(c.teacher) + '">' + esc(c.teacher) + '</div>'; } }];
-    var lessonsCol = { h: 'Class Pointer lessons', k: 'lessons', n: true, v: function (c) { return c.lessonsKnown ? c.lessons : null; }, x: function (c) { return c.lessonsKnown ? c.lessons : NED; }, c: function (c) { return c.lessonsKnown ? '<b>' + num(c.lessons) + '</b>' + (teaching && c.minutes ? '<div class="cellsub">' + num(c.minutes) + ' min</div>' : '') : ned(); } };
-    if (teaching) cols.push(lessonsCol, { h: 'Minutes', x: function (c) { return c.minutes || ''; } },
-      { h: 'Taught by', k: 'taught', v: function (c) { return c.lessonsKnown && taught(c) || null; }, x: function (c) { return c.lessonsKnown ? taught(c) : NED; }, c: function (c) { return c.lessonsKnown && c.lessons ? '<div class="clip" title="' + esc(taught(c)) + '">' + esc(taught(c)) + '</div>' : '<span class="muted">—</span>'; } });
+    var lessonsCol = { h: teaching ? 'Opened' : 'Class Pointer opened', k: 'lessons', n: true, v: function (c) { return c.lessonsKnown ? c.lessons : null; }, x: function (c) { return c.lessonsKnown ? c.lessons : NED; }, c: function (c) { return c.lessonsKnown ? '<b>' + num(c.lessons) + '</b>' + (teaching && c.lessons ? '<div class="cellsub">' + esc(minutesText(c)) + '</div>' : '') : ned(); } };
+    var only = function (k) { return function (c) { return c.lessonsKnown ? c[k] : NED; }; };
+    if (teaching) cols.push(lessonsCol,
+      { h: 'With boys', k: 'withBoys', n: true, v: function (c) { return c.lessonsKnown && c.lessons ? c.withBoys : null; }, x: only('withBoys'), c: function (c) { return c.lessonsKnown && c.lessons ? (c.withBoys || !c.notKnown ? '<b>' + num(c.withBoys) + '</b>' : '<span class="muted">Not known</span>') + (c.noBoys || (c.notKnown && c.withBoys) ? '<div class="cellsub">' + esc(kinds({ noBoys: c.noBoys, notKnown: c.notKnown })) + '</div>' : '') : '<span class="muted">—</span>'; } },
+      { h: 'No boys joined', x: only('noBoys') }, { h: 'Not known', x: only('notKnown') },
+      { h: 'Minutes recorded', x: function (c) { return c.lessonsKnown && c.timed ? c.minutes : ''; } }, { h: 'Times with a length', x: only('timed') },
+      { h: 'Opened by', k: 'taught', v: function (c) { return c.lessonsKnown && taught(c) || null; }, x: function (c) { return c.lessonsKnown ? taught(c) : NED; }, c: function (c) { return c.lessonsKnown && c.lessons ? '<div class="clip" title="' + esc(taught(c)) + '">' + esc(taught(c)) + '</div>' : '<span class="muted">—</span>'; } });
     else cols.push(
       { h: 'Boys active', k: 'rate', v: function (c) { return c.boysKnown && c.total ? c.active / c.total : null; }, x: function (c) { return c.boysKnown ? c.active : NED; }, c: function (c) { return !c.boysKnown ? ned() : '<div class="activitycell">' + (c.total ? meter(pct(c.active, c.total), c.active / c.total >= 0.5 ? 'green' : 'amber') : '') + '<b>' + c.active + ' / ' + c.total + '</b><span class="muted">' + (c.total ? pct(c.active, c.total) + '%' : '—') + '</span>' + change(c) + '</div>'; } },
       { h: 'Enrolled', x: function (c) { return c.total; } }, lessonsCol);
-    var st = teaching ? function (c) { return !c.lessonsKnown ? [NED, 'amber'] : c.lessons ? ['Lesson recorded', 'green'] : ['No lesson', 'amber']; } : statusOf;
-    cols.push({ h: 'Status', k: 'status', v: function (c) { return st(c)[0]; }, x: function (c) { return st(c)[0]; }, c: function (c) { return badge.apply(null, st(c)); } });
+    var st = teaching ? function (c) { return !c.lessonsKnown ? [NED, 'amber'] : !c.lessons ? ['Not opened', 'amber'] : c.withBoys ? ['Boys joined', 'green'] : c.notKnown ? ['Not known', ''] : ['No boys joined', 'amber']; } : statusOf;
+    /* On the Class Pointer page the two number columns already say it, so Status is only in the CSV and the table fits its box. */
+    cols.push({ h: 'Status', k: 'status', v: function (c) { return st(c)[0]; }, x: function (c) { return st(c)[0]; }, c: !teaching && function (c) { return badge.apply(null, st(c)); } });
     var t = table(teaching ? 'teaching' : 'classes', cols, rows, s, { row: function (c) { return act('class', c.id); }, none: 'No matching classes' });
-    var opts = teaching ? [['all', 'All classes'], ['nolessons', 'No Class Pointer lessons'], ['lessons', 'Has Class Pointer lessons']] : [['all', 'All activity'], ['none', 'No student activity'], ['low', 'Under 50% active'], ['active', 'Any student activity']];
+    var opts = teaching ? [['all', 'All classes'], ['joined', 'Boys joined'], ['nojoined', 'Opened, no boys known'], ['lessons', 'Opened'], ['nolessons', 'Not opened']] : [['all', 'All activity'], ['none', 'No student activity'], ['low', 'Under 50% active'], ['active', 'Any student activity']];
     return { html: toolbar(search(s, 'Search class or teacher…') + gradeSelect(m, s) + select('status', 'Show', s.status, opts), rows.length + ' of ' + plural(m.list.length, 'class', 'classes')) + t.html, csv: t.csv };
   }
   function classes(m, s) {
     var none = m.list.filter(function (c) { return !c.active; }).length, p = m.p.summary, t = classTable(m, s, false);
     return { title: 'Class usage', sub: 'Compare student participation and teaching activity by class.', csv: t.csv, html: stats([statClasses(m), statBoys(m),
       { id: 'stNone', label: 'No student activity', value: none, den: m.list.length, hint: 'Click to show them', icon: '!', act: 'go', arg: { page: 'classes', status: 'none' }, known: m.boysKnown },
-      { id: 'stUsed', label: 'Class Pointer used', value: p.classesWith, den: p.classesTotal, hint: 'Classes with a lesson', icon: '▣', known: m.lessonsKnown }])
+      { id: 'stUsed', label: 'Class Pointer used', value: p.classesWith, den: p.classesTotal, hint: 'Classes that opened it', icon: '▣', known: m.lessonsKnown }])
       + '<div class="card fill">' + t.html + '<div class="smallnote">A class is active when at least one boy used a tool himself. A boy in two classes is listed in both, but counts once in the school totals.</div></div>' };
   }
   function teaching(m, s) {
     var p = m.p, x = p.summary, t = classTable(m, s, true), not = s.teacherList === 'not', max = p.used.length ? p.used[0].lessons : 1;
-    var side = !m.lessonsKnown ? empty(NED, 'Lessons could not be counted for every class in this period.')
-      : not ? (p.notUsed.map(function (y) { return '<div class="plainrow"><b>' + esc(y.name) + '</b><span class="clip" title="' + esc(y.classNames.join(', ')) + '">' + esc(y.classNames.join(', ')) + '</span></div>'; }).join('') || empty('Every teacher used Class Pointer'))
-        : (p.used.map(function (y, i) { return '<div class="leaderrow"><span class="rank">' + (i + 1) + '</span><div><div class="leadname">' + esc(y.name) + '</div>' + meter(y.lessons / max * 100) + '</div><div class="leadnum">' + num(y.lessons) + '</div></div>'; }).join('') || empty(x.unmatched ? 'No teacher names recorded' : 'No lessons in this period')) + (x.unmatched ? '<div class="muted small">Plus ' + plural(x.unmatched, 'lesson') + ' where the teacher was not recorded.</div>' : '');
-    var seg = '<div class="seg" role="group" aria-label="Teachers"><button type="button" class="' + (not ? '' : 'active') + '" aria-pressed="' + !not + '"' + act('teachers', 'used') + '>Used it</button><button type="button" class="' + (not ? 'active' : '') + '" aria-pressed="' + not + '"' + act('teachers', 'not') + '>Did not' + (m.lessonsKnown ? ' · ' + p.notUsed.length : '') + '</button></div>';
-    return { title: 'Class Pointer', sub: 'Actual lessons taught, rather than all website usage.', csv: t.csv, html: stats([statLessons(m),
+    var side = !m.lessonsKnown ? empty(NED, 'Class Pointer could not be counted for every class in this period.')
+      : not ? (p.notUsed.length ? '<div class="muted small" id="noNamedNote">' + (x.unmatched ? 'Not sure: ' + plural(x.unmatched, 'time') + ' had no teacher recorded, so one of these may have opened it.' : 'Nothing is recorded in their name in this period.') + '</div>' : '') + (p.notUsed.map(function (y) { return '<div class="plainrow"><b>' + esc(y.name) + '</b><span class="clip" title="' + esc(y.classNames.join(', ')) + '">' + esc(y.classNames.join(', ')) + '</span></div>'; }).join('') || empty('Every teacher has a recorded use'))
+        : (p.used.map(function (y, i) { return '<div class="leaderrow"><span class="rank">' + (i + 1) + '</span><div><div class="leadname"><button type="button" class="rowbtn"' + act('go', { page: 'activity', activityTab: 'lessons', activityTeacher: y.id }) + '>' + esc(y.name) + '</button></div>' + meter(y.lessons / max * 100) + '</div><div class="leadnum">' + num(y.lessons) + '</div></div>'; }).join('') || empty(x.unmatched ? 'No teacher names recorded' : 'Not opened in this period')) + (x.unmatched ? '<div class="muted small">Plus ' + plural(x.unmatched, 'time') + ' where the teacher was not recorded.</div>' : '');
+    var seg = '<div class="seg" role="group" aria-label="Teachers"><button type="button" class="' + (not ? '' : 'active') + '" aria-pressed="' + !not + '"' + act('teachers', 'used') + '>Used it</button><button type="button" class="' + (not ? 'active' : '') + '" aria-pressed="' + not + '"' + act('teachers', 'not') + '>No named use' + (m.lessonsKnown ? ' · ' + p.notUsed.length : '') + '</button></div>';
+    return { title: 'Class Pointer', sub: 'How often Class Pointer was opened, and whether boys joined.', csv: t.csv, html: stats([statLessons(m),
       { id: 'stCpTeachers', label: 'Teachers using Class Pointer', value: x.teachersUsed, den: x.teachersTotal, hint: pct(x.teachersUsed, x.teachersTotal) + '% of teachers', icon: '♙', act: 'teachers', arg: 'used', known: m.pointerTeachersKnown },
-      { id: 'stWith', label: 'Classes with a lesson', value: x.classesWith, den: x.classesTotal, hint: pct(x.classesWith, x.classesTotal) + '% of classes', icon: '▤', act: 'go', arg: { page: 'teaching', status: 'lessons' }, known: m.lessonsKnown },
-      { id: 'stWithout', label: 'Classes with no lesson', value: x.classesTotal - x.classesWith, den: x.classesTotal, hint: 'Click to filter', icon: '!', act: 'go', arg: { page: 'teaching', status: 'nolessons' }, known: m.lessonsKnown }])
-      + '<div class="two fill"><div class="card fill">' + t.html + '</div><div class="card fill sidecard">' + head('Lessons by teacher', '', seg) + '<div class="leader" id="teacherList">' + side + '</div><button type="button" class="btn sidebtn"' + act('go', { page: 'activity', activityTab: 'lessons' }) + '>View lesson history →</button></div></div>' };
+      { id: 'stWith', label: 'Classes where boys joined', value: x.classesJoined, den: x.classesTotal, hint: 'Opened in ' + plural(x.classesWith, 'class', 'classes'), icon: '▤', act: 'go', arg: { page: 'teaching', status: 'joined' }, known: m.lessonsKnown },
+      { id: 'stWithout', label: 'Classes that did not open it', value: x.classesTotal - x.classesWith, den: x.classesTotal, hint: 'Click to filter', icon: '!', act: 'go', arg: { page: 'teaching', status: 'nolessons' }, known: m.lessonsKnown }])
+      + '<div class="two fill"><div class="card fill">' + t.html + '</div><div class="card fill sidecard">' + head('Opened by teacher', '', seg) + '<div class="leader" id="teacherList">' + side + '</div><button type="button" class="btn sidebtn"' + act('go', { page: 'activity', activityTab: 'lessons' }) + '>View Class Pointer history →</button></div></div>' };
   }
 
   /* ---------- Learning progress ---------- */
@@ -270,7 +283,7 @@
       { id: 'stEnrolled', label: 'Enrolled', value: c.total, hint: esc(c.name), icon: '▤' },
       { id: 'stActive', label: 'Active students', value: c.active, den: c.total, hint: c.total ? pct(c.active, c.total) + '% active' : 'No enrollment', icon: '◎', known: c.boysKnown },
       { id: 'stIdle', label: 'No activity', value: Math.max(0, c.total - c.active), hint: 'In this period', icon: '!', known: c.boysKnown },
-      { id: 'stClassLessons', label: 'Class Pointer lessons', value: c.lessons, hint: 'In this period', icon: '▣', known: c.lessonsKnown }])
+      { id: 'stClassLessons', label: 'Class Pointer opened', value: c.lessons, hint: esc(kinds(c)) || 'In this period', icon: '▣', known: c.lessonsKnown }])
       + '<div class="card fill">' + toolbar(select('studentClass', 'Class', c.id, m.list.map(function (x) { return [x.id, x.name]; })) + search(s, 'Search student…') + select('studentStatus', 'Show', s.studentStatus, [['all', 'All students'], ['active', 'Active'], ['inactive', 'No activity']]), plural(rows.length, 'student') + ' shown') + t.html
       + '<div class="smallnote">“Last active” is the most recent recorded activity, not only in this period. “Never” means nothing was recorded.</div></div>' };
   }
@@ -280,8 +293,8 @@
     var lessons = U.lessonList({ rows: m.d.rows, classes: m.d.classes, teachers: m.d.teachers, people: m.d.people, range: m.d.range }), games = U.gameBreakdown({ rows: m.d.rows, range: m.d.range });
     var isGames = s.activityTab === 'games', plays = games.reduce(function (n, g) { return n + g.plays; }, 0), known = m.logOk && m.cov !== 'none';
     var tab = function (id, label) { return '<button type="button" id="tab-' + id + '" class="' + (s.activityTab === id ? 'active' : '') + '" aria-pressed="' + (s.activityTab === id) + '"' + act('tab', id) + '>' + esc(label) + '</button>'; };
-    var seg = '<div class="seg" role="group" aria-label="Activity">' + tab('lessons', 'Class Pointer lessons' + (known ? ' · ' + num(lessons.length) : '')) + tab('games', 'Games' + (known ? ' · ' + plural(plays, 'open') : '')) + '</div>';
-    var filters = seg, count = '', t, note, dash = '<span class="muted">—</span>', partial = known ? '' : '<div class="partial">' + NED + ' for a full list: ' + (m.cov === 'none' ? 'recording began ' + esc(dayYear(U.dayStart(U.RECORDING.log))) + '.' : 'some classes could not be loaded.') + '</div>';
+    var seg = '<div class="seg" role="group" aria-label="Activity">' + tab('lessons', 'Class Pointer opened' + (known ? ' · ' + num(lessons.length) : '')) + tab('games', 'Games' + (known ? ' · ' + plural(plays, 'open') : '')) + '</div>';
+    var filters = seg, count = '', t, note, dash = '<span class="muted">—</span>', notRec = '<span class="muted">Not known</span>', partial = known ? '' : '<div class="partial">' + NED + ' for a full list: ' + (m.cov === 'none' ? 'recording began ' + esc(dayYear(U.dayStart(U.RECORDING.log))) + '.' : 'some classes could not be loaded.') + '</div>';
     if (isGames) {
       t = table('games', [
         { h: 'Game', k: 'name', v: function (g) { return g.label; }, x: function (g) { return g.label; }, c: function (g) { return '<button type="button" class="rowbtn" aria-expanded="' + (s.gameOpen === g.id) + '"' + act('game', g.id) + '>' + esc(g.label) + '</button>'; } },
@@ -291,20 +304,24 @@
       ], games, s, { row: function (g) { return act('game', g.id); }, none: known ? 'No games opened in this period' : NED, noneText: ' ', after: function (g, n) { return s.gameOpen !== g.id ? '' : '<tr class="gamerow"><td colspan="' + n + '"><b>Classes that opened it</b><div class="gamegrid">' + g.classes.map(function (c) { return '<span>' + esc(c.name) + '<b>' + num(c.count) + '</b></span>'; }).join('') + '</div></td></tr>'; } });
       note = 'Opens count recorded game starts, not minutes of play. Click a game to see its classes.';
     } else {
-      var rows = lessons.filter(function (l) { return (s.activityClass === 'all' || l.classId === s.activityClass) && matches([l.taughtBy, l.teacher, l.className, day(l.when), (l.features || []).join(' ')].join(' '), s.query); });
-      filters += search(s, 'Search lessons…') + select('activityClass', 'Class', s.activityClass, [['all', 'All classes']].concat(m.list.map(function (c) { return [c.id, c.name]; })));
-      count = rows.length + ' of ' + plural(lessons.length, 'lesson');
+      /* By the person recorded as opening it, never by the teachers assigned to the class: a time with nobody recorded is not his. */
+      var by = {}; lessons.forEach(function (l) { if (l.taughtById) by[l.taughtById] = l.taughtBy; });
+      if (s.activityTeacher !== 'all' && s.activityTeacher !== 'none' && !by[s.activityTeacher]) by[s.activityTeacher] = ((m.d.teachers || []).concat(m.d.people || []).filter(function (t) { return t.id === s.activityTeacher; })[0] || {}).name || 'This teacher';
+      var byList = Object.keys(by).map(function (id) { return [id, by[id]]; }).sort(function (a, b) { return a[1].localeCompare(b[1]); });
+      var rows = lessons.filter(function (l) { return (s.activityTeacher === 'all' || (l.taughtById || 'none') === s.activityTeacher) && (s.activityClass === 'all' || l.classId === s.activityClass) && (s.activityKind === 'all' || l.kind === s.activityKind) && matches([l.taughtBy || 'Not recorded', l.className, day(l.when), (l.features || []).join(' ')].join(' '), s.query); });
+      filters += search(s, 'Search teacher or class…') + select('activityTeacher', 'Opened by', s.activityTeacher, [['all', 'All teachers']].concat(byList, [['none', 'Not recorded']])) + select('activityClass', 'Class', s.activityClass, [['all', 'All classes']].concat(m.list.map(function (c) { return [c.id, c.name]; }))) + select('activityKind', 'Boys joined', s.activityKind, [['all', 'All times'], ['withBoys', 'With boys'], ['noBoys', 'No boys joined'], ['notKnown', 'Not known']]);
+      count = rows.length + ' of ' + num(lessons.length);
       var pad = function (n) { return ('0' + n).slice(-2); }, iso = function (t0) { var x = new Date(t0); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); };
       t = table('lessons', [
         { h: 'Teacher', k: 'teacher', v: function (l) { return l.taughtBy || null; }, x: function (l) { return l.taughtBy || 'Not recorded'; }, c: function (l) { return l.taughtBy ? '<b>' + esc(l.taughtBy) + '</b>' : '<span class="muted" title="' + esc('Teachers of this class: ' + (l.teacher || 'none set')) + '">Not recorded</span>'; } },
         { h: 'Class', k: 'class', v: function (l) { return l.className; }, x: function (l) { return l.className; }, c: function (l) { return esc(l.className); } },
         { h: 'Date', k: 'when', v: function (l) { return l.when; }, x: function (l) { return iso(l.when); }, c: function (l) { return esc(new Date(l.when).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })); } },
         { h: 'Start', x: function (l) { return time(l.when); }, c: function (l) { return esc(time(l.when)); } },
-        { h: 'Length', k: 'minutes', n: true, v: function (l) { return l.minutes; }, x: function (l) { return l.minutes == null ? '' : l.minutes; }, c: function (l) { return l.minutes == null ? dash : num(l.minutes) + ' min'; } },
-        { h: 'Boys', k: 'boys', n: true, v: function (l) { return l.joined; }, x: function (l) { return l.joined == null ? '' : l.joined; }, c: function (l) { return l.joined == null ? dash : num(l.joined); } },
+        { h: 'Length', k: 'minutes', n: true, v: function (l) { return l.minutes; }, x: function (l) { return l.minutes == null ? '' : l.minutes; }, c: function (l) { return l.minutes == null ? notRec : num(l.minutes) + ' min'; } },
+        { h: 'Boys joined', k: 'boys', n: true, v: function (l) { return l.joined; }, x: function (l) { return l.joined == null ? '' : l.joined; }, c: function (l) { return l.joined == null ? notRec : l.joined ? '<b>' + num(l.joined) + '</b>' : '0'; } },
         { h: 'Features used', wrap: true, x: function (l) { return l.features === null ? '' : l.features.join('; ') || 'None'; }, c: function (l) { return l.features === null ? dash : toolBadges(l.features) || '<span class="muted">None</span>'; } }
-      ], rows, s, { none: known ? (lessons.length ? 'No matching lessons' : 'No lessons in this period') : NED, noneText: lessons.length ? 'Try changing the filters.' : ' ' });
-      note = 'A dash means that detail was not recorded for the lesson. Length is as recorded, from opening the lesson to ending it, not active teaching minutes.';
+      ], rows, s, { none: known ? (lessons.length ? 'Nothing matches' : 'Class Pointer was not opened in this period') : NED, noneText: lessons.length ? 'Try changing the filters.' : ' ' });
+      note = '“Not known” means it was not recorded, not that nobody came. Length is from opening Class Pointer to ending it, not teaching time.';
     }
     return { title: 'Activity log', sub: 'Teaching sessions and game usage, without mixing the two.', csv: t.csv, html: '<div class="card fill">' + toolbar(filters, count) + partial + t.html + '<div class="smallnote">' + note + '</div></div>' };
   }
@@ -325,9 +342,9 @@
     var c = m.byId[id], d = U.classDetail({ rows: m.d.rows, classId: id, range: m.d.range, now: m.d.now }), tools = d.tools.filter(function (t) { return m.toolKnown(t.id); });
     var html = drawHead(c.name, c.teacher) + badge.apply(null, statusOf(c)) + stats([
       { id: 'dwBoys', label: 'Boys active', value: c.active, den: c.total, hint: c.total ? pct(c.active, c.total) + '%' + (c.change ? ' · ' + (c.change > 0 ? '▲' : '▼') + Math.abs(c.change) + ' vs ' + esc(m.cmpWord) : '') : 'No enrollment', icon: '◎', known: c.boysKnown },
-      { id: 'dwLessons', label: 'Class Pointer lessons', value: c.lessons, hint: c.minutes ? num(c.minutes) + ' min in all' : 'Recorded lessons', icon: '▣', known: c.lessonsKnown }]);
+      { id: 'dwLessons', label: 'Class Pointer opened', value: c.lessons, hint: esc(minutesText(c)) || 'In this period', icon: '▣', known: c.lessonsKnown }]);
     if (c.boysKnown && c.total) html += '<h3>Student participation</h3>' + meter(pct(c.active, c.total), 'green') + '<div class="split"><span>' + c.active + ' active</span><span>' + Math.max(0, c.total - c.active) + ' not active</span></div>';
-    if (c.lessonsKnown && c.lessons) html += '<h3>Lessons taught by</h3>' + c.taughtBy.map(function (t) { return '<div class="toolitem"><span>' + esc(t.name) + '</span><b>' + t.count + '</b></div>'; }).join('') + (c.unmatched ? '<div class="toolitem"><span>Teacher not recorded</span><b>' + c.unmatched + '</b></div>' : '');
+    if (c.lessonsKnown && c.lessons) html += '<h3>Class Pointer: did boys join?</h3>' + [['With boys', c.withBoys], ['No boys joined', c.noBoys], ['Not known', c.notKnown]].map(function (k) { return '<div class="toolitem"><span>' + k[0] + '</span><b>' + num(k[1]) + '</b></div>'; }).join('') + '<h3>Class Pointer opened by</h3>' + c.taughtBy.map(function (t) { return '<div class="toolitem"><span>' + esc(t.name) + '</span><b>' + t.count + '</b></div>'; }).join('') + (c.unmatched ? '<div class="toolitem"><span>Teacher not recorded</span><b>' + c.unmatched + '</b></div>' : '');
     html += '<h3>Tools used</h3>' + (tools.map(function (t) { return '<div class="toolitem"><span>' + esc(t.label) + '</span><b>' + num(t.count) + '</b></div>'; }).join('') || '<div class="muted small">' + (c.boysKnown && c.lessonsKnown ? 'No tools used in this period.' : NED) + '</div>');
     if (d.activities && c.boysKnown && c.lessonsKnown) html += '<h3>' + (d.byWeek ? 'Activity by week' : 'Activity by day') + '</h3>' + chart(d.days);
     html += '<div class="drawbtns"><button type="button" class="btn primary"' + act('go', { page: 'students', studentClass: id }) + '>View student activity →</button><button type="button" class="btn"' + act('go', { page: 'activity', activityTab: 'lessons', activityClass: id }) + '>View Class Pointer history →</button><button type="button" class="btn"' + act('progress', id) + '>View learning progress →</button></div>';

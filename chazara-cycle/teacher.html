@@ -111,7 +111,7 @@ tr.detail td{background:#f7fbff;padding:8px 12px 12px}
 </style>
 <script src="../shared/report-view.js?v=20261222-reports1"></script><script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script><script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"></script><script src="../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
 <script src="../firebase-config.js"></script><script src="../class-confirm-gate.js"></script><script src="../site-settings.js?v=20261215-day1"></script>
-<script src="cycle-core.js?v=20261227-taught4"></script><script src="live-status.js?v=20261227-roster3"></script>
+<script src="cycle-core.js?v=20261228-handsfree1"></script><script src="live-status.js?v=20261227-roster3"></script>
 <script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script>
 </head>
 <body>
@@ -209,8 +209,8 @@ function sessionsHtml(id){
  return '<div class="sess"><b>Sessions</b>'+shown.map(x=>{
   const when=new Date(x.at).toLocaleString(undefined,{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
   const range=x.keys.length?CC.hebRef(x.keys[0],many)+(x.keys.length>1?' – '+CC.hebRef(x.keys[x.keys.length-1],many):''):'';
-  return '<div class="s"><b>'+esc(when)+'</b><span>'+esc(CC.clock(x.secs))+' on the timer · '+esc(String(Math.round(x.heard/6)/10))+' min heard</span><span>'+(x.keys.length?x.keys.length+' pesukim: <span class="r">'+esc(range)+'</span>':'<span class="muted">no pesukim moved on from</span>')+'</span></div>';
- }).join("")+(list.length>5?'<button type="button" data-more="'+esc(id)+'">'+(allSess.has(id)?"Show fewer":"Show all "+list.length)+'</button>':'')+'<span class="muted">Pesukim: the ones he moved through with Next; not proof of reading or mastery. Minutes heard: his own computer\'s mic (points use the server\'s own count).</span></div>';
+  return '<div class="s"><b>'+esc(when)+'</b><span>'+esc(CC.clock(x.secs))+' on the timer · '+esc(String(Math.round(x.heard/6)/10))+' min heard</span><span>'+(x.keys.length?x.keys.length+' pesukim: <span class="r">'+esc(range)+'</span>':'<span class="muted">no pesukim moved on from</span>')+'</span>'+(x.hf?'<span>'+(x.self?'Self-reported finish: <bdi class="r">'+esc(CC.hebRef(x.self.to,many))+'</bdi>'+(x.self.from&&x.self.n>1?' ('+x.self.n+' pesukim from <bdi class="r">'+esc(CC.hebRef(x.self.from,many))+'</bdi>)':''):'<span class="muted">Hands-free: did not say where he finished</span>')+'</span>':'')+'</div>';
+ }).join("")+(list.length>5?'<button type="button" data-more="'+esc(id)+'">'+(allSess.has(id)?"Show fewer":"Show all "+list.length)+'</button>':'')+'<span class="muted">Pesukim: the ones he moved through with Next; not proof of reading or mastery. Minutes heard: his own computer\'s mic (points use the server\'s own count). Self-reported finish: the pasuk he tapped as his last after reading hands-free; his own report, not checked, and not counted as pesukim moved through.</span></div>';
 }
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("button[data-more]");if(!b)return;e.stopPropagation();const id=b.dataset.more;allSess.has(id)?allSess.delete(id):allSess.add(id);draw()},true);
 function summary(){

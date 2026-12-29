@@ -302,3 +302,22 @@ body,.btn,.notice,.pill-blue,.strip-next,.ref{font-family:'Nunito','Noto Sans He
 .here-tag.off{visibility:hidden}
 .prow.here{border-color:#f3d27a;background:#fffcf0}
 #teacherChoice{display:block}
+
+/* Hands-free (owner, 28 Dec 2026): his pesukim from his place, like a Chumash page, to read on his own. Nothing is marked
+   and nothing needs a tap; the box scrolls only if he wants it to. */
+.view-toggle .vt{padding:5px 13px}
+.read-text{width:100%;overflow-y:auto;text-align:justify;text-align-last:right;line-height:1.85;font:500 clamp(26px,2.5vw,34px) 'Noto Serif Hebrew','Times New Roman',serif;color:#14213d;padding:4px 10px 8px 4px;border-bottom:2px solid #dbe6f4;margin-bottom:4px}
+.read-text[hidden]{display:none}
+.read-perek{display:block;text-align:center;font:800 16px 'Nunito',Arial,sans-serif;color:#4b5b73;margin:8px 0 2px}
+.read-perek:first-child{margin-top:0}
+.read-num{font:700 0.62em 'Noto Serif Hebrew','Times New Roman',serif;color:#1557c0;margin:0 2px 0 6px;vertical-align:0.15em}
+#live[data-view="read"] .pasuk-head{display:none}
+/* Session summary after a hands-free session: one optional question, Skip right beside it. */
+.finish-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.finish-head .h2{margin:0}
+#finishGrid .pgrid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+#finishGrid .pbox{min-height:74px}
+#finishGrid{overflow-y:auto}
+.finish-saved{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;padding:10px;background:var(--green-s);border:1px solid #9edcaf;border-radius:16px;color:#14532d;font-size:18px}
+.finish-saved[hidden],#finishCard[hidden],#reviewedCard[hidden],#finishDoneRow[hidden]{display:none}
+#finishDoneRow{margin-top:8px}

@@ -86,6 +86,15 @@
         const row = { at: Number(s.at), secs: tenth(s.secs), heard: tenth(s.heard), keys };
         if (Number(s.end) > 0) row.end = Number(s.end);
         if (Number(s.minutes) > 0) row.minutes = Math.floor(Number(s.minutes));
+        // Hands-free reading (owner, 28 Dec 2026): hf = he used the Hands-free view; self = where HE SAID he finished (his own
+        // tap, never checked): { to, from?, n }. Kept apart from keys (the pesukim he moved through with Next).
+        if (s.hf === true) row.hf = true;
+        const to = s.self && typeof s.self === 'object' ? parseKey(s.self.to)?.key : null;
+        if (to) {
+          row.self = { to, n: Math.min(MAX_ITEMS, Math.max(1, Math.floor(Number(s.self.n) || 1))) };
+          const from = parseKey(s.self.from)?.key;
+          if (from) row.self.from = from;
+        }
         return [id, row];
       })
       .sort((a, b) => a[1].at - b[1].at).slice(-MAX_SESSIONS);
@@ -246,6 +255,37 @@
     }
     if (out.moved || out.counted) { c.started = true; c.updatedAt = nowMs; }
     return out;
+  }
+
+  // Hands-free reading (owner, 28 Dec 2026): he reads from his own Chumash (or the screen) without touching anything. At the
+  // end he MAY tap the last pasuk he read ("Where did you finish?"). Only that tap, confirmed by him, moves his place: the
+  // next session starts at the pasuk after it, round and round (past the last pasuk his cycle starts again, a new round).
+  //   fromKey: the first pasuk shown in the session (where he started), for the self-reported range only.
+  //   Returns { cycle, saved, next, range, newRound }. range = the pesukim from fromKey to toKey in his cycle order (just
+  //   [toKey] when fromKey is no longer in his list). Nothing is counted as reviewed (log and counts stay as they were):
+  //   it is his own report, shown to his teacher as self-reported, never as pesukim moved through or as proof of reading.
+  //   roundBefore: when he changes an answer already saved for this session, the round he had before the first answer, so a
+  //   changed answer never adds a second new round.
+  function finishAt(cycle, fromKey, toKey, nowMs = Date.now(), roundBefore = null) {
+    const c = normalize(cycle), p = parseKey(toKey);
+    const out = { cycle: c, saved: false, next: c.next, range: [], newRound: false };
+    if (!p || !c.items[p.key]) return out;
+    if (Number(roundBefore) >= 1) c.round = Math.floor(Number(roundBefore));
+    const keys = Object.keys(c.items).sort(compareKeys), j = keys.indexOf(p.key), f = parseKey(fromKey)?.key, i = f ? keys.indexOf(f) : -1;
+    out.range = i < 0 ? [p.key] : reviewRange(keys, keys[i], p.key);
+    const n = (j + 1) % keys.length;
+    // He went past the end of his cycle: the pasuk he finished on is its last, or he started after it (wrapped round).
+    if (n === 0 || (i >= 0 && i > j)) { c.round += 1; out.newRound = true; }
+    c.next = keys[n]; c.started = true; c.updatedAt = nowMs;
+    out.saved = true; out.next = c.next;
+    return out;
+  }
+  // Puts his self-reported finish on this session's row (the row saved when the session ended). No row = nothing.
+  function noteSelfFinish(cycle, id, self) {
+    const c = normalize(cycle);
+    if (!c.sessions[id] || !self || !parseKey(self.to)) return c;
+    c.sessions = normalizeSessions(Object.assign({}, c.sessions, { [id]: Object.assign({}, c.sessions[id], { self }) }));
+    return c;
   }
 
   // "Perek 1 · Pasuk 3" (with the sefer when asked).
@@ -480,5 +520,5 @@
     };
   }
 
-  return { SEFORIM, MAX_ITEMS, PRESET_MINUTES, MAX_MINUTES, PESUKIM, pesukimIn, seferInfo, keyOf, parseKey, torahPosition, compareKeys, normalize, sortedKeys, position, fromPlace, reviewRange, add, remove, applyReviewed, advance, REVIEW_GAP_MS, recordSession, normalizeSessions, MAX_SESSIONS, refLabel, hebNum, hebRef, setPlace, parseRanges, rangesText, perakimChoice, perakimRecord, perakimLabel, taughtKeys, isTaught, taughtLabel, perekAllowed, classPerek, gridGroups, firstWords, visibleCycle, mergeVisible, nyDay, weekDays, reviewTotals, reviewCount, LOG_DAYS, validMinutes, clock, nextPointAt, sessionMeter, METER_CALIBRATION_MS, speakCounter, PAUSE_BRIDGE_MS };
+  return { SEFORIM, MAX_ITEMS, PRESET_MINUTES, MAX_MINUTES, PESUKIM, pesukimIn, seferInfo, keyOf, parseKey, torahPosition, compareKeys, normalize, sortedKeys, position, fromPlace, reviewRange, add, remove, applyReviewed, advance, REVIEW_GAP_MS, finishAt, noteSelfFinish, recordSession, normalizeSessions, MAX_SESSIONS, refLabel, hebNum, hebRef, setPlace, parseRanges, rangesText, perakimChoice, perakimRecord, perakimLabel, taughtKeys, isTaught, taughtLabel, perekAllowed, classPerek, gridGroups, firstWords, visibleCycle, mergeVisible, nyDay, weekDays, reviewTotals, reviewCount, LOG_DAYS, validMinutes, clock, nextPointAt, sessionMeter, METER_CALIBRATION_MS, speakCounter, PAUSE_BRIDGE_MS };
 });

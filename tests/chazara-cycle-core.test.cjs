@@ -506,8 +506,8 @@ test('My pesukim: the list gets the whole screen (wide page, one slim header row
   assert.match(css, /\.list\{flex:1;min-height:0;overflow-y:auto/);
   // No self-assessment (owner, 27 Dec 2026): no "I know this", no drop-downs.
   assert.doesNotMatch(html + app, /I know this|seferPick|perekPick|toggleKnow/);
-  assert.match(html, /chazara-cycle\.css\?v=20261227-taught4/);
-  assert.match(html, /app\.js\?v=20261227-roster4/);
+  assert.match(html, /chazara-cycle\.css\?v=20261228-handsfree1/);
+  assert.match(html, /app\.js\?v=20261228-handsfree1/);
 });
 
 test('tap grid: pesukim grouped by perek in Torah order, opening on the class perek, else his place (owner, 22 Dec 2026)', () => {

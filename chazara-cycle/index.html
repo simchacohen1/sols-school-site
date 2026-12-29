@@ -26,7 +26,7 @@
 <title>Chazara | SOLS Tools</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&family=Noto+Serif+Hebrew:wght@500;700&display=swap">
-<link rel="stylesheet" href="chazara-cycle.css?v=20261227-taught4">
+<link rel="stylesheet" href="chazara-cycle.css?v=20261228-handsfree1">
 <script src="../vendor/firebase/10.7.1/firebase-app-compat.js"></script>
 <script src="../vendor/firebase/10.7.1/firebase-auth-compat.js"></script>
 <script src="../vendor/firebase/10.7.1/firebase-database-compat.js"></script>
@@ -98,7 +98,7 @@
   </section>
   <section class="card live-card">
     <!-- A small, calm timer (the rules are unchanged) and one steady sound bar that moves with his voice. No changing words. -->
-    <div class="listen-row"><div class="timer"><span class="timer-label">Review time</span><span id="timer">00:00</span><small id="timerOf"></small></div><div class="listen" id="listen" data-state="quiet" data-heard="0"><span aria-hidden="true">🎤</span><span class="listen-label">Your voice</span><span class="listen-bar" role="meter" aria-label="Your voice" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="listenLevel"></i></span></div><div class="view-toggle" role="group" aria-label="How many pesukim to show"><button type="button" id="viewOne" class="vt" aria-pressed="true">One pasuk</button><button type="button" id="viewMany" class="vt" aria-pressed="false">Many pesukim</button></div></div>
+    <div class="listen-row"><div class="timer"><span class="timer-label">Review time</span><span id="timer">00:00</span><small id="timerOf"></small></div><div class="listen" id="listen" data-state="quiet" data-heard="0"><span aria-hidden="true">🎤</span><span class="listen-label">Your voice</span><span class="listen-bar" role="meter" aria-label="Your voice" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="listenLevel"></i></span></div><div class="view-toggle" role="group" aria-label="How many pesukim to show"><button type="button" id="viewOne" class="vt" aria-pressed="true">One pasuk</button><button type="button" id="viewMany" class="vt" aria-pressed="false">Many pesukim</button><button type="button" id="viewRead" class="vt" aria-pressed="false" title="Read aloud from your Chumash or the screen. Nothing to press.">Hands-free</button></div></div>
     <div class="points"><span>⭐ <b id="livePoints">0 points</b> earned so far</span><span class="sep"></span><span id="nextPoint">Next point at 01:00</span></div>
     <div class="pasuk-card">
       <div class="pasuk-head">
@@ -109,6 +109,9 @@
       <p class="hebrew big" id="liveHebrew" lang="he" dir="rtl"></p>
       <!-- Many pesukim (owner, 25 Dec 2026): his cycle in order, from his place, in one box that scrolls. -->
       <div class="many-list" id="liveMany" hidden></div>
+      <!-- Hands-free (owner, 28 Dec 2026): his pesukim from his place, like a Chumash, to read on his own. Nothing is marked and
+           nothing needs a tap: the timer and the mic go on by themselves. At the end he may tap where he finished. -->
+      <div class="read-text" id="liveRead" hidden lang="he" dir="rtl"></div>
       <div class="ref soft" id="liveHint">Read and translate this pasuk aloud.</div>
     </div>
     <div class="live-actions">
@@ -140,7 +143,19 @@
       <div class="muted small center" id="sumNote">(3 points per completed minute)</div>
     </section>
   </div>
-  <section class="card">
+  <!-- Hands-free session (owner, 28 Dec 2026): ONE optional question. Only his own tap, confirmed, moves his place. -->
+  <section class="card" id="finishCard" hidden>
+    <div class="finish-head">
+      <h2 class="h2" id="finishTitle">📍 Where did you finish? <small class="muted">(optional)</small></h2>
+      <button type="button" id="finishSkip" class="btn outline small">Skip</button>
+    </div>
+    <div class="hint-pill" id="finishHint">Tap the last pasuk you read. Next time you start at the one after it. Not sure? Press Skip. Your time and points are already saved.</div>
+    <div class="list" id="finishGrid"></div>
+    <div class="finish-saved" id="finishSaved" hidden><b id="finishSavedText"></b><button type="button" id="finishChange" class="btn outline small">Change</button></div>
+    <!-- Its own Done: after a hands-free session with no Next pressed, the card below (which has the other Done) is hidden. -->
+    <div class="save-row" id="finishDoneRow"><span></span><button type="button" id="finishDone" class="btn primary">Done ›</button></div>
+  </section>
+  <section class="card" id="reviewedCard">
     <!-- Owner, 27 Dec 2026: nothing to tick. The pesukim he moved on from with Next are already saved. -->
     <h2 class="h2" id="reviewedTitle">📖 You went through</h2>
     <div class="list" id="reviewList"></div>
@@ -183,10 +198,10 @@
 </div>
 
 <script src="../chayus-meter/core.js?v=20261215-fullminute"></script>
-<script src="cycle-core.js?v=20261227-taught4"></script>
+<script src="cycle-core.js?v=20261228-handsfree1"></script>
 <script src="pesukim-text.js?v=20261210-cycle1"></script>
 <script src="live-status.js?v=20261227-roster3"></script>
-<script src="app.js?v=20261227-roster4"></script>
+<script src="app.js?v=20261228-handsfree1"></script>
 <script defer src="../class-pointer-prototype/activity-share.js?v=20261215-parts1"></script>
 </body>
 </html>

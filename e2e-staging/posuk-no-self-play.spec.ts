@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
 import { loadCredentials, signInAdult } from './staging-common';
+import { branchBuild } from './branch-build';
 
 // Posuk Practice, teacher's Marking tab: nothing plays unless the teacher presses Play or is in Start marking.
 // A fictional boy sends recordings while the teacher page is open. Fictional staging accounts, own temporary class.
@@ -91,7 +92,8 @@ async function removeRecordings(page: Page) {
   log('removed: ' + await page.evaluate(`(async () => { let n = 0; for (const s of gradeData.items.filter(x => x.sid === 'test_student_alef' && x.status === 'pending' && [${[FIRST, SECOND, THIRD]}].includes(Number(x.startPosuk)))) { await postGradeAction({ action: 'posuk-delete', studentId: s.sid, submissionId: s.id }); n++; } return n; })()`));
 }
 
-test('recordings arrive while the teacher page is open: silent; only Play and Start marking make sound', async ({ browser }) => {
+test('recordings arrive while the teacher page is open: silent; only Play and Start marking make sound', async ({ browser: plain }) => {
+  const browser = await branchBuild(plain, SITE);
   test.setTimeout(540000);
   const tp = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage();
   tp.on('pageerror', e => console.log('TEACHER PAGEERROR', e.message));

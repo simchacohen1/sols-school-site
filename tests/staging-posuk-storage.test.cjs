@@ -16,6 +16,7 @@ function loadStagingMedia() {
     if (name === 'firebase-functions/v2/https') return { onRequest: (opts) => { options = opts; return {}; } };
     if (name === 'firebase-admin') return { apps: [{ options: { projectId: 'fun-torah-tools-staging' } }], initializeApp() {} };
     if (name === './firebase-resource-targets.cjs') return require('../backend/functions-staging/firebase-resource-targets.cjs');
+    if (name === './private-media-teacher.cjs') return require('../backend/functions-staging/private-media-teacher.cjs');
     throw Error('Unexpected dependency in staging media test: ' + name);
   };
   new Function('require', 'module', 'exports', read('backend/functions-staging/private-media-url.js'))(mockRequire, mod, mod.exports);

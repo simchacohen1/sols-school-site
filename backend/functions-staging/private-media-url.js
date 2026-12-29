@@ -1,6 +1,7 @@
 'use strict';
 const {onRequest}=require('firebase-functions/v2/https');
 const admin=require('firebase-admin');
+const {teacherMayRead}=require('./private-media-teacher.cjs');
 if(!admin.apps.length)admin.initializeApp();
 // STAGING COPY of backend/functions/private-media-url.js (fun-torah-tools-staging only).
 // Differences: the staging owner and bucket, approved staging test accounts may sign in
@@ -43,15 +44,7 @@ async function canReadMedia(db,identity,path){
   if(ownerEmail||adminRow.val()===true)return true;
   const stagingPassword=identity.b3StagingAccount===true&&identity.firebase?.sign_in_provider==='password';
   if(identity.firebase?.sign_in_provider!=='google.com'&&!stagingPassword)return false;
-  if(!classId){const profile=await db.ref(`b3Games/students/${ownerId}/profile`).get();classId=String(profile.child('classId').val()||'');}
-  if(!classId)return false;
-  const [teacher,classActive,ownerMember]=await Promise.all([
-    db.ref(`b3Games/workspaces/b3-2026/teachers/${identity.uid}`).get(),
-    db.ref(`b3Games/workspaces/b3-2026/classes/${classId}/active`).get(),
-    db.ref(`b3Games/workspaces/b3-2026/classes/${classId}/members/${ownerId}`).get()
-  ]);
-  // The owner's membership row existing also proves the class exists.
-  return teacher.child('active').val()===true&&teacher.child('classIds/'+classId).val()===true&&classActive.val()!==false&&ownerMember.exists()&&ownerMember.child('active').val()!==false;
+  return teacherMayRead(db,identity.uid,ownerId,classId,undefined,path);
 }
 exports.canReadMedia=canReadMedia;
 

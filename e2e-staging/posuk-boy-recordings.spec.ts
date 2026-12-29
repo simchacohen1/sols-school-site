@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
 import { loadCredentials, signInAdult, takeBackWaitingRecordings } from './staging-common';
+import { branchBuild } from './branch-build';
 import { overlapsAtEverySize } from '../e2e/helpers/overlap-detector';
 
 // Posuk Practice > Teacher > Marking, two things (staging preview, fictional accounts, own temporary class):
@@ -80,7 +81,8 @@ async function recordAndSend(page: Page, posuk: number) {
 const POSUKIM = [24, 25, 26, 27];
 const COMMENTS = { p27: 'Beautiful reading, very clear', p26: 'Go slower at the end', p25: 'Much better than last time', p24: 'Remember the last word' };
 
-test('one boy: his list, Previous / Next and arrow keys; a comment with any grade reaches the boy', async ({ browser }) => {
+test('one boy: his list, Previous / Next and arrow keys; a comment with any grade reaches the boy', async ({ browser: plain }) => {
+  const browser = await branchBuild(plain, SITE);
   test.setTimeout(540000);
   const tp = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage();
   tp.on('pageerror', e => console.log('TEACHER PAGEERROR', e.message));

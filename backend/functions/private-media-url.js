@@ -1,6 +1,7 @@
 'use strict';
 const {onRequest}=require('firebase-functions/v2/https');
 const admin=require('firebase-admin');
+const {teacherMayRead}=require('./private-media-teacher.cjs');
 if(!admin.apps.length)admin.initializeApp();
 const SAFE_PATH=/^[^\x00-\x1f\x7f\\?#]{1,600}$/u; // Uploaded filenames may include spaces or Hebrew.
 
@@ -39,20 +40,7 @@ async function canReadMedia(db,identity,path,trace){
   const adminRow=await db.ref('b3Games/admins/'+identity.uid+'/active').get();
   if(ownerEmail||adminRow.val()===true)return true;
   if(identity.firebase?.sign_in_provider!=='google.com')return no('not-a-google-sign-in');
-  if(!classId){const profile=await db.ref(`b3Games/students/${ownerId}/profile`).get();classId=String(profile.child('classId').val()||'');}
-  if(!classId)return no('student-profile-has-no-class');
-  if(trace)trace.classId=classId;
-  const [teacher,classActive,ownerMember]=await Promise.all([
-    db.ref(`b3Games/workspaces/b3-2026/teachers/${identity.uid}`).get(),
-    db.ref(`b3Games/workspaces/b3-2026/classes/${classId}/active`).get(),
-    db.ref(`b3Games/workspaces/b3-2026/classes/${classId}/members/${ownerId}`).get()
-  ]);
-  // The owner's membership row existing also proves the class exists.
-  if(teacher.child('active').val()!==true)return no('teacher-not-active');
-  if(teacher.child('classIds/'+classId).val()!==true)return no('teacher-not-assigned-to-class');
-  if(classActive.val()===false)return no('class-inactive');
-  if(!ownerMember.exists()||ownerMember.child('active').val()===false)return no('student-not-active-member-of-class');
-  return true;
+  return teacherMayRead(db,identity.uid,ownerId,classId,trace,path);
 }
 exports.canReadMedia=canReadMedia;
 

@@ -9,6 +9,7 @@ function loadMediaModule(adminServices={}){
   const mockRequire=name=>{
     if(name==='firebase-functions/v2/https')return {onRequest:(options,handler)=>handler};
     if(name==='firebase-admin')return {apps:[],initializeApp(){},...adminServices};
+    if(name==='./private-media-teacher.cjs')return require('../backend/functions/private-media-teacher.cjs');
     throw Error('Unexpected dependency in media test: '+name);
   };
   new Function('require','module','exports',fs.readFileSync(path.join(__dirname,'../backend/functions/private-media-url.js'),'utf8'))(mockRequire,mod,mod.exports);

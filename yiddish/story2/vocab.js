@@ -1,7 +1,7 @@
-/* Story 2 vocabulary colors, the same as Story 1's reader (../reader.js): learned (green), practicing (orange), new in this
-   step (blue). Every Story 1 word that appears in the text is looked at, not only the step's short review list (`known`).
-   It reads the boy's saved progress and only adds colored spans around existing letters: the text, the timed .w word spans,
-   the audio and the progress are never changed. Pure functions plus paint(); tests: tests/yiddish-story2-vocab.test.cjs. */
+/* Story 2 vocabulary colors, the same as Story 1's reader (../reader.js): previously introduced (green) = every word in the class's Story 1
+   lessons and every word of an earlier step, wherever it appears; learning now (blue) = the words of the step on the screen.
+   A boy's progress is never read here. It only adds colored spans around existing letters: the text, the timed .w word spans
+   and the audio are never changed. Pure functions plus paint(); tests: tests/yiddish-story2-vocab.test.cjs. */
 (function (root) {
   'use strict';
   const LIGATURES = {'\u05F0': 'וו', '\u05F1': 'וי', '\u05F2': 'יי'};
@@ -28,16 +28,13 @@
     return out;
   }
 
-  // What each word is for this boy at this step (from 0): {id: 'learned' | 'practicing' | 'new'}. Words of later steps are left out.
-  // The rule is Story 1's: 2 credits = learned. A Story 1 word also practiced in Story 2 counts with whichever record is higher.
-  function kinds({step, words1 = [], words2 = [], progress1 = {}, progress2 = {}}) {
-    const out = {}, credits = p => Number(p && p.credits) || 0;
-    for (const w of words1) out[w.id] = Math.max(credits((progress1 || {})[w.id]), credits((progress2 || {})[w.id])) >= 2 ? 'learned' : 'practicing';
-    for (const w of words2) {
-      if (w.step > step) continue;
-      const p = (progress2 || {})[w.id];
-      out[w.id] = credits(p) >= 2 ? 'learned' : p || w.step < step ? 'practicing' : 'new';
-    }
+  // What each word is in this step (from 0): {id: 'earlier' | 'now'}. Only the order of the stories and steps counts, so the
+  // teacher and every boy see the same colors (issue 1579). Words of later steps are left out.
+  // story1Words: the word ids in this class's own Story 1 lessons; without it every word of the standard Story 1 list counts.
+  function kinds({step, words1 = [], words2 = [], story1Words = null}) {
+    const out = {};
+    for (const w of words1) if (!story1Words || story1Words.includes(w.id)) out[w.id] = 'earlier';
+    for (const w of words2) if (w.step <= step) out[w.id] = w.step === step ? 'now' : 'earlier';
     return out;
   }
 

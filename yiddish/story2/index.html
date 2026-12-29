@@ -49,7 +49,7 @@ main{height:auto;flex:1 1 auto;min-height:0;display:grid;grid-template-columns:v
 .para.active{background:#ffec8b;border-color:#bc8a00}
 .w{border-radius:5px}.w.on{background:#ffb020;color:#1d1300;box-shadow:0 0 0 2px #1d1300}
 /* Vocabulary colors (vocab.js), the same as Story 1's reader. The word being spoken keeps its own look: solid orange with a dark ring. */
-.vw{font-weight:bold;font-size:1.12em;border-radius:6px;padding:0 3px}.vw.learned{color:#11733b;background:#dcf5e5}.vw.practicing{color:#a14b00;background:#ffecd2}.vw.new{color:#1d4ed8;background:#dbeafe}
+.vw{font-weight:bold;font-size:1.12em;border-radius:6px;padding:0 3px}.vw.earlier{color:#11733b;background:#dcf5e5}.vw.now{color:#1d4ed8;background:#dbeafe}
 .w.on .vw{background:transparent;color:inherit}
 .vw-legend{display:flex;gap:10px;flex-wrap:wrap;font:bold 14px Arial;padding:6px 14px}.vw-legend span{padding:3px 9px;border-radius:999px}
 .empty{font-size:20px;color:#614d19;padding:18px;line-height:1.5}
@@ -76,8 +76,8 @@ main{height:auto;flex:1 1 auto;min-height:0;display:grid;grid-template-columns:v
   <button type="button" id="lessonNext">Next part →</button>
   <span id="lessonCount" aria-live="polite"></span><span class="lesson-end" id="lessonEnd" role="status"></span>
 </nav>
-<main><section class="card pic-card" aria-label="Pictures"><div class="bar"><label>Picture width <input id="width" type="range" min="30" max="75" value="55"></label></div><div id="stage" class="stage"></div><div id="caption" class="caption"></div><div id="picNav" class="bar nav"><button id="prev">← Previous</button><strong id="count"></strong><button id="next">Next →</button></div><div id="thumbs" class="thumbs"></div><div class="hint" id="picHint">Pictures follow the audio. You can also use ← / → or click a paragraph.</div></section><section class="card" aria-label="Story text"><div class="bar textbar"><button id="smaller">A−</button><strong id="fontLabel">28 px</strong><button id="bigger">A+</button><button id="top">Text top</button><label><input type="checkbox" id="follow" checked> Follow the audio</label></div><div class="vw-legend" id="vocabLegend" hidden><span class="vw learned">Learned</span><span class="vw practicing">Practicing</span><span class="vw new">New in this step</span></div><div class="transcript" id="text"></div><div class="hint">Original wording preserved. Click a paragraph to highlight it<span id="seekHint" hidden> and play from there</span>. <span id="notice" role="status"></span></div></section></main>
-<script src="story.js?v=2"></script><script src="word-times.js?v=2"></script><script src="words.js?v=20261211-1"></script><script src="../content.js"></script><script src="vocab.js?v=20261227-1"></script><script src="../../firebase-config.js"></script><script src="../api.js?v=20261227-access2"></script>
+<main><section class="card pic-card" aria-label="Pictures"><div class="bar"><label>Picture width <input id="width" type="range" min="30" max="75" value="55"></label></div><div id="stage" class="stage"></div><div id="caption" class="caption"></div><div id="picNav" class="bar nav"><button id="prev">← Previous</button><strong id="count"></strong><button id="next">Next →</button></div><div id="thumbs" class="thumbs"></div><div class="hint" id="picHint">Pictures follow the audio. You can also use ← / → or click a paragraph.</div></section><section class="card" aria-label="Story text"><div class="bar textbar"><button id="smaller">A−</button><strong id="fontLabel">28 px</strong><button id="bigger">A+</button><button id="top">Text top</button><label><input type="checkbox" id="follow" checked> Follow the audio</label></div><div class="vw-legend" id="vocabLegend"><span class="vw earlier" id="vocabEarlier">Previously introduced</span><span class="vw now">Learning now</span></div><div class="transcript" id="text"></div><div class="hint">Original wording preserved. Click a paragraph to highlight it<span id="seekHint" hidden> and play from there</span>. <span id="notice" role="status"></span></div></section></main>
+<script src="story.js?v=2"></script><script src="word-times.js?v=2"></script><script src="words.js?v=20261211-1"></script><script src="../content.js"></script><script src="vocab.js?v=20261227-order2"></script><script src="../../firebase-config.js"></script><script src="../api.js?v=20261227-access2"></script>
 <script>
 (() => {
   const S = window.YIDDISH_STORY_2 || {}, WT = window.YIDDISH_STORY_2_WORD_TIMES || null, $ = id => document.getElementById(id);
@@ -100,8 +100,8 @@ main{height:auto;flex:1 1 auto;min-height:0;display:grid;grid-template-columns:v
   // Steps a signed-in boy may read (set from his Yiddish lesson below); everyone else sees all steps.
   let openSteps = Infinity;
   let currentLesson = 0, changingLesson = false;
-  // A signed-in boy's own progress in both stories ({one, two}); without it no word is colored.
-  let progress = null;
+  // The words in this class's own Story 1 lessons (its teacher can take words out), from the server; null = not known.
+  let story1Words = null;
   let state = { font: 28, width: 55 }, pos = 0, activePara = -1, onWord = null;
   try { state = { ...state, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) {}
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
@@ -180,15 +180,42 @@ main{height:auto;flex:1 1 auto;min-height:0;display:grid;grid-template-columns:v
     changingLesson = false;
     if (play && audioReady) audio.play().catch(() => {});
   }
-  /* Learned, practicing and new words in the step on the screen (vocab.js). */
+  /* Words of Story 1 and earlier steps, and words of the step on the screen (vocab.js): the same for the teacher and every boy. */
   function paintVocab() {
     const V = window.YiddishStory2Vocab, words2 = window.YIDDISH_STORY_2_CONTENT?.words || [], words1 = window.YIDDISH_CONTENT?.words || [];
-    if (!progress || !V) return;
+    if (!V) return;
     try {
-      const kind = V.kinds({ step: currentLesson, words1, words2, progress1: progress.one, progress2: progress.two });
+      const kind = V.kinds({ step: currentLesson, words1, words2, story1Words });
       for (let p = lessons[currentLesson].first; p < lessons[currentLesson].last; p++) V.paint($('p' + p), [...words2, ...words1], kind);
-      $('vocabLegend').hidden = false;
     } catch (e) { console.warn('Could not mark story words:', e.message); }
+  }
+  // Without the class's own list the colors use the standard Story 1 words, and the legend says so.
+  function setStory1Words(list) {
+    $('vocabEarlier').textContent = 'Previously introduced' + (Array.isArray(list) ? '' : ' (standard word list)');
+    if (!Array.isArray(list) || String(list) === String(story1Words)) return;
+    story1Words = list; paintVocab();
+  }
+  // A teacher has no student session: the same list, for the class being shown (words only, no boys' records).
+  async function teacherStory1Words() {
+    const load = async account => {
+      try {
+        const classId = new URLSearchParams(location.search).get('class') || (account.access?.classIds || [])[0];
+        if (typeof classId !== 'string') return setStory1Words(null);
+        setStory1Words((await window.YiddishAPI.call('teacherStory1Words', { classId, idToken: await account.user.getIdToken() })).story1Words);
+      } catch (e) { setStory1Words(null); }
+    };
+    const account = await window.B3TeacherAccountReady;
+    if (account?.user && account.authorized) return load(account);
+    setStory1Words(null);
+    // That signal can answer before his sign-in is ready, and a listener added that early is told "not a teacher" once and never
+    // corrected (seen on staging, 28 Dec 2026). So listen again after 1, 2, 3... seconds, about a minute in all, until he is known.
+    let done = false, tries = 0;
+    const listen = () => {
+      if (done || ++tries > 10) return;
+      window.B3SiteSettings?.onAuthStateChanged((user, authorized, access) => { if (!done && user && authorized) { done = true; load({ user, access }); } });
+      setTimeout(listen, 1000 * tries);
+    };
+    listen();
   }
   lessons.forEach((part,i) => {
     const option = document.createElement('option');
@@ -304,7 +331,7 @@ main{height:auto;flex:1 1 auto;min-height:0;display:grid;grid-template-columns:v
   }
   async function checkAccess() {
     const st = await window.YiddishAPI.call('status', {story:2});
-    progress = { one: st.story1Progress || {}, two: st.progress || {} }; paintVocab();
+    setStory1Words(st.story1Words);
     if (st.noStory) return closeStory('Your teacher has not added a Yiddish story for your class yet.');
     const n = Number(st.config?.unlockedSteps?.[st.student.classId]) || 0;
     if (st.locked || n < 1) return closeStory('Your teacher has not opened Story 2 yet.');
@@ -314,10 +341,10 @@ main{height:auto;flex:1 1 auto;min-height:0;display:grid;grid-template-columns:v
     const saved = key => { try { return sessionStorage.getItem(key); } catch (e) { return null; } };
     if (window.B3Guest && window.B3Guest.isGuest()) return closeStory('Story 2 is for signed-in boys.');
     if (!saved('yiddishSession')) {
-      if (!saved('b3Games_studentId')) return;
+      if (!saved('b3Games_studentId')) return teacherStory1Words();
       closeStory('One moment…');
       const account = await window.B3TeacherAccountReady;
-      if (account && account.user && account.authorized) return openStory(lessons.length);
+      if (account && account.user && account.authorized) { teacherStory1Words(); return openStory(lessons.length); }
       return closeStory('Open Yiddish first, then choose your story.');
     }
     closeStory('One moment…');

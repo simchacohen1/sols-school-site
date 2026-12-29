@@ -92,8 +92,10 @@ test('nothing else changes: other places, other words, Find the shoresh and the 
 
 test('the picker says which pasuk the words are from, and every button and Check words use it',()=>{
   const s=read('class-pointer-prototype/student-boards.js');
-  assert.match(read('class-pointer-prototype/board-source-picker.js'),/listing,\{book:st\.book\.id,perek:st\.perek,pasuk:st\.nums\[0\]\}\)/);
-  assert.match(s,/list=Posuk\.words\(next\.join\(' '\)\);place=from;/);
-  assert.equal((s.match(/Posuk\.rows\(/g)||[]).length,(s.match(/Posuk\.rows\((k\.)?kind,list,find,place\)/g)||[]).length);
+  assert.match(read('class-pointer-prototype/board-source-core.js'),/place:\{book:pick\.book,perek:pick\.perek,pasuk:n\}/);
+  assert.match(read('class-pointer-prototype/board-source-picker.js'),/S\.passagesOf\(from,hebNum\)/);
+  // One place reads the words (rowsOf), and it always goes pasuk by pasuk.
+  assert.equal((s.match(/Posuk\.passageRows\(kind,passages,find,Tiles\.sourceWords\)/g)||[]).length,1);
+  assert.equal((s.match(/Posuk\.rows\(/g)||[]).length,1,'only for tiles that were cut by hand');
   assert.equal(require('../chazara-cycle/cycle-core.js').seferInfo('Bereishis').id,'Bereishis');
 });

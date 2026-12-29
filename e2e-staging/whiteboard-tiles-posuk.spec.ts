@@ -83,8 +83,14 @@ async function reopen(p: Page, name: string) {
   const row = p.locator('dialog.ftt-saved-dialog .ftt-saved-row').filter({ hasText: name });
   await expect(row).toHaveCount(1, { timeout: 45000 });
   await row.getByRole('button', { name: 'Open', exact: true }).click();
+  // If the window does not close, say what happened to the clicks.
+  await p.evaluate(() => { const w = window as any; w.__open = []; const at = Date.now(), log = (x: string) => w.__open.push((Date.now() - at) + ' ' + x);
+    for (const k of ['pointerdown', 'pointerup', 'click', 'close', 'cancel']) document.addEventListener(k, e => { const n = e.target as HTMLElement; log(k + ' ' + n.tagName + ' ' + (n.getAttribute?.('aria-label') || n.textContent || '').trim().slice(0, 40)); }, true);
+    window.addEventListener('error', e => log('error ' + e.message)); window.addEventListener('unhandledrejection', e => log('rejected ' + (e.reason?.message || e.reason)));
+    new MutationObserver(list => { for (const m of list) { for (const n of m.addedNodes) if ((n as HTMLElement).tagName === 'DIALOG') log('dialog in: ' + (n.textContent || '').trim().slice(0, 60)); for (const n of m.removedNodes) if ((n as HTMLElement).tagName === 'DIALOG') log('dialog out'); } }).observe(document.body, { childList: true }); });
   await p.locator('dialog[aria-label="Please confirm"]').getByRole('button', { name: 'Open', exact: true }).click();
-  await expect(p.locator('dialog.ftt-saved-dialog')).toHaveCount(0, { timeout: 45000 });
+  try { await expect(p.locator('dialog.ftt-saved-dialog')).toHaveCount(0, { timeout: 45000 }); }
+  catch (e) { console.log('OPEN: ' + JSON.stringify(await p.evaluate(() => ({ log: (window as any).__open, dialogs: [...document.querySelectorAll('dialog')].map(d => [d.open, d.getAttribute('aria-label'), (d.querySelector('.ftt-saved-status')?.textContent || '')]) })))); throw e; }
 }
 const placed = (b: Board) => Object.fromEntries((b?.tiles || []).map(t => [t.id, t.box]));
 

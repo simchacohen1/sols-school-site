@@ -124,7 +124,8 @@ test('prepared on My Whiteboard without touching a boy’s screen, sent only aft
   };
   const spy = () => t.evaluate(() => { const w = window as any, P = w.ClassPointerPosuk, make = P.make; w.__made = []; w.ClassPointerPosuk.make = (...a: any[]) => { const m = make(...a); w.__made.push(m); return m; }; });
   await spy();
-  const lastMade = () => t.evaluate(() => (window as any).__made.at(-1)) as Promise<Made>;
+  // The page also makes boards just to count the words. The one that was really used carries its place in the sefer ("… · …").
+  const lastMade = () => t.evaluate(() => (window as any).__made.filter((m: any) => m.activity?.instruction.includes(' · ')).at(-1)) as Promise<Made>;
 
   // ---- The boys already have an activity, and each has started it ----
   await expect(entry, 'the Student Whiteboards page keeps its own button').toBeHidden();
@@ -195,7 +196,7 @@ test('prepared on My Whiteboard without touching a boy’s screen, sent only aft
   // ---- Just the words, on the teacher's own whiteboard ----
   for (const c of [2, 1]) { await chips.first().getByRole('button', { name: '✕' }).click(); await expect(chips).toHaveCount(c - 1); }
   await pasuk(17);
-  await picker.getByRole('button', { name: 'On my whiteboard' }).click();
+  await picker.getByRole('button', { name: 'On my whiteboard', exact: true }).click();
   await expect(dialog).toBeHidden({ timeout: 45000 });
   await t.waitForTimeout(1500); await undisturbed('words on my whiteboard');
   await shot(t, 'teacher-words-on-my-own-whiteboard-private');
@@ -227,7 +228,10 @@ test('prepared on My Whiteboard without touching a boy’s screen, sent only aft
   await t.waitForTimeout(1500); await shot(t, 'teacher-after-send-both-boards-open');
 
   // ---- The mouse arrow, boy A ----
-  const tileAt = (await state(A, 0)).tiles[0], free = { x: .5, y: .42 };
+  const tileAt = (await state(A, 0)).tiles[0], free = { x: .5, y: .92 };
+  // Under the boxes, where no word is laid out. (Words can fill two rows, so a spot between them is not always empty.)
+  const under = (at: { x: number; y: number }) => A.evaluate(at => { const w = window as any, T = w.ClassPointerTiles, f = w.ClassPointerBoards.exportBoard(), p = f.pages ? f.pages[0] : { act: f.activity, tiles: f.tiles }; return T.tileAt(p.act, p.tiles, at, 1249, 703)?.id || T.boxLayout(p.act).find((b: any) => Math.abs(at.x - b.x) <= b.w / 2 && Math.abs(at.y - b.y) <= b.h / 2)?.id || ''; }, at);
+  expect(await under(free), 'an empty spot').toBe(''); expect(await under(tileAt), 'a word').toBe(tileAt.id);
   await tool(A, 'select').click();
   expect(await arrow(A, free.x, free.y), 'Select: a normal arrow').toBe('default');
   await shot(A, 'boy-A-select-is-a-normal-arrow');
@@ -235,12 +239,12 @@ test('prepared on My Whiteboard without touching a boy’s screen, sent only aft
   for (const [name, want] of [['pen', 'crosshair'], ['highlight', 'crosshair'], ['shape', 'crosshair'], ['text', 'text'], ['eraser', 'cell'], ['pointer', 'default']]) { await tool(A, name).click(); expect(await arrow(A, free.x, free.y), name).toBe(want); }
   // The keyboard: the tool button is reached and pressed without a mouse.
   await tool(A, 'pen').focus(); await A.keyboard.press('Enter'); expect(await arrow(A, free.x, free.y), 'pen by keyboard').toBe('crosshair');
-  await drag(A, '#myBoard', { x: .5, y: .42 }, { x: .56, y: .45 });
+  await drag(A, '#myBoard', { x: .5, y: .92 }, { x: .56, y: .95 });
   await tool(A, 'select').focus(); await A.keyboard.press('Space');
-  expect(await arrow(A, .53, .435), 'over his own line: move').toBe('move');
+  expect(await arrow(A, .53, .935), 'over his own line: move').toBe('move');
   const strokes = async () => (await board(A)).pages[0].strokes;
   await expect.poll(async () => (await strokes()).length).toBe(1); const drawn = JSON.stringify(await strokes());
-  await drag(A, '#myBoard', { x: .53, y: .435 }, { x: .6, y: .435 });
+  await drag(A, '#myBoard', { x: .53, y: .935 }, { x: .6, y: .935 });
   await expect.poll(async () => JSON.stringify(await strokes()), { message: 'select-drag still moves the line' }).not.toBe(drawn);
   // Words can still be dragged with Select, and the score is right.
   for (const b of made.activity.boxes) { const now = await state(A, 0), id = (made.answers[b.id] as string[]).find(x => !now.tiles.find(y => y.id === x)!.box)!;
@@ -251,7 +255,7 @@ test('prepared on My Whiteboard without touching a boy’s screen, sent only aft
   // After a refresh the arrow is still right.
   await A.reload({ waitUntil: 'domcontentloaded' });
   await expect(A.locator('#myBoard .boards-bar')).toBeVisible({ timeout: 90000 }); await tool(A, 'select').click();
-  expect(await arrow(A, .3, .42), 'Select after a refresh').toBe('default');
+  expect(await arrow(A, free.x, free.y), 'Select after a refresh').toBe('default');
 
   // ---- Boy B, touch: tools by tap, a word dragged with a finger ----
   await tool(B, 'text').tap(); await tool(B, 'select').tap();

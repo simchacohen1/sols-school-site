@@ -124,7 +124,8 @@ test('a list of boards with their own activities: a private practice board, Chec
   const mark = (i: number) => t.locator('.board-tile').filter({ has: t.locator('.board-name', { hasText: boys[i].name }) }).first();
   // What the teacher's page made (activity and answers), noted here so the test knows the right places. The boys' pages never have this.
   await t.evaluate(() => { const w = window as any, P = w.ClassPointerPosuk, make = P.make; w.__made = []; P.make = (...a: any[]) => { const m = make(...a); if (!m.error) w.__made.push(m); return m; }; });
-  const madeNow = () => t.evaluate(() => (window as any).__made) as Promise<Made[]>;
+  // The page also makes boards just to count the words. The one that was really used carries its place in the sefer ("… · …").
+  const madeNow = () => t.evaluate(() => (window as any).__made.filter((m: any) => m.activity.instruction.includes(' · '))) as Promise<Made[]>;
 
   // ---- A list: meanings of one pasuk, shorashim of another, and a pasuk just to read ----
   await t.getByRole('button', { name: /Hebrew tiles/ }).click();
@@ -244,7 +245,7 @@ test('a list of boards with their own activities: a private practice board, Chec
   await nums.getByLabel('Posuk 1', { exact: true }).click({ timeout: 30000 });
   await cards.nth(0).getByRole('button', { name: /Try it/ }).click();
   await expect(practice).toBeVisible(); await t.waitForTimeout(500);
-  await practice.getByRole('button', { name: /Put on my whiteboard/ }).click();
+  await practice.getByRole('button', { name: /Pin a picture/ }).click();
   await expect(practice).toBeHidden({ timeout: 45000 }); await expect(dialog).toBeHidden();
   const own = await t.evaluate(async () => (await (window as any).ClassPointerPdf.exportPieces()).map((x: any) => x.strokes.map((m: any) => m.tool === 'picture' ? 'picture' : m.text))) as string[][];
   expect(own).toEqual([['KEEP THIS'], ['picture']]);

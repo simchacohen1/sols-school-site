@@ -992,9 +992,12 @@
     let tile=false;try{tile=!!s.grab?.hit?.({x:p.x,y:p.y})}catch{}
     return tile?{s,p,kind:'tile'}:null;
   }
+  // A question or a window on top of the board (a dialog, or a popover) gets its own clicks: what is on the board under it is not picked up.
+  const inWindowOnTop=target=>!!target?.closest?.('dialog,[popover]');
   document.addEventListener('pointerdown',e=>{
     if(mode!=='open'||st.tool!=='select'||capture.hidden||pid!==null||e.button!==0)return;
     if(root.contains(e.target))return;
+    if(inWindowOnTop(e.target))return;
     const found=markUnder(e);
     if(!found){
       if(selected){selected=null;sync()}

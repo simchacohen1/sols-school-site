@@ -1694,7 +1694,7 @@
   function openTilesDialog(){
     if(!Tiles)return;
     const panel=el('div','boards-tiles-panel');
-    panel.style.cssText='background:white;color:#142642;border-radius:15px;padding:16px 18px;width:min(980px,95vw);max-height:94vh;box-sizing:border-box;overflow:auto;box-shadow:0 16px 55px #0005;display:grid;gap:10px';
+    panel.style.cssText='background:white;color:#142642;border-radius:15px;padding:16px 18px;width:min(1240px,95vw);max-height:94vh;box-sizing:border-box;overflow:auto;box-shadow:0 16px 55px #0005;display:grid;gap:10px';
     const field=(label,node)=>{const wrap=el('label');wrap.style.cssText='display:grid;gap:4px;font-weight:700';wrap.append(el('span',null,label),node);return wrap};
     const text=el('textarea');text.rows=2;text.dir='rtl';text.lang='he';text.maxLength=Tiles.LIMITS.source;
     text.style.cssText='font:400 26px "David Libre","Frank Ruehl CLM","Times New Roman",serif;padding:8px;border:2px solid #94a3b8;border-radius:10px;width:100%;box-sizing:border-box';
@@ -1730,11 +1730,13 @@
     else{
       // Pick a pasuk or a Mishnah (nothing to type), or paste or type as before.
       const pick=el('div','boards-tiles-pick'),tabs=el('div','boards-modes'),choices={};
-      const sent=async made=>{
+      const sent=async list=>{
         const ready=await openToSend();if(!ready)return;
-        close();sendActivity(made.activity,{answers:made.answers,confirmed:ready==='asked'});
+        if(list.length===1){close();sendActivity(list[0].activity,{answers:list[0].answers,confirmed:ready==='asked'});return}
+        if(await sendPieces(list.map(made=>({made})),{confirmed:ready==='asked'}))close();
       };
-      const picker=window.ClassPointerSourcePicker?.mount({root:pick,el,button,parts:loadPosukParts,chooser:activityChooser(sent,{ready:studentsReady,add:made=>picker.add(made),demo:made=>openDemo([{made}])}),demo:openDemo,style:openStyle,styledMade,toTeacher:wordsToTeacher,toStudents:wordsToStudents,studentsReady})||null;
+      const tryIt=list=>openDemo(list.map(made=>({made}))),live=list=>workOnMine(list.map(made=>localPage({made},null)),list.map(made=>made.answers));
+      const picker=window.ClassPointerSourcePicker?.mount({root:pick,el,button,parts:loadPosukParts,chooser:activityChooser(sent,{ready:studentsReady,add:list=>picker.add(list),demo:tryIt,live}),demo:openDemo,style:openStyle,styledMade,toTeacher:wordsToTeacher,toStudents:wordsToStudents,studentsReady})||null;
       const show=name=>{
         pick.hidden=name==='paste';paste.hidden=name!=='paste';if(name!=='paste')void picker?.show(name);
         for(const id of Object.keys(choices))choices[id].setAttribute('aria-pressed',String(id===name));
@@ -1746,11 +1748,11 @@
       }
       choices.paste=button('✏️ Paste or type','Paste or type your own Hebrew words',()=>show('paste'));
       tabs.append(...Object.values(choices));head.append(tabs,x);
-      const ownChooser=activityChooser(sent,{ready:studentsReady,demo:made=>openDemo([{made}])}),ownList=()=>{
-        if(!parts.checked)return Posuk.words(text.value.replace(/\|/g,''));
-        const r=build();return r.error?[]:r.activity.tiles.map(t=>t.text);
+      const ownChooser=activityChooser(sent,{ready:studentsReady,demo:tryIt,live}),ownWords=()=>{
+        if(!parts.checked){ownChooser.use(text.value.replace(/\|/g,''));return}
+        const r=build();ownChooser.use('',r.error?[]:r.activity.tiles.map(t=>t.text));
       };
-      for(const node of [text,whole,parts])node.addEventListener('input',()=>ownChooser.use(ownList()));
+      for(const node of [text,whole,parts])node.addEventListener('input',ownWords);
       const ready=el('div','boards-tiles-ready');ready.append(el('strong',null,'Or let us make the boxes for these words:'),ownChooser.root);
       const sampleOf=()=>{const r=text.value.trim()?build():null;return r&&!r.error?r.activity:null};
       const looks=button('🎨 Style','Font, size and color of the words on the tiles',()=>{
@@ -1780,66 +1782,97 @@
     posukParts.catch(()=>{posukParts=null});
     return posukParts;
   }
-  // The activity buttons for a list of words. One click sends. "✎ Check words" opens the words first, to fill in or change.
-  // more: add(made) puts it on the picker's list of boards, demo(made) opens it on the teacher's practice board.
+  // The activity buttons for one pasuk or many (or for words that were typed). One click sends. "✎ Check words" opens the words first.
+  // Every board has the whole text of its pesukim on top, also the words there is nothing to do with. Words that do not fit on one
+  // board go on to the next. send(list) / more.add(list) / more.demo(list) / more.live(list) get the boards that were made.
   function activityChooser(send,more={}){
     const root=el('div','boards-tiles-activities'),note=el('p','boards-tiles-note');note.setAttribute('role','status');
     const cards=el('div','boards-tiles-cards'),editor=el('div','boards-tiles-editor');editor.hidden=true;
-    let list=[],find=null,failed=false,title='',listing=false,look=null,place=null;
+    // passages: [{text,mark,part,place}] (see board-posuk-core.js). plain: tiles that were cut by hand, with no text to show on top.
+    let passages=[],plain=null,together=true,find=null,failed=false,titleOf=()=>'',nameOf=null,listing=false,look=null;
     // On My Whiteboard (no student boards open) the big buttons open the teacher's own practice board. Sending is a button of its own.
     const alone=()=>!!more.demo&&!!more.ready&&!more.ready();
+    const rowsOf=kind=>!find&&kind?[]:plain?Posuk.rows(kind,plain,find).map(r=>({...r,p:0})):Posuk.passageRows(kind,passages,find,Tiles.sourceWords);
+    // The boards these rows make: {boards,skipped} or {error}.
+    function plan(kind,rows){
+      if(plain){const made=Posuk.make(kind,rows,Tiles.LIMITS);return made.error?made:{boards:[{...made,passages:[],piece:null}],skipped:[]}}
+      const got=Posuk.boardsFrom(kind,passages,rows,{limits:Tiles.LIMITS,together,fits:act=>Tiles.fitsBoard(look?styledMade({activity:act},look).activity:act)});
+      if(!got.boards.length)return{error:'At least two words are needed.',skipped:got.skipped,boards:[]};
+      if(got.boards.length>Pages.MAX_PAGES)return{error:'That makes '+got.boards.length+' boards, and '+Pages.MAX_PAGES+' is the most at one time. Pick fewer pesukim.',skipped:got.skipped,boards:[]};
+      return got;
+    }
     // (Put it in order is no longer offered. A board that was saved with it still opens and works.)
     const kinds=[['meaning','💬 Match the meanings'],['shoresh','🌱 Find the shoresh']].map(([kind,name])=>{
-      const card=el('div','boards-tiles-card'),go=button(name,'Send this activity to every board',()=>finish(kind,Posuk.rows(kind,list,find,place),!listing&&alone()?more.demo:undefined));
+      const card=el('div','boards-tiles-card'),go=button(name,'Send this activity to every board',()=>finish(kind,rowsOf(kind),!listing&&alone()?more.demo:undefined));
       const small=el('span','boards-tiles-count'),check=button('✎ Check words','See every word first, fill in what is missing or change it',()=>edit(kind));
       const line=el('div','boards-tiles-row');line.append(small,check);
       const extra=[];
-      if(more.demo){const tryIt=button('👁 Try it','Do it yourself first, on your own practice board. No student sees it',()=>finish(kind,Posuk.rows(kind,list,find,place),more.demo));tryIt.dataset.when='open';extra.push(tryIt)}
-      if(more.demo&&more.ready){const later=button('✓ Send to students…','Asks first, then opens a whiteboard on every student\'s screen with this activity',()=>finish(kind,Posuk.rows(kind,list,find,place),send));later.dataset.when='alone';extra.push(later)}
-      if(more.add){const add=button('＋ Add to list','Make it one of several boards, one after the other',()=>finish(kind,Posuk.rows(kind,list,find,place),more.add));add.dataset.add='1';extra.push(add)}
+      if(more.live){const live=button('🖍 Do it on my whiteboard','Puts it on your own whiteboard, where you can move the words and check them in front of the class. No student gets a whiteboard',()=>finish(kind,rowsOf(kind),more.live),'boards-live-go');live.dataset.when='alone';extra.push(live)}
+      if(more.demo){const tryIt=button('👁 Try it','Do it yourself first, on your own practice board. No student sees it',()=>finish(kind,rowsOf(kind),more.demo));tryIt.dataset.when='open';extra.push(tryIt)}
+      if(more.demo&&more.ready){const later=button('✓ Send to students…','Asks first, then opens a whiteboard on every student\'s screen with this activity',()=>finish(kind,rowsOf(kind),send));later.dataset.when='alone';extra.push(later)}
+      if(more.add){const add=button('＋ Add to list','Make it one of several boards, one after the other',()=>finish(kind,rowsOf(kind),more.add));add.dataset.add='1';extra.push(add)}
       line.append(...extra);card.append(go,line);
       cards.append(card);return{kind,name,go,small,check,extra};
     });
     function finish(kind,rows,to){
-      const made=Posuk.make(kind,rows,Tiles.LIMITS);
-      if(made.error){note.textContent=made.error;return}
-      // The place in the sefer goes on the board too, so a list of boards is easy to follow.
-      if(title)made.activity.instruction=(title+' · '+made.activity.instruction).slice(0,Tiles.LIMITS.instruction);
-      made.name=kinds.find(k=>k.kind===kind).name;
-      (to||(listing?more.add:send))(styledMade(made,look));
+      const got=plan(kind,rows);
+      if(got.error){note.textContent=got.error;return}
+      const name=kinds.find(k=>k.kind===kind).name;
+      const done=(to||(listing?more.add:send))(got.boards.map(({passages:ps,piece,...made})=>{
+        // The place in the sefer goes on the board too, so a list of boards is easy to follow.
+        const title=titleOf(ps)+(piece?' ('+piece[0]+'/'+piece[1]+')':'');
+        if(title)made.activity.instruction=(title+' · '+made.activity.instruction).slice(0,Tiles.LIMITS.instruction);
+        return{...styledMade(made,look),name,title};
+      }));
+      void Promise.resolve(done).then(why=>{if(why&&typeof why==='string')note.textContent=why});
     }
+    const skippedText=list=>list?.length&&nameOf?nameOf(list)+': fewer than two words to use, so no board. Fill in more with ✎ Check words.':'';
     function refresh(){
       for(const k of kinds){
-        const waiting=!find,known=waiting||!list.length?0:Posuk.rows(k.kind,list,find,place).filter(r=>r.label).length;
-        k.go.disabled=known<2;for(const b of k.extra){b.disabled=known<2;b.hidden=(listing&&b.dataset.add==='1')||(b.dataset.when==='open'&&alone()&&!listing)||(b.dataset.when==='alone'&&(!alone()||listing))}
-        k.go.title=listing?'Add this activity to the list of boards':alone()?'Opens on your own practice board. No student sees it':'Send this activity to every board';k.go.textContent=(listing?'＋ ':'')+k.name;k.check.disabled=!list.length||waiting;
-        k.small.textContent=!list.length?'':waiting?(failed?'Could not load our words':'Loading…'):known+' of '+list.length+' words'+(known<2?' (fill in more)':'');
+        const waiting=!find,rows=waiting?[]:rowsOf(k.kind),known=rows.filter(r=>r.label).length,got=known>1?plan(k.kind,rows):null,n=got&&!got.error?got.boards.length:0;
+        k.go.disabled=!n;for(const b of k.extra){b.disabled=!n;b.hidden=(listing&&b.dataset.add==='1')||(b.dataset.when==='open'&&alone()&&!listing)||(b.dataset.when==='alone'&&(!alone()||listing))}
+        k.go.title=listing?'Add this activity to the list of boards':alone()?'Opens on your own practice board. No student sees it':'Send this activity to every board';k.go.textContent=(listing?'＋ ':'')+k.name;k.check.disabled=!rows.length||waiting;
+        const some=plain||passages.length;
+        k.small.textContent=!some?'':waiting?(failed?'Could not load our words':'Loading…'):known+' of '+rows.length+' words'+(n>1?' · '+n+' boards':'')+(got?.error&&known>1?' · '+got.error:known<2?' (fill in more)':'')+(n&&got.skipped.length?' · '+got.skipped.length+' left out':'');
+        k.small.title=n?skippedText(got.skipped):'';
       }
     }
+    const WHY={small:kind=>kind==='meaning'?'no English':'no shoresh',context:()=>'other meaning',unknown:()=>'not in list'};
     function edit(kind){
-      const rows=Posuk.rows(kind,list,find,place),grid=el('div','boards-tiles-words'),inputs=[];
-      for(const r of rows){
-        const wrap=el('label','boards-tiles-word'),input=el('input');input.type='text';input.dir=kind==='meaning'?'ltr':'rtl';input.value=r.label;input.maxLength=Tiles.LIMITS.label;
-        input.placeholder='left out';input.setAttribute('aria-label',(kind==='meaning'?'Meaning of ':'Shoresh of ')+r.word);
-        const word=el('span',null,r.word);word.lang='he';word.dir='rtl';wrap.append(word,input);grid.append(wrap);inputs.push(input);
+      const rows=rowsOf(kind),grid=el('div','boards-tiles-words'),inputs=[],wraps=[],heads=[];
+      rows.forEach((r,i)=>{
+        if(passages.length>1&&(!i||rows[i-1].p!==r.p)){const h=el('strong','boards-tiles-from',nameOf?nameOf([r.p]):'');h.dir='rtl';heads.push([h,r.p]);grid.append(h)}
+        const wrap=el('label','boards-tiles-word'+(r.label?'':' '+r.why)),input=el('input');input.type='text';input.dir=kind==='meaning'?'ltr':'rtl';input.value=r.label;input.maxLength=Tiles.LIMITS.label;
+        input.placeholder=r.label||!r.why?'left out':WHY[r.why](kind);input.setAttribute('aria-label',(kind==='meaning'?'Meaning of ':'Shoresh of ')+r.word+(r.why?' ('+WHY[r.why](kind)+')':''));
+        const word=el('span',null,r.word);word.lang='he';word.dir='rtl';wrap.append(word,input);grid.append(wrap);inputs.push(input);wraps.push(wrap);
+      });
+      const row=el('div','boards-tiles-row'),count=what=>rows.filter(r=>!r.label&&r.why===what).length;
+      const typed=()=>rows.map((r,i)=>({...r,label:inputs[i].value}));
+      const said=[rows.filter(r=>r.label).length+' ready',...[['unknown','not in our list yet'],['context','with another meaning here'],['small','with nothing to match']].filter(([w])=>count(w)).map(([w,text])=>count(w)+' '+text)];
+      const top=el('div','boards-tiles-row');top.append(el('strong',null,(kind==='meaning'?'Match the meanings':'Find the shoresh')+': a word with an empty box is left out.'),plain?'':el('span','boards-tiles-count',said.join(' · ')));
+      // Many words: first only the ones that wait for the teacher. "Show all" opens the rest.
+      const missing=rows.filter(r=>r.why&&r.why!=='small').length;
+      if(rows.length>24&&missing&&missing<rows.length){
+        let all=false;const more=button('','',()=>{all=!all;show()});
+        const show=()=>{wraps.forEach((w,i)=>{w.hidden=!all&&!(rows[i].why&&rows[i].why!=='small')});for(const [h,p] of heads)h.hidden=!wraps.some((w,i)=>rows[i].p===p&&!w.hidden);more.textContent=all?'Only the '+missing+' to fill in':'Show all '+rows.length+' words'};
+        show();top.append(more);
       }
-      const row=el('div','boards-tiles-row');
-      const typed=()=>rows.map((r,i)=>({word:r.word,label:inputs[i].value}));
-      if(alone()&&!listing)row.append(button('👁 Try it','Opens on your own practice board. No student sees it',()=>finish(kind,typed(),more.demo)));
-      row.append(button(listing?'＋ Add to the list':alone()?'✓ Send to students…':'✓ Send to all boards',listing?'Make it one of the boards on your list':alone()?'Asks first, then opens a whiteboard on every student\'s screen':'Every student gets their own copy',()=>finish(kind,typed())),...(more.add&&!listing?[button('＋ Add to list','Make it one of several boards, one after the other',()=>finish(kind,typed(),more.add))]:[]),...(more.demo&&!(alone()&&!listing)?[button('👁 Try it','Do it yourself first, on your own practice board. No student sees it',()=>finish(kind,typed(),more.demo))]:[]),button('◀ Back','Back to the activities',()=>{editor.hidden=true;cards.hidden=false;note.textContent=''}));
-      editor.replaceChildren(el('strong',null,(kind==='meaning'?'Match the meanings':'Find the shoresh')+': a word with an empty box is left out.'),grid,row);
-      note.textContent='';cards.hidden=true;editor.hidden=false;inputs[0]?.focus();
+      if(alone()&&!listing){if(more.live)row.append(button('🖍 Do it on my whiteboard','Puts it on your own whiteboard, where you can move the words. No student gets a whiteboard',()=>finish(kind,typed(),more.live)));row.append(button('👁 Try it','Opens on your own practice board. No student sees it',()=>finish(kind,typed(),more.demo)))}
+      row.append(button(listing?'＋ Add to the list':alone()?'✓ Send to students…':'✓ Send to all boards',listing?'Make it one of the boards on your list':alone()?'Asks first, then opens a whiteboard on every student\'s screen':'Every student gets their own copy',()=>finish(kind,typed())),...(more.add&&!listing?[button('＋ Add to list','Make it one of several boards, one after the other',()=>finish(kind,typed(),more.add))]:[]),button('◀ Back','Back to the activities',()=>{editor.hidden=true;cards.hidden=false;note.textContent=''}));
+      editor.replaceChildren(top,grid,row);
+      note.textContent='';cards.hidden=true;editor.hidden=false;(inputs.find((x,i)=>!wraps[i].hidden)||inputs[0])?.focus();
     }
     root.append(cards,editor,note);
     loadPosukParts().then(p=>{find=p.find;refresh()},()=>{failed=true;refresh()});
     refresh();
-    return{root,setStyle(style){look=style},
+    const reset=onList=>{listing=onList;note.textContent='';editor.hidden=true;cards.hidden=false;refresh()};
+    return{root,setStyle(style){look=style;refresh()},
       // One activity with these words, to show how a style looks on tiles. null when there are not enough words we know.
-      sample(){let made=null;for(const k of kinds){if(k.go.disabled)continue;finish(k.kind,Posuk.rows(k.kind,list,find,place),m=>{made=m});if(made)return made}return null},
-      // from = {book,perek,pasuk} of a picked pasuk: a word can mean something else there.
-      use(next,where='',onList=false,from=null){
-      // The mark that ends a pasuk goes: it would give away the last word.
-      list=Posuk.words(next.join(' '));place=from;title=where;listing=onList;note.textContent='';editor.hidden=true;cards.hidden=false;refresh()}};
+      sample(){let made=null;for(const k of kinds){if(k.go.disabled)continue;finish(k.kind,rowsOf(k.kind),list=>{made=list[0]});if(made)return made}return null},
+      // Pesukim that were picked: o = {together, title(ps) -> where these are from, name(ps) -> short, listing}.
+      usePassages(list,o={}){passages=list;plain=null;together=o.together!==false;titleOf=ps=>o.title?.(ps)||'';nameOf=o.name||null;reset(!!o.listing)},
+      // Words that were typed or pasted: the text goes on top. Words cut into parts by hand (parts:true) have no text to show.
+      use(text,parts=null){plain=parts;passages=!parts&&Posuk.words(text).length?[{text:text.replace(/\s+/g,' ').trim(),mark:'',part:null,place:null}]:[];together=true;titleOf=()=>'';nameOf=null;reset(false)}};
   }
   // ---------- 📖 Pick a pasuk / 📜 Pick a Mishnah (board-source-picker.js) ----------
   // "On my whiteboard": the words become new pages of the teacher's own whiteboard. Nothing that is on it changes, and it stays
@@ -1936,6 +1969,29 @@
   // The part of a style that tiles can have ("Extra large" is Large there).
   const tileStyle=style=>Tiles.cleanStyle({...(style||{}),size:/large/.test(style?.size||'')?'large':undefined});
   function styledMade(made,style){const {style:_old,...activity}=made.activity,look=tileStyle(style);return{...made,activity:{...activity,...(look?{style:look}:{})}}}
+  // A picture that fills the teacher's whiteboard. It keeps its shape on a whiteboard of any shape.
+  function wholeBoard(image,aspect){
+    const h=Math.min(1,aspect/ASPECT),w=h*ASPECT/aspect;
+    return{tool:'picture',color:'#1f2937',size:.016,points:[{x:(1-w)/2,y:(1-h)/2},{x:(1+w)/2,y:(1+h)/2}],image};
+  }
+  // "Do it on my whiteboard": each board becomes a page of the teacher's own whiteboard, and its words still move there
+  // (board-live.js). It is private until Show to students; then the class watches, and no student gets a whiteboard of their own.
+  // The answers stay in this page. Resolves '' when done, or why it was not.
+  async function workOnMine(pages,right){
+    const Live=window.ClassPointerLiveTiles,most=(window.ClassPointerCore?.PICTURE_MAX_CHARS||150000)-2000;if(!Live)return'This is not available right now. Reload the page and try again.';
+    await new Promise(done=>{let over=false;const end=()=>{if(!over){over=true;done()}};setTimeout(end,1500);Tiles.loadFont(end);if(document.fonts?.check?.('20px "David Libre"'))end()});
+    const images=[];
+    for(const [i,page] of pages.entries()){
+      const image=page.act?Live.keep({act:page.act,tiles:page.tiles,result:page.result||null,answers:right[i]||null}):await pageJpeg(page,most);
+      if(!image)return'The board could not be made. Try again.';images.push(image);
+    }
+    const why=await wordsToTeacher(aspect=>({pages:images.map(image=>({marks:[wholeBoard(image,aspect)]}))}));
+    if(why)return why;
+    // The arrow is the tool that moves words. A pen would write on them.
+    document.querySelector('#fttAnnotate .fa-tool[data-tool="select"]')?.click();
+    B.status('On your whiteboard. Drag the words, then press ✓ Check answers at the top. '+(window.ClassPointerPdf?.isBoardShared?.()?'Students can see it.':'Only you can see it until you press Show to students.'));
+    return'';
+  }
   function openDemo(list){
     closeDemo();
     const answers=new Map(),set=makeSet(list.slice(0,Pages.MAX_PAGES).map(item=>localPage(item,answers)));
@@ -1956,20 +2012,22 @@
       const ready=await openToSend();if(!ready){note.textContent='Nothing was sent. Only you see this.';return}
       if(await sendPieces(list,{confirmed:ready==='asked'})){closeDemo();closeTilesDialog()}else note.textContent='Nothing was sent. Students still have their boards.';
     });
-    const picture=button('📌 Put on my whiteboard','Puts this board as it looks now on your own whiteboard. Press Show to students there to show it',async()=>{
+    const live=button('🖍 Do it on my whiteboard','Puts '+(set.pages.length>1?'these boards':'this board')+' on your own whiteboard, where the words still move and can be checked. Press Show to students there to show it',async()=>{
+      live.disabled=true;
+      try{const why=await workOnMine(set.pages,set.pages.map(p=>answers.get(p.act)));if(why)note.textContent=why;else closeDemo()}finally{live.disabled=false}
+    },'boards-live-go');live.hidden=!set.pages.some(p=>p.act);
+    const picture=button('📌 Pin a picture','Puts a still picture of this board on your own whiteboard. Nothing on it moves',async()=>{
       picture.disabled=true;
       try{
         const image=await pageJpeg(set.pages[set.at],(window.ClassPointerCore?.PICTURE_MAX_CHARS||150000)-2000);
         const why=image?await wordsToTeacher(aspect=>{
-          // The picture keeps its shape on a whiteboard of any shape.
-          const h=Math.min(1,aspect/ASPECT),w=h*ASPECT/aspect;
-          return{pages:[{marks:[{tool:'picture',color:'#1f2937',size:.016,points:[{x:(1-w)/2,y:(1-h)/2},{x:(1+w)/2,y:(1+h)/2}],image}]}]};
+          return{pages:[{marks:[wholeBoard(image,aspect)]}]};
         }):'The picture could not be made. Try again.';
         if(why)note.textContent=why;else closeDemo();
       }finally{picture.disabled=false}
     });
     const x=button('✕','Close my practice board',()=>closeDemo(),'boards-tiles-close');
-    top.append(el('span','boards-spacer'),picture,send,x);
+    top.append(el('span','boards-spacer'),live,picture,send,x);
     canvas.style.cursor='default';surface.append(canvas);box.append(surface);panel.append(top,note,pages.panel,box);demoDialog.replaceChildren(panel);
     const drag=Tiles.dragger({activity:()=>set.act,state:()=>set.tiles,size:()=>({w:canvas.clientWidth,h:canvas.clientHeight}),apply,redraw:()=>redraw()});
     const at=event=>{const r=canvas.getBoundingClientRect();return{x:Math.min(1,Math.max(0,(event.clientX-r.left)/r.width)),y:Math.min(1,Math.max(0,(event.clientY-r.top)/r.height))}};

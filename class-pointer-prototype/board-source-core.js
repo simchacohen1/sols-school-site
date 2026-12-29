@@ -52,6 +52,12 @@
     return nums.map(n=>({title:refOf(pick,hebNum,[n]),items:[{...item(n),mark:''}]}));
   }
 
+  // The pesukim for an activity: the whole text of each one, the phrase that was chosen (if any), and where it is from.
+  function passagesOf(pick,hebNum){
+    return order(pick.nums).filter(n=>String(pick.texts[n]||'').trim()).map(n=>({text:phrase(pick.texts[n],null).replace(/\u05c3/g,':'),mark:hebNum(n),
+      part:pick.nums.length===1&&isPart(pick.texts[n],pick.part)?[Math.min(...pick.part),Math.max(...pick.part)]:null,place:{book:pick.book,perek:pick.perek,pasuk:n}}));
+  }
+
   // ---------- Laying the words out ----------
   // width(line) = how wide a line is, as a share of the board's width, in letters as high as the whole board's width (so width*size).
   // width(line, style) may be given the look of the words, so it can measure in that font.
@@ -132,5 +138,5 @@
     for(const l of page.lines){if(look.space)flush();add(l.text,l.y,page.size,look.color||INK,'b'+l.block,look.bold)}
     flush();return out;
   }
-  return{order,runs,tap,words,phrase,refOf,boardsOf,wrap,pagesOf,titleOf,teacherMarks,boardMarks,cleanStyle,STYLE,SIZES,PAGED,FONT};
+  return{order,runs,tap,words,phrase,refOf,boardsOf,passagesOf,wrap,pagesOf,titleOf,teacherMarks,boardMarks,cleanStyle,STYLE,SIZES,PAGED,FONT};
 });

@@ -63,3 +63,15 @@ test('on the lesson the Pointer is also the mouse: the page works normally and t
   // Select still never shows the teacher's pointer
   assert.match(classroom,/\['eraser','select'\]\.includes\(\$\('teacherTool'\)\.value\)\)\{hideOwnPointer\(\);return\}/);
 });
+
+// 28 Dec 2026: "Open this whiteboard?" did nothing when its button was right above a word on the board: the board took the click.
+test('Select: a question or window on top of the board keeps its own clicks',()=>{
+  const code=/const inWindowOnTop=(.*);/.exec(toolbar)[1],onTop=eval(code);
+  const inside=what=>({closest:sel=>sel.split(',').includes(what)?{}:null});
+  assert.equal(onTop(inside('dialog')),true);assert.equal(onTop(inside('[popover]')),true);
+  assert.equal(onTop(inside('.boards-focus')),false);assert.equal(onTop({}),false);assert.equal(onTop(null),false);
+  // It is asked before the board looks for a mark or a word under the press, and before an empty press is stopped.
+  const gate=toolbar.slice(toolbar.indexOf("if(mode!=='open'||st.tool!=='select'"));
+  assert.ok(gate.indexOf('inWindowOnTop(e.target)')>0&&gate.indexOf('inWindowOnTop(e.target)')<gate.indexOf('markUnder(e)'));
+  assert.ok(gate.indexOf('inWindowOnTop(e.target)')<gate.indexOf('stopImmediatePropagation'));
+});

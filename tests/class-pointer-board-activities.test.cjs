@@ -143,7 +143,7 @@ test('saving and opening: every board comes back with its own words, also when t
 });
 
 test('the mark that ends a pasuk never reaches a tile, and a filled box still shows its name when there is room',()=>{
-  assert.match(read('student-boards.js'),/use\(next[^)]*\)\{[\s\S]{0,120}list=Posuk\.words\(next\.join\(' '\)\)/);
+  assert.match(read('board-posuk-core.js'),/sourceWords\(passage\.text\)\.map\(\(text,at\)=>\(\{word:words\(text\)\[0\],at\}\)\)/);
   assert.deepEqual(P.words(['וַיְהִי־','אוֹר׃'].join(' ')),['וַיְהִי־','אוֹר']);
   for(let n=2;n<=40;n++){
     const {activity}=P.make('order',P.rows('order',Array.from({length:n},(_,i)=>'אבגדהוזחטי'[i%10]+'ב')),T.LIMITS),under=T.labelRoom(activity),W=1600,H=900;

@@ -440,7 +440,18 @@ body:has(#boardsView:not([hidden])) .cp-tiles-btn{display:none}
 .cp-tiles-btn:hover:not(:disabled){background:#eff6ff}
 /* The Hebrew tiles window is the teacher's only, so these are here and not in student-boards.css, which every student's page loads.
    While words are checked, the rows that do not belong to it step aside, so all the words fit. */
+/* An activity that works on My Whiteboard: its two buttons stand beside Hebrew tiles, only while that page is open. */
+.cp-live-tiles{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}.cp-live-tiles[hidden],.cp-live-tiles [hidden]{display:none}
+.cp-live-tiles-btn{min-height:44px;padding:0 12px;border:2px solid #15803d;border-radius:12px;background:#fff;color:#14532d;font:700 15px system-ui,sans-serif;white-space:nowrap;cursor:pointer}
+.cp-live-tiles-btn:hover:not(:disabled){background:#f0fdf4}.cp-live-tiles-btn:disabled{opacity:.5;cursor:not-allowed}
+.cp-live-tiles-note{font:700 15px system-ui,sans-serif;color:#14532d;white-space:nowrap}.cp-live-tiles-note:empty{display:none}
+body:has(#boardsView:not([hidden])) .cp-live-tiles{display:none}
+.boards-live-go{border-color:#15803d!important;color:#14532d!important;font-weight:800}
+/* Check words: a word that is not in our list yet is yellow (the teacher can fill it in); a word with nothing to match is gray. */
+.boards-tiles-word[hidden],.boards-tiles-from[hidden]{display:none}.boards-tiles-from{grid-column:1/-1;color:#1d4ed8;font-size:15px}
+.boards-tiles-word:is(.unknown,.context) input{border-color:#d97706;background:#fffbeb}.boards-tiles-word.small span{color:#64748b}.boards-tiles-word.small input{border-style:dashed;background:#f1f5f9}
 .boards-tiles-words{max-height:clamp(110px,calc(100vh - 560px),230px)}
+@media(max-width:1200px),(max-height:740px){.boards-src-text{max-height:82px}}
 :is(.boards-tiles-row,strong):has(~.boards-tiles-activities>.boards-tiles-editor:not([hidden])){display:none}
 
 /* The class being taught is the big coloured class tag on this page too (colour = the class, set by the teacher bar script). */

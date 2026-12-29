@@ -188,7 +188,7 @@ test('🎨 Style: the teacher chooses how a passage and tiles look before sendin
   await t.getByRole('button', { name: /Hebrew tiles/ }).click();
   await pickPosuk(1);
   await openStyle.click(); await choose('Size', 'Large'); await choose('Color', 'Brown'); await use();
-  await picker.getByRole('button', { name: 'On my whiteboard' }).click();
+  await picker.getByRole('button', { name: 'On my whiteboard', exact: true }).click();
   await expect(dialog).toBeHidden({ timeout: 45000 });
   const own = await t.evaluate(async () => (await (window as any).ClassPointerPdf.exportPieces()).map((x: any) => x.strokes.map((m: any) => [m.text, m.color, m.font]))) as string[][][];
   expect(own[0][0][0]).toBe('KEEP THIS');

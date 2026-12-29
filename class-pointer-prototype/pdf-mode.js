@@ -77,6 +77,7 @@
   // ---------- Pictures on the whiteboard are marks (tool 'picture'): two corners and the picture itself ----------
   // They sit in the same pile as words and shapes, so the order of the pile is the layer order (Bring to front, Send to back...).
   const pictureImages=new Map();
+  let liveDrag=null; // a word of an activity that is being moved now: {id,pid,box,from,canvas,node,work}
   // The decoded picture of a picture mark, or null while it is still loading (the board is drawn again when it has loaded).
   function pictureImage(stroke){
     if(!stroke||!stroke.image)return null;
@@ -536,7 +537,8 @@
     const flush=()=>{if(run.length)paintInkRun(ctx,canvas,run,W,H);run=[]};
     for(const stroke of all){
       if(stroke.tool==='picture'){
-        flush();const image=pictureImage(stroke),box=stroke.points?.length===2?pictureBox(stroke):null;
+        // A word of an activity is being moved: the class sees it move (board-live.js).
+        flush();const image=liveDrag&&liveDrag.id===stroke.id?liveDrag.canvas:pictureImage(stroke),box=stroke.points?.length===2?pictureBox(stroke):null;
         if(image&&box){ctx.save();ctx.imageSmoothingQuality='high';ctx.drawImage(image,box.x*W,box.y*H,box.w*W,box.h*H);ctx.restore()}
         continue;
       }
@@ -938,7 +940,7 @@
       // A picture is a layer of its own: marks after it are drawn in new groups, on top of it.
       if(stroke.tool==='picture'){
         if(stroke.points?.length!==2)continue;
-        const box=pictureBox(stroke),node=pictureImage(stroke)?svg('image',{x:box.x*W,y:box.y*H,width:box.w*W,height:box.h*H,href:stroke.image,preserveAspectRatio:'none'}):svg('rect',{x:box.x*W,y:box.y*H,width:box.w*W,height:box.h*H,fill:'#e5e7eb',stroke:'#9ca3af','stroke-dasharray':'8 6'});
+        const box=pictureBox(stroke),node=liveDrag&&liveDrag.id===stroke.id?liveNode(box):pictureImage(stroke)?svg('image',{x:box.x*W,y:box.y*H,width:box.w*W,height:box.h*H,href:stroke.image,preserveAspectRatio:'none'}):svg('rect',{x:box.x*W,y:box.y*H,width:box.w*W,height:box.h*H,fill:'#e5e7eb',stroke:'#9ca3af','stroke-dasharray':'8 6'});
         node.dataset.strokeTool='picture';if(stroke.id)node.dataset.strokeId=stroke.id;node.dataset.owner=stroke.owner||'';ink.appendChild(node);groups=new Map();continue;
       }
       const kind=C.isHighlightShape(stroke.tool)?'highlight-shape':PEN_TOOLS.includes(stroke.tool)?'pen':(['pencil','crayon'].includes(stroke.tool)?stroke.tool:'highlight'),key=stroke.owner+'|'+kind;
@@ -1670,6 +1672,72 @@
     pageEls[i].dataset.label='';pageEls[i].replaceChildren(image);if(old)setTimeout(()=>URL.revokeObjectURL(old),2000);
   }
   function studentReset(){fitWhole=false;syncFit();layoutOpts={spread:false,rtl:true,shift:false};transfer=null;pendingView=null;docId=null;unload(true);strokes=[];drawInk();$('placeholder').hidden=B.sharing()}
+
+  // ---------- An activity that works on the whiteboard (board-live.js): its words move with the mouse, a pen or a finger ----------
+  // It is a picture mark; while a word moves, a canvas stands in its place. When the word is let go the picture of the new moment
+  // takes the place of the old one, as one step for Undo. Drawing tools draw on it as on any picture.
+  const Live=()=>isTeacher?window.ClassPointerLiveTiles||null:null;
+  let liveSaving=false;
+  const liveMarks=()=>isBoardOpen()&&Live()?strokes.filter(s=>s.tool==='picture'&&s.points?.length===2&&Live().get(s.ref)):[];
+  const inPicture=(b,p)=>({x:(p.x-b.x)/b.w,y:(p.y-b.y)/b.h});
+  function liveNode(box){
+    if(!liveDrag.node){liveDrag.node=svg('foreignObject',{});liveDrag.canvas.style.cssText='display:block;width:100%;height:100%';liveDrag.node.appendChild(liveDrag.canvas)}
+    for(const [key,value] of [['x',box.x*W],['y',box.y*H],['width',box.w*W],['height',box.h*H]])liveDrag.node.setAttribute(key,String(value));
+    return liveDrag.node;
+  }
+  // The activity whose word is under this point, when the tool is one that moves things (never a pen, marker, text or eraser).
+  function liveAt(event){
+    if(liveSaving||inlineEdit||notReady()||scroller.hidden||!stage.contains(event.target)||event.target.closest?.('[data-stage-ui],button,input,select,textarea'))return null;
+    const tool=$('teacherTool')?.value;if(!B.navigating()&&(C.highlightTools.includes(tool)||tool==='eraser'))return null;
+    const p=normalized(event),list=p?liveMarks():[];
+    for(let i=list.length-1;i>=0;i--){
+      const box=pictureBox(list[i]),q=inPicture(box,p);
+      if(q.x<0||q.x>1||q.y<0||q.y>1)continue;
+      // Something that lies on top of the activity there is picked first.
+      if(strokes.slice(strokes.indexOf(list[i])+1).some(s=>s.tool==='picture'&&(b=>p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h)(pictureBox(s))))return null;
+      const state=Live().get(list[i].ref);return Live().wordAt(state,q)?{stroke:list[i],box,q,state}:null;
+    }
+    return null;
+  }
+  async function changeLive(id,next){
+    if(liveSaving)return false;
+    const stroke=strokes.find(s=>s.id===id),image=stroke&&Live()?.keep(next);if(!image)return false;
+    liveSaving=true;
+    try{
+      // The new picture is ready before it is shown, so the board never blinks.
+      const ref=C.pictureRef(image);pictureImage({ref,image});await pictureImages.get(ref).done;
+      const still=strokes.find(s=>s.id===id);if(!still||!isBoardOpen())return false;
+      if(selectedId===id)selectedId=null;
+      const {ref:_ref,owner:_owner,id:_id,...rest}=still;return !!B.swapMarks([id],[{...rest,image}]);
+    }finally{liveSaving=false;liveDrag=null;drawInk();document.dispatchEvent(new Event('class-pointer-live-tiles'))}
+  }
+  const livePoint=event=>{const r=content.getBoundingClientRect(),q=inPicture(liveDrag.box,{x:(event.clientX-r.left)/r.width,y:(event.clientY-r.top)/r.height});return{x:P.clamp(q.x,0,1),y:P.clamp(q.y,0,1)}};
+  function endLive(event,cancel){
+    if(!liveDrag||liveDrag.ended||event.pointerId!==liveDrag.pid)return;
+    event.preventDefault();event.stopPropagation();
+    const d=liveDrag,before=JSON.stringify(d.from.tiles);d.ended=true;d.work.end(cancel?null:livePoint(event));
+    if(stage.hasPointerCapture?.(d.pid))stage.releasePointerCapture(d.pid);
+    // A click that moved nothing is not a step for Undo.
+    if(cancel||JSON.stringify(d.work.state.tiles)===before){liveDrag=null;drawInk();return}
+    void changeLive(d.id,d.work.state);
+  }
+  if(isTeacher){
+    stage.addEventListener('pointerdown',event=>{
+      if(event.button!==0||!event.isPrimary||liveDrag)return;
+      const hit=liveAt(event);if(!hit)return;
+      const canvas=document.createElement('canvas'),d={id:hit.stroke.id,pid:event.pointerId,box:hit.box,from:hit.state,canvas,node:null,work:null};
+      d.work=Live().begin(hit.state,hit.q,()=>{if(d.work)Live().paint(canvas,d.work.state)});if(!d.work)return;
+      event.preventDefault();event.stopImmediatePropagation();cancelDraft();selectedId=null;
+      Live().paint(canvas,d.work.state);liveDrag=d;stage.setPointerCapture(d.pid);drawInk();
+    },true);
+    stage.addEventListener('pointermove',event=>{
+      if(!liveDrag){if(isBoardOpen())content.style.cursor=!event.buttons&&liveAt(event)?'grab':'';return}
+      if(liveDrag.ended||event.pointerId!==liveDrag.pid)return;
+      event.preventDefault();event.stopImmediatePropagation();liveDrag.work.move(livePoint(event));
+    },true);
+    stage.addEventListener('pointerup',event=>endLive(event,false),true);
+    stage.addEventListener('pointercancel',event=>endLive(event,true),true);
+  }
 
   // Static snapshots may be inside a sandboxed frame. Capture panning at the
   // lesson surface before the frame or annotation layers can swallow a drag.
@@ -2688,6 +2756,8 @@
   window.ClassPointerPdf={
     parkBoard,restoreParkedBoard,hasParkedBoard:()=>!!parkedBoard,
     suspend:suspendDoc,resumeHeld,hasHeld:()=>!!held,discardHeld:()=>{held=null},
+    // The activity on the page that is open now ({id,state}), and a new moment of it (board-live.js).
+    liveActivity:()=>{const s=liveMarks().pop();return s?{id:s.id,state:Live().get(s.ref)}:null},changeLive,
     active:()=>!!lay&&!scroller.hidden,box,normalized,handleMessage,setStrokes,activityPoint,activityTextScale,activityBoardBox,activityMarks,recolorSelected,resizeSelected,setFill,fillSelected,pickedShape,
     pickedTextPx,resizePickedText,newTextPx:()=>{applyTextChoice();return pxOfSize(textSize)},
     openFile,currentPage,goToPage,

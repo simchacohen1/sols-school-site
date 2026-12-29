@@ -8,6 +8,8 @@
 // Shapes (positions are 0..1 across and down the 16:9 board, and are the CENTER of a tile):
 //   activity = {kind:'tiles', tiles:[{id:'t1',text:'וַיֹּאמֶר'}], boxes:[{id:'b1',label:'שורש'}], instruction:''}
 //              and maybe style:{font,size:'large',color,bold}: how the words on the tiles look, the same on every student's board
+//              and maybe source:[{mark:'ג',text:'…',part:[4,9]}]: the whole pesukim the words are from, written out above the tiles
+//              (part = the first and last word this board is about; the other words are lighter, never left out)
 //   state    = [{id:'t1', x, y, box:'b1' | ''}]   (drawing order: the last one is on top)
 // The text of a tile is never part of the state, so a student can only move tiles, never change the words.
 (function(root,factory){
@@ -15,7 +17,7 @@
   if(typeof module==='object'&&module.exports)module.exports=api;
   if(root)root.ClassPointerTiles=api;
 })(typeof window!=='undefined'?window:null,function(){
-  const LIMITS={tiles:40,boxes:40,tileText:24,label:32,instruction:120,source:1500};
+  const LIMITS={tiles:40,boxes:40,tileText:24,label:32,instruction:120,source:1500,passages:12,passage:1200};
   const FONT='"David Libre","Frank Ruehl CLM","Times New Roman",serif';
   // How the words look. Only what is not the usual look is kept. Red and green are not offered: they mean wrong and right.
   const STYLE={
@@ -35,6 +37,7 @@
   const cls=(flags,...r)=>new RegExp('['+r.map(([a,b])=>String.fromCharCode(a)+'-'+String.fromCharCode(b)).join('')+']',flags);
   const NIKUD=cls('',[0x591,0x5c7]);
   const HEBREW=cls('',[0x590,0x5ff]);
+  const MAQAF=String.fromCharCode(0x5be),WORD=new RegExp('[^\\s'+MAQAF+']+'+MAQAF+'?|'+MAQAF,'g');
   // Control and direction-changing characters never belong in a tile (they could hide or flip the words).
   const UNSAFE=cls('g',[0,0x1f],[0x7f,0x9f],[0x200b,0x200f],[0x2028,0x202e],[0x2066,0x2069],[0xfeff,0xfeff]);
   const ID=/^[tb][0-9]{1,3}$/;
@@ -86,8 +89,21 @@
       if(!item||typeof item.id!=='string'||!ID.test(item.id)||item.id[0]!=='b'||seenBox.has(item.id))return null;
       seenBox.add(item.id);boxes.push({id:item.id,label:clean(item.label,LIMITS.label)});
     }
-    const style=cleanStyle(raw.style);
-    return{kind:'tiles',tiles,boxes,instruction:clean(raw.instruction,LIMITS.instruction),...(style?{style}:{})};
+    const style=cleanStyle(raw.style),source=cleanSource(raw.source);
+    return{kind:'tiles',tiles,boxes,instruction:clean(raw.instruction,LIMITS.instruction),...(source?{source}:{}),...(style?{style}:{})};
+  }
+  // The pesukim above the tiles. Words are never cut: too much text is no text at all, not half a pasuk.
+  const sourceWords=text=>String(text||'').match(WORD)||[];
+  function cleanSource(raw){
+    if(!Array.isArray(raw)||!raw.length||raw.length>LIMITS.passages)return null;
+    const out=[];
+    for(const item of raw){
+      const text=clean(item?.text,LIMITS.passage+1),n=sourceWords(text).length;
+      if(!n||text.length>LIMITS.passage)return null;
+      const p=item.part,part=Array.isArray(p)&&p.length===2&&p.every(Number.isInteger)&&p[0]>=0&&p[0]<=p[1]&&p[1]<n&&(p[0]>0||p[1]<n-1)?[p[0],p[1]]:null;
+      out.push({mark:clean(item.mark,8),text,...(part?{part}:{})});
+    }
+    return out;
   }
 
   // ---------- Layout: where the boxes are and where the tiles start ----------
@@ -103,11 +119,58 @@
   const GAP=.012,colsOf=n=>Math.min(n,n<=15?5:n<=35?7:8);
   const boxWidth=(cols,grow)=>Math.min(.19*grow,(.92-(cols-1)*GAP)/cols);
   const rowHeight=(rows,grow)=>grow===1?Math.min(.18,(AREA.bottom-AREA.top)/rows):Math.min(.18*grow,.36/rows);
+  // ---------- A board with its pesukim on top ----------
+  // The whole text first, then the tiles, then the boxes. Each gets the room it needs, in the largest letters that fit. Worked out from
+  // the words only, so it is the same on every screen. fits:false = too much for one board (the picker then makes another board).
+  const TEXT_TOP=.085,LINE=1.5*(16/9),TEXT_ROOM=.92,plans=new WeakMap();
+  // [letters of the text, letters of the tiles], as a fraction of the board's width, largest first.
+  const SIZES=[[.034,.042],[.03,.04],[.028,.038],[.026,.036],[.024,.036],[.024,.032],[.022,.032],[.022,.028],[.02,.028],[.02,.025],[.0185,.025]],LARGE=[[.034,.052],[.03,.048],[.026,.046],[.024,.042],[.022,.039]];
+  const tileWide=(text,font)=>font*(Math.max(1,letterCount(text))*.62+1.1);
+  // The lines of the text: each a list of {text, on, mark, tight}. on = this board is about this word. tight = no space after it (a maqaf).
+  function sourceLines(source,font){
+    const lines=[],space=.3*font;
+    for(const item of source){
+      let line=[],wide=0;
+      const all=sourceWords(item.text).map((text,i)=>({text,on:!item.part||(i>=item.part[0]&&i<=item.part[1]),part:!!item.part,tight:text.endsWith(MAQAF)}));
+      if(item.mark)all.unshift({text:item.mark+'.',mark:true,on:true});
+      const width=w=>letterCount(w.text)*.56*font+(w.tight?0:space);
+      // Words tied with a maqaf stay on one line.
+      for(let i=0;i<all.length;){
+        let j=i;while(all[j].tight&&j<all.length-1)j++;
+        const run=all.slice(i,j+1),w=run.reduce((sum,x)=>sum+width(x),0);
+        if(line.length&&wide+w>TEXT_ROOM){lines.push(line);line=[];wide=0}
+        line.push(...run);wide+=w;i=j+1;
+      }
+      if(line.length)lines.push(line);
+    }
+    return lines;
+  }
+  function planOf(activity){
+    if(!activity.source)return null;
+    if(plans.has(activity))return plans.get(activity);
+    let plan=null;
+    for(const [text,font] of [...(activity.style?.size==='large'?LARGE:[]),...SIZES]){plan=planAt(activity,text,font);if(plan.fits)break}
+    plans.set(activity,plan);return plan;
+  }
+  function planAt(activity,text,font){
+    const lines=sourceLines(activity.source,text),end=TEXT_TOP+lines.length*text*LINE,tall=font*1.9*(16/9),n=activity.boxes.length;
+    const tray=trayFrom(activity,font,end+.02),from=tray.y+tall/2+.018,room=.975-from;
+    const wide=n?Math.max(...activity.tiles.map(t=>tileWide(t.text,font)))*.95:0;
+    let cols=0,fits=false;
+    for(const c of n?[5,6,7]:[]){
+      cols=Math.min(n,c);
+      if(Math.ceil(n/cols)*(tall+.058)<=room&&wide<=boxWidth(cols,1.1)+GAP){fits=true;break}
+      if(cols===n)break;
+    }
+    if(!n)fits=room>.05;
+    return{fits,lines,text,font,state:tray.state,cols,from,row:n?Math.min(Math.max(.19,tall+.07),Math.max(.02,room)/Math.ceil(n/cols)):0};
+  }
+  const fitsBoard=activity=>planOf(activity)?.fits!==false;
   // "Large" words: as much larger as this board has room for (up to 1.3 times), and never so large that words touch or a box
   // loses its name. Worked out from the words only, so it is the same on every screen.
   const grown=new WeakMap();
   function growOf(activity){
-    if(activity.style?.size!=='large')return 1;
+    if(activity.style?.size!=='large'||activity.source)return 1;
     if(!grown.has(activity))grown.set(activity,[1.3,1.25,1.2,1.15,1.1,1.05].find(g=>roomFor(activity,g))||1);
     return grown.get(activity);
   }
@@ -123,20 +186,36 @@
   function boxLayout(activity){
     const list=activity.boxes,n=list.length;
     if(!n)return[];
-    const grow=growOf(activity),cols=colsOf(n),gap=GAP,w=boxWidth(cols,grow),rowH=rowHeight(Math.ceil(n/cols),grow),h=Math.min(.12*grow,rowH-.02);
+    const plan=planOf(activity),grow=growOf(activity),cols=plan?plan.cols:colsOf(n),gap=GAP,w=boxWidth(cols,plan?1.1:grow),rowH=plan?plan.row:rowHeight(Math.ceil(n/cols),grow),h=plan?Math.max(.02,rowH-.02):Math.min(.12*grow,rowH-.02);
     return list.map((box,i)=>{
       const row=Math.floor(i/cols),inRow=Math.min(cols,n-row*cols),col=i%cols;
       const rowWidth=inRow*w+(inRow-1)*gap,right=.5+rowWidth/2;
-      return{id:box.id,label:box.label,w,h,x:right-w/2-col*(w+gap),y:AREA.top+rowH*row+rowH/2};
+      const y=(plan?plan.from:AREA.top)+rowH*row+rowH/2;
+      // ty = where a word stands in its box: with the pesukim on top a little above the middle, so the name fits under it, inside the box.
+      return{id:box.id,label:box.label,w,h,x:right-w/2-col*(w+gap),y,...(plan?{ty:y-Math.max(0,h-fontOf(activity)*1.9*(16/9))/2+.006}:{})};
     });
   }
   // Where a filled box's name goes: {at, size} below the middle of the box, as a share of the board's height. null: no room.
   function labelRoom(activity){
     const n=activity.boxes.length;if(!n)return null;
-    const grow=growOf(activity),tall=fontFraction(activity.tiles.length)*grow*1.9*(16/9),room=rowHeight(Math.ceil(n/colsOf(n)),grow)-tall;
+    const plan=planOf(activity),grow=growOf(activity),tall=fontOf(activity)*1.9*(16/9);
+    // With the pesukim on top the name has its place inside the box, under the word.
+    if(plan){const h=plan.row-.02,spare=h-tall-.006;return spare<.014?null:{at:h/2-spare/2,size:Math.min(spare*.85,.032)}}
+    const room=rowHeight(Math.ceil(n/colsOf(n)),grow)-tall;
     return room<.03?null:{at:tall/2+Math.min(room,.045)/2+.002,size:Math.min(room*.72,.034)};
   }
-  const homeState=activity=>trayRows(activity,growOf(activity)).state;
+  const homeState=activity=>planOf(activity)?.state||trayRows(activity,growOf(activity)).state;
+  // The height of the letters on the tiles of this board, as a fraction of its width.
+  const fontOf=activity=>planOf(activity)?.font||fontFraction(activity.tiles.length)*growOf(activity);
+  function trayFrom(activity,font,top){
+    const th=font*1.9*(16/9),state=[];let right=.96,y=top+th/2;
+    for(const tile of activity.tiles){
+      const w=tileWide(tile.text,font);
+      if(right-w<.04&&right<.96){right=.96;y+=th+GAP}
+      state.push({id:tile.id,x:round(right-w/2),y:round(Math.min(1,y)),box:''});right-=w+GAP;
+    }
+    return{state,y};
+  }
   function trayRows(activity,grow){
     const count=activity.tiles.length,th=fontFraction(count)*grow*1.9*(16/9),gap=GAP;
     const state=[];let right=.96,y=TRAY.top+th/2;
@@ -156,7 +235,7 @@
     const box=raw.box==null||raw.box===''?'':String(raw.box);
     if(box&&!activity.boxes.some(b=>b.id===box))return null;
     // A tile that is in a box always sits in the middle of that box, whatever place was sent.
-    if(box){const at=boxLayout(activity).find(b=>b.id===box);if(at)return{id:raw.id,x:round(at.x),y:round(at.y),box}}
+    if(box){const at=boxLayout(activity).find(b=>b.id===box);if(at)return{id:raw.id,x:round(at.x),y:round(at.ty??at.y),box}}
     return{id:raw.id,x:round(raw.x),y:round(raw.y),box};
   }
   // A saved or received list of tile places: only real tiles, each once, one tile per box; anything missing starts at home.
@@ -210,8 +289,8 @@
   }
   // The size of one tile in pixels on a board w wide.
   function tileSize(activity,text,w,ctx){
-    const count=activity.tiles.length,grow=growOf(activity),font=fontFraction(count)*grow*w,width=measure(text,font,ctx,activity.style);
-    const textWidth=width==null?estimateWidth(text,count,grow)*w-font*1.1:width;
+    const font=fontOf(activity)*w,width=measure(text,font,ctx,activity.style);
+    const textWidth=width==null?tileWide(text,fontOf(activity))*w-font*1.1:width;
     return{w:Math.max(font*1.7,textWidth+font*1.1),h:font*1.9,font};
   }
   // The tile under a point (0..1) on a board of w by h pixels, topmost first.
@@ -236,7 +315,7 @@
   // box that already holds a tile it goes back where it came from.
   function drop(activity,state,id,x,y,from){
     const box=boxFor(activity,state,id,x,y);
-    if(box)return{id,x:round(box.x),y:round(box.y),box:box.id};
+    if(box)return{id,x:round(box.x),y:round(box.ty??box.y),box:box.id};
     const full=boxLayout(activity).some(b=>Math.abs(x-b.x)<=b.w/2&&Math.abs(y-b.y)<=b.h/2+.02);
     if(full&&from)return{id,x:from.x,y:from.y,box:from.box&&!state.some(t=>t.box===from.box&&t.id!==id)?from.box:''};
     return{id,x:round(Math.min(1,Math.max(0,x))),y:round(Math.min(1,Math.max(0,y))),box:''};
@@ -257,15 +336,37 @@
     }
     return best.lines;
   }
+  // The pesukim above the tiles: every word, in the order of the sefer. When the board is about part of a pasuk, that part stands
+  // out (dark on yellow, with a line under it) and the rest is lighter.
+  function paintSource(ctx,w,h,activity,plan){
+    const right=(1-(1-TEXT_ROOM)/2)*w;
+    ctx.textAlign='right';ctx.direction='rtl';
+    plan.lines.forEach((line,row)=>{
+      let px=plan.text*w;const y=(TEXT_TOP+(row+.5)*plan.text*LINE)*h,style={font:activity.style?.font,bold:false};
+      const wide=()=>{ctx.font=fontCss(px,style);const space=ctx.measureText(' ').width;return line.map((x,i)=>({x,w:ctx.measureText(x.text).width,gap:x.tight||i===line.length-1?0:space}))};
+      let list=wide();const total=list.reduce((sum,b)=>sum+b.w+b.gap,0);
+      // A font that is wider than usual: this line a little smaller, so no word is ever cut off.
+      if(total>TEXT_ROOM*w){px*=TEXT_ROOM*w/total;list=wide()}
+      let at=right;
+      list.forEach(({x,w:own,gap},i)=>{
+        const lit=x.part&&x.on,join=lit&&line[i+1]?.on?gap:0;
+        if(lit){ctx.fillStyle='#fef3c7';ctx.fillRect(at-own-join,y-px*.72,own+join,px*1.44);ctx.fillStyle='#d97706';ctx.fillRect(at-own-join,y+px*.66,own+join,Math.max(1.5,px*.07))}
+        ctx.fillStyle=x.mark?'#1d4ed8':x.on?'#1f2937':'#64748b';ctx.fillText(x.text,at,y);at-=own+gap;
+      });
+    });
+    ctx.textAlign='center';
+  }
   // marks (after Check answers): {box id: right or not}. A word in a checked box gets a green edge and ✓, or a red edge and ✗.
   function paint(ctx,w,h,activity,state,marks){
     if(!activity)return;
+    const plan=planOf(activity);
     ctx.save();
     ctx.direction='rtl';ctx.textAlign='center';ctx.textBaseline='middle';
     if(activity.instruction){
-      ctx.fillStyle='#59667c';ctx.font='600 '+Math.max(9,h*.05)+'px Arial, sans-serif';
-      ctx.fillText(activity.instruction,w/2,h*.07,w*.92);
+      ctx.fillStyle='#59667c';ctx.font='600 '+Math.max(9,h*(plan?.042:.05))+'px Arial, sans-serif';
+      ctx.fillText(activity.instruction,w/2,h*(plan?.046:.07),w*.92);
     }
+    if(plan)paintSource(ctx,w,h,activity,plan);
     const occupied=new Set((state||[]).map(t=>t.box).filter(Boolean));
     // A box that holds a word shows its name in small letters under the word, when the rows leave room for it.
     const under=labelRoom(activity);
@@ -275,7 +376,7 @@
       ctx.fillStyle=occupied.has(box.id)?'#ecfdf5':'#eff6ff';ctx.fill();
       ctx.setLineDash(occupied.has(box.id)?[]:[7,5]);ctx.lineWidth=2;ctx.strokeStyle=occupied.has(box.id)?'#10b981':'#60a5fa';ctx.stroke();ctx.setLineDash([]);
       if(box.label&&!occupied.has(box.id)){
-        const size=Math.max(9,bh*.26);
+        const size=Math.max(9,plan?Math.min(bh*.3,h*.036):bh*.26);
         ctx.fillStyle='#64748b';ctx.font='600 '+size+'px '+FONT;ctx.direction=HEBREW.test(box.label)?'rtl':'ltr';
         const lines=labelLines(box.label,text=>ctx.measureText(text).width,bw*.9);
         lines.forEach((line,i)=>ctx.fillText(line,box.x*w,box.y*h+(i-(lines.length-1)/2)*size*1.1,bw*.9));
@@ -369,5 +470,5 @@
     };
   }
 
-  return{LIMITS,FONT,STYLE,cleanStyle,growOf,parse,cleanActivity,defaultState,labelRoom,cleanState,cleanTile,move,isFull,cleanResult,unmark,boxLayout,tileSize,tileAt,boxFor,drop,labelLines,paint,loadFont,dragger,estimateWidth,letterCount};
+  return{LIMITS,FONT,STYLE,fitsBoard,planOf,sourceWords,cleanStyle,growOf,parse,cleanActivity,defaultState,labelRoom,cleanState,cleanTile,move,isFull,cleanResult,unmark,boxLayout,tileSize,tileAt,boxFor,drop,labelLines,paint,loadFont,dragger,estimateWidth,letterCount};
 });

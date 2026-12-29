@@ -2,7 +2,9 @@
    Built to fit one 1366x768 screen; only long lists scroll, inside their own box. */
 :root{--navy:#12306b;--blue:#1f6fe5;--blue-d:#1557c0;--sky1:#cfe6fb;--sky2:#e9f4fd;--cream:#fffaf0;--line:#c9dcf3;--green:#1e9e4a;--green-s:#e3f6e7;--gold-s:#fff3d1;--muted:#4b6286}
 *{box-sizing:border-box}
-html,body{margin:0;min-height:100%}
+html,body{margin:0}
+/* Only html is at least the window. A body min-height would beat the shorter body a bottom strip asks for (it is 0 anyway when html has no set height). */
+html{min-height:100%}
 body{font-family:'Nunito',Arial,sans-serif;color:var(--navy);background:linear-gradient(180deg,var(--sky1) 0%,var(--sky2) 60%,#f3f9fe 100%);background-attachment:fixed}
 [hidden]{display:none!important}
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:nowrap;padding:10px 22px;background:linear-gradient(180deg,#3f8ff0,#2b78e4);color:#fff;box-shadow:0 3px 10px #1f6fe533}

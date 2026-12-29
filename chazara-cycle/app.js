@@ -40,25 +40,64 @@
   }
   // One screen, no page scrolling: tall cards and the review list take exactly the room left below them (a teacher's
   // bar or a notice above can change it), and only their own list scrolls.
+  // Where the page is seen. Normally the window. While a site line takes a strip along the bottom edge ("your teacher can
+  // see your screen", "You are showing the class", the permanent notice), <body> gets a fixed height and scrolls by itself:
+  // then the room is the body's own height, its scroll is body.scrollTop, and body.offsetHeight no longer says where the
+  // page ends (it is always the fixed height), so the end is measured from the body's own children.
+  function pageView() {
+    const b = document.body;
+    const own = getComputedStyle(document.documentElement).overflowY === 'hidden' && /(auto|scroll)/.test(getComputedStyle(b).overflowY);
+    if (!own) return { key: 'w' + window.innerHeight, top: -window.scrollY, height: window.innerHeight, end: () => b.offsetHeight - window.scrollY };
+    const br = b.getBoundingClientRect(), cs = getComputedStyle(b);
+    return {
+      key: 'b' + b.clientHeight + 'x' + window.innerHeight,
+      top: br.top + b.clientTop - b.scrollTop,      // where the page's content starts, in window terms
+      height: b.clientHeight,
+      end: () => {                                  // where the page's content really ends, in window terms
+        let end = br.top + b.clientTop + parseFloat(cs.paddingTop || 0);
+        for (const c of b.children) {
+          const pos = getComputedStyle(c).position;
+          if (pos === 'fixed' || pos === 'absolute' || !c.getClientRects().length) continue;
+          end = Math.max(end, c.getBoundingClientRect().bottom + parseFloat(getComputedStyle(c).marginBottom || 0));
+        }
+        return end + parseFloat(cs.paddingBottom || 0);
+      }
+    };
+  }
+  let fittedFor = '';
   function fitScreen() {
-    // Room left = window height - where the box starts - everything the page keeps below it (its own padding and the
-    // space the site reserves for its floating buttons). Measured with the box small, so the page's natural height shows.
+    // Room left = the height the page is seen in - where the box starts - everything the page keeps below it (its own
+    // padding and the space the site reserves for its floating buttons). Measured with the box small, so the page's
+    // natural height shows.
+    const view = pageView();
+    fittedFor = view.key;
     const fit = (el, min, prop) => {
       if (!el || el.offsetParent === null) return;
       el.style[prop] = min + 'px';
       if (prop === 'maxHeight') el.style.height = min + 'px';
-      const r = el.getBoundingClientRect(), top = r.top + window.scrollY, below = document.body.offsetHeight - (r.bottom + window.scrollY);
-      const room = Math.max(min, Math.floor(window.innerHeight - top - below - 2));
+      const r = el.getBoundingClientRect(), top = r.top - view.top, below = view.end() - r.bottom;
+      const room = Math.max(min, Math.floor(view.height - top - below - 2));
       el.style.height = prop === 'maxHeight' ? '' : room + 'px';
       el.style[prop] = room + 'px';
     };
     document.querySelectorAll('.card.tall').forEach(card => fit(card, 380, 'height'));
     fit($('reviewList'), 110, 'maxHeight');
-    fit($('liveMany'), 150, 'maxHeight');
-    fit($('liveRead'), 150, 'maxHeight');
+    // 120, not 150: at 1366x768 the live screen has about 154px for its list, so 150 left no room for a 20-26px strip below.
+    fit($('liveMany'), 120, 'maxHeight');
+    fit($('liveRead'), 120, 'maxHeight');
     fit($('finishGrid'), 110, 'maxHeight');
   }
   window.addEventListener('resize', () => fitScreen());
+  // A strip coming or going changes the body's height without any window resize: fit again then. Only when the room
+  // itself changed (not for the body growing or shrinking with its own content), so fitting never starts itself again.
+  if (typeof ResizeObserver === 'function') {
+    let queued = false;
+    new ResizeObserver(() => {
+      if (queued || pageView().key === fittedFor) return;
+      queued = true;
+      requestAnimationFrame(() => { queued = false; fitScreen(); });
+    }).observe(document.body);
+  }
   let noticeTimer = 0;
   function notice(text, bad) {
     const el = $('notice');

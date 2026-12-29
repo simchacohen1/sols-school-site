@@ -47,6 +47,8 @@ async function published(list = ITEMS) {
   return { store, id };
 }
 const studentList = (store, now) => homeworkApi(store, {}, { action: 'studentList', ...S1 }, now);
+// #1574: a Posuk part is ticked only from his saved work, so the tests save a (fictional) sent recording first.
+const sentRecording = (store, at) => { store.data.posukPractice = { submissions: { s1: { r1: { classId: 'et', sefer: 'Bereishis', perek: 18, startPosuk: 12, endPosuk: 14, status: 'pending', submittedAt: at } } } }; };
 const itemDone = (store, id, itemId, now) => homeworkApi(store, {}, { action: 'itemDone', ...S1, assignmentId: id, itemId }, now);
 
 test('create keeps cleaned items in order; type follows the first item', async () => {
@@ -78,6 +80,8 @@ test('student sees items; itemDone marks only real items and starts the work', a
   assert.equal(a.items.length, 3);
   assert.deepEqual(a.itemsDone, {});
   await assert.rejects(itemDone(store, id, 'nope', 601), { code: 404 });
+  await assert.rejects(itemDone(store, id, a.items[0].id, 601), /Not finished yet/);
+  sentRecording(store, 601);
   const r = await itemDone(store, id, a.items[0].id, 602);
   assert.equal(r.allDone, false);
   let b = (await studentList(store, 603)).assignments[0];
@@ -98,6 +102,7 @@ test('hand-in note is optional only once every item is done', async () => {
   const { store, id } = await published();
   const a = (await studentList(store, 600)).assignments[0];
   await assert.rejects(homeworkApi(store, {}, { action: 'submit', ...S1, assignmentId: id, answer: '' }, 601), /short note/);
+  sentRecording(store, 601);
   for (const item of a.items) await itemDone(store, id, item.id, 602);
   await homeworkApi(store, {}, { action: 'submit', ...S1, assignmentId: id, answer: '' }, 603);
   assert.equal((await studentList(store, 604)).assignments[0].status, 'submitted');

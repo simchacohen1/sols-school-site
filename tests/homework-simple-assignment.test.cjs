@@ -38,6 +38,9 @@ const ITEMS = [
   { type: 'other', details: {}, note: 'Page 12 in the workbook' }
 ];
 
+// #1574: a Posuk part is ticked only from his saved work, so the tests save a (fictional) sent recording first.
+const sentRecording = (store, at) => { store.data.posukPractice = { submissions: { s1: { r1: { classId: 'et', sefer: 'Bereishis', perek: 18, startPosuk: 1, endPosuk: 5, status: 'pending', submittedAt: at } } } }; };
+
 for (const [name, api, auth] of [['live', live, T], ['staging', staging, TS]]) {
   test(name + ': one-step Send publishes to the whole class with new parts kept', async () => {
     const store = makeStore(seed());
@@ -61,6 +64,7 @@ for (const [name, api, auth] of [['live', live, T], ['staging', staging, TS]]) {
     const [posuk, other] = a.items;
     const done = r => api.homeworkApi(store, {}, { action: 'itemDone', ...S1, assignmentId: id, itemId: r }, 1002, newId);
     await assert.rejects(done(other.id), { code: 403 });
+    sentRecording(store, 1001);
     let r = await done(posuk.id);
     assert.equal(r.allDone, false);
     a = (await api.homeworkApi(store, {}, { action: 'studentList', ...S1 }, 1003, newId)).assignments[0];
@@ -85,6 +89,7 @@ for (const [name, api, auth] of [['live', live, T], ['staging', staging, TS]]) {
     await api.homeworkApi(store, auth, { action: 'publish', classId: 'et', assignmentId: id }, 1001, newId);
     const a = (await api.homeworkApi(store, {}, { action: 'studentList', ...S1 }, 1002, newId)).assignments[0];
     assert.equal(a.autoDone, false);
+    sentRecording(store, 1002);
     await api.homeworkApi(store, {}, { action: 'itemDone', ...S1, assignmentId: id, itemId: a.items[0].id }, 1003, newId);
     const after = (await api.homeworkApi(store, {}, { action: 'studentList', ...S1 }, 1004, newId)).assignments[0];
     assert.equal(after.status, 'in_progress');

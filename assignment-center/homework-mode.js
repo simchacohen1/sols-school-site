@@ -29,9 +29,22 @@
     homeworkUrl: homeworkUrl,
     isDone: function () { return ss(doneKey) === '1'; },
     setStatus: function () {}, complete: function () { return Promise.resolve(false); },
-    allowManualDone: function () {}, back: function () {}
+    allowManualDone: function () {}, back: function () {},
+    // Works on the tool's normal page too (#1574): asks the homework server to tick any homework part his saved work now
+    // finishes. Quiet: nothing is shown, and a failure is tried again the next time he saves or opens his homework.
+    syncTools: function () { return syncTools(); }
   };
   root.HomeworkMode = api;
+  var syncing = null, syncAgain = false;
+  function syncTools() {
+    var auth = { studentId: ss('b3Games_studentId'), studentName: ss('b3Games_studentName'), pin: ss('b3Games_classPin'), classId: ss('b3Games_studentClass') };
+    if (!auth.studentId || !auth.pin || !auth.classId) return Promise.resolve(null);
+    if (syncing) { syncAgain = true; return syncing; }
+    syncing = loadCommon().then(function (H) { return H.call(Object.assign({ action: 'syncTools' }, auth)); })
+      .catch(function () { return null; })
+      .finally(function () { syncing = null; if (syncAgain) { syncAgain = false; syncTools(); } });
+    return syncing;
+  }
   if (!active) return;
 
   // <script ... data-manual-done>: this activity has no automatic check, so show "I finished this".

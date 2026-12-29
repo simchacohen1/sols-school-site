@@ -4629,8 +4629,12 @@ async function removeSavedTask(task){
    checkmark on that task's tab, and nudges toward the other task if it
    isn't done yet — the posuk nav arrows stay visible/enabled regardless. */
 const TASK_CHECK_ID = { hebrew: 'readingCheck', translation: 'translateCheck', comprehension: 'comprehensionCheck' };
+// Homework (#1574): saved work ticks his Posuk Practice homework by itself, also when he came straight here and not
+// from the homework link. The homework server checks his saved work against the homework itself; this only asks it to look.
+function homeworkSync(){ try{ if(!teacherPreview && window.HomeworkMode && HomeworkMode.syncTools) HomeworkMode.syncTools(); }catch(_e){} }
 function markTaskSaved(task){
   attemptSaved[task] = true;
+  homeworkSync();
   document.getElementById(TASK_CHECK_ID[task]).classList.remove('hidden');
   const other = nextUnfinishedTask(task);
   if(other) showNudge(other);
@@ -4658,6 +4662,7 @@ async function autosaveHebrew(){
       sefer: currentSefer,
       parsha: currentParshaName || null,
       perek: currentPerekNum,
+      classId: (await studentClassIdForHelp()) || null, // #1574: which class this practice was for (homework counts it there only)
       posukStart: currentPosukNum,
       posukEnd: currentPosukEndNum || currentPosukNum,
       isRange: currentIsRange,
@@ -4698,6 +4703,7 @@ async function autosaveComprehension(){
       sefer: currentSefer,
       parsha: currentParshaName || null,
       perek: currentPerekNum,
+      classId: (await studentClassIdForHelp()) || null, // #1574: which class this practice was for (homework counts it there only)
       posukStart: currentPosukNum,
       posukEnd: currentPosukEndNum || currentPosukNum,
       isRange: currentIsRange,
@@ -5466,6 +5472,7 @@ async function autosaveComprehensionQuestions(){
       sefer: currentSefer,
       parsha: currentParshaName || null,
       perek: currentPerekNum,
+      classId: (await studentClassIdForHelp()) || null, // #1574: which class this practice was for (homework counts it there only)
       posukStart: currentPosukNum,
       posukEnd: currentPosukEndNum || currentPosukNum,
       isRange: currentIsRange,
@@ -6629,6 +6636,7 @@ async function saveTranslationChunkEvidence(index, level){
     timestamp: now,
     parsha: currentParshaName || null,
     perek: currentPerekNum,
+    classId: (await studentClassIdForHelp()) || null, // #1574: which class this practice was for (homework counts it there only)
     posukStart: currentPosukNum,
     posukEnd: currentPosukEndNum || currentPosukNum,
     isRange: currentIsRange,
@@ -6682,6 +6690,7 @@ async function autosaveTranslation(level){
       sefer: currentSefer,
       parsha: currentParshaName || null,
       perek: currentPerekNum,
+      classId: (await studentClassIdForHelp()) || null, // #1574: which class this practice was for (homework counts it there only)
       posukStart: currentPosukNum,
       posukEnd: currentPosukEndNum || currentPosukNum,
       isRange: currentIsRange,
@@ -7626,6 +7635,7 @@ async function submitCombinedRecording(){
     const data = await response.json().catch(() => ({}));
     if(!response.ok || !data.ok) throw new Error(data.error || ('The service returned ' + response.status));
     await combinedUploaded.ref.update({ combinedSubmitted:true, submittedAt:Date.now() }).catch(() => {});
+    homeworkSync();
     resetCombinedRecording();
     msg.textContent = '📤 Sent to your teacher!' + (data.pointsCharged ? ' ' + data.pointsCharged + ' points were taken.' : '');
     if(key === currentPosukKey) await loadCombinedState(true);
@@ -7986,6 +7996,7 @@ async function submitSplitParts(){
     const data = await response.json().catch(() => ({}));
     if(!response.ok || !data.ok) throw new Error(data.error || ('The service returned ' + response.status));
     await draft.ref.update({ combinedSubmitted:true, submittedAt:Date.now() }).catch(() => {});
+    homeworkSync();
     resetSplitParts();
     msg.textContent = '📤 All ' + total + ' parts sent to your teacher!' + (data.pointsCharged ? ' ' + data.pointsCharged + ' points were taken.' : '');
     if(key === currentPosukKey) await loadCombinedState(true);
@@ -8264,7 +8275,7 @@ combinedEl('splitOnBtn').onclick = startSplit;
 combinedEl('smallOnBtn').onclick = startSmaller;
 combinedEl('splitOffBtn').onclick = stopSplit;
 </script>
-<script src="../assignment-center/homework-mode.js?v=20261108-hw649"></script>
+<script src="../assignment-center/homework-mode.js?v=20261227-sync1574"></script>
 <script>
 /* Homework mode (#649). The homework link opens this page with ?hw=…&perek=…&posuk=…&endPosuk=…&hwSkills=…
    The normal deep link above loads those pesukim; here we lock the page to them and tick the homework item

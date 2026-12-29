@@ -174,6 +174,7 @@
       '.hwi-main{flex:1 1 200px;min-width:0}',
       '.hwi-main strong{display:block}',
       '.hwi-main small{display:block;color:#5b6b80;font-size:14px;line-height:1.4;overflow-wrap:anywhere}',
+      '.hwi-main small.hwi-left{color:#8a5a00;font-weight:700}',
       '.hwi-main em{display:block;color:#7b5700;font-style:normal;font-size:14px}',
       '.hwi-tools{display:flex;gap:6px;flex-wrap:wrap}',
       '.hwi-tools button{margin:0;padding:6px 10px;min-height:36px;font-size:14px}',
@@ -481,6 +482,9 @@
       main.append(el('strong', (TYPES[item.type] ? TYPES[item.type].icon + ' ' : '') + title(item) + (isDone ? ' — done' : '')));
       var line = describe(item); if (line) main.append(el('small', line));
       if (item.note) main.append(el('em', item.note));
+      // Ticked by itself from his saved work (#1574), also when he practiced straight from the tool. Until then: what is left.
+      var left = !isDone && assignment.itemsLeft && assignment.itemsLeft[item.id] && assignment.itemsLeft[item.id].left;
+      if (left) { var still = el('small', 'Still to do: ' + left, 'hwi-left'); still.setAttribute('data-homework-left', item.id); main.append(still); }
       row.append(main);
       if (options.canOpen) {
         var url = itemUrl(assignment, item);

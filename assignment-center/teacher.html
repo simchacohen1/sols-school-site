@@ -506,7 +506,7 @@ button.send-back-go:hover{background:#a04a00}
 <script src="../shared/chumash-parshiyos.js"></script>
 <script src="homework-common.js?v=16a23d4c"></script>
 <script src="messages-ui.js?v=a73e5a32"></script>
-<script src="homework-items.js?v=03cea256"></script>
+<script src="homework-items.js?v=fae5f583"></script>
 <script src="homework-files.js?v=2fd442f3"></script>
 <script src="homework-workbook.js?v=40984ffd"></script>
 <script src="boy-progress.js?v=1145b50e"></script>
@@ -883,10 +883,16 @@ function boyPanel(a,id){var s=a.students[id],k=kindOf(a,s),box=el('div',null,'ca
   else{if(k==='returned'&&earlier)box.append(earlier);box.append(markDoneBox(a,id))}
   if(k!=='returned'&&earlier)box.append(earlier);
   var msg=el('div',null,'msg');msg.setAttribute('role','status');
-  if((a.items||[]).length)box.append(el('h3','Parts'));
-  (a.items||[]).forEach(function(item,i){var at=s.itemsDone&&s.itemsDone[item.id],done=!!at,row=el('div',null,'track-item'+(done?' done':'')),main=el('div',null,'ti-main'),d=HI.describe(item);
-    main.append(el('strong',(done?'✓ ':'○ ')+(HI.TYPES[item.type]?HI.TYPES[item.type].icon+' ':'')+HI.title(item)));if(d)main.append(el('small',d,'muted'));if(item.note)main.append(el('small',item.note,'muted'));
-    main.append(el('small',done?'Done'+(typeof at==='number'?' · '+H.when(at):''):'Not done yet','muted'));row.append(main);
+  // Accepted as a whole (Mark done, or done another way): one clear status. Parts get no buttons of their own and keep
+  // showing only what he really did; nothing is ticked for him, and Undo Mark done brings the real part statuses back.
+  // One-part homework: the whole-assignment Mark done above is the only Mark done (#347).
+  var parts=a.items||[],accepted=s.status==='approved',onePart=parts.length===1;
+  if(parts.length&&!(accepted&&onePart)){box.append(el('h3','Parts'));if(accepted)box.append(el('p',(s.teacherDone?'You marked the whole assignment done':'The whole assignment is done')+', so the parts need nothing more. Each part shows what he did on his own.','side-sub parts-accepted'))}
+  if(accepted&&onePart)parts=[];
+  parts.forEach(function(item,i){var at=s.itemsDone&&s.itemsDone[item.id],done=!!at,row=el('div',null,'track-item'+(done?' done':'')),main=el('div',null,'ti-main'),d=HI.describe(item);
+    main.append(el('strong',(done?'✓ ':accepted?'• ':'○ ')+(HI.TYPES[item.type]?HI.TYPES[item.type].icon+' ':'')+HI.title(item)));if(d)main.append(el('small',d,'muted'));if(item.note)main.append(el('small',item.note,'muted'));
+    main.append(el('small',done?'Done'+(typeof at==='number'?' · '+H.when(at):''):accepted?'Not ticked on its own · covered by the whole assignment':'Not done yet','muted'));row.append(main);
+    if(accepted||(onePart&&!done)){box.append(row);return}
     var b=el('button',done?'Undo':'Mark done','sec');b.type='button';b.setAttribute('aria-label',(done?'Undo ':'Mark done: ')+HI.title(item)+' for '+s.name);b.onclick=async function(){b.disabled=true;try{await api({action:'markDone',assignmentId:a.id,studentId:id,itemId:item.id,done:!done});await load()}catch(e){say(msg,e.message);b.disabled=false}};row.append(b);box.append(row)});
   box.append(msg);
   if(!sent)box.append(workBox(a,id));

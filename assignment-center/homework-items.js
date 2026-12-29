@@ -474,7 +474,9 @@
     var items = assignment.items || [], done = assignment.itemsDone || {};
     var box = el('div', null, 'hwi-checklist');
     var n = doneCount(items, done);
-    box.append(el('p', n === items.length ? '✅ All ' + items.length + ' items done! Now press Hand In.' : 'Done: ' + n + ' of ' + items.length, 'hwi-count'));
+    // Accepted as a whole (e.g. the teacher's Mark done): one clear Done. The rows below still show only what he really did (#347).
+    var accepted = assignment.status === 'approved';
+    box.append(el('p', accepted ? '✅ Done' + (n < items.length ? ' — your teacher accepted the whole assignment.' : '!') : n === items.length ? '✅ All ' + items.length + ' items done! Now press Hand In.' : 'Done: ' + n + ' of ' + items.length, 'hwi-count'));
     var list = el('ol', null, 'hwi-list');
     items.forEach(function (item, i) {
       var isDone = !!done[item.id], row = el('li', null, 'hwi-row' + (isDone ? ' done' : '')), main = el('div', null, 'hwi-main');

@@ -1,3 +1,5 @@
+import { branchBuild } from './branch-build';
+import { facesOf, madeWith, tilesWindow } from './tiles-window';
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -82,7 +84,8 @@ async function crowdedTop(p: Page) {
   return bad;
 }
 
-test('prepared on My Whiteboard without touching a boy’s screen, sent only after a yes; the arrow follows the tool', async ({ browser }) => {
+test('prepared on My Whiteboard without touching a boy’s screen, sent only after a yes; the arrow follows the tool', async ({ browser: plain }) => {
+  const browser = await branchBuild(plain, SITE);
   const mk = async (w = 1366, h = 768, hasTouch = false, ask = true) => { const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch }); contexts.push(ctx);
     const p = await ctx.newPage(); if (ask) p.on('dialog', d => d.accept().catch(() => undefined)); return p; };
   const t = await mk(1366, 768, false, false), asked: string[] = []; let yes = true;
@@ -111,30 +114,23 @@ test('prepared on My Whiteboard without touching a boy’s screen, sent only aft
   for (const p of [A, B]) await expect(p.locator('#myBoard .boards-bar')).toBeVisible({ timeout: 60000 });
   await expect.poll(() => t.locator('.board-tile').count(), { timeout: 60000 }).toBe(2);
 
-  const dialog = t.getByRole('dialog', { name: 'Hebrew word tiles' }), picker = dialog.locator('.boards-tiles-pick'), practice = t.getByRole('dialog', { name: 'My practice board' });
-  const nums = picker.getByRole('group', { name: 'Posuk', exact: true }), entry = t.locator('#cpHebrewTiles');
-  const card = (name: RegExp) => picker.locator('.boards-tiles-card').filter({ has: t.getByRole('button', { name }) });
-  const fitsScreen = () => dialog.locator('.boards-tiles-panel').evaluate(e => { const r = e.getBoundingClientRect(); return e.scrollHeight <= e.clientHeight + 1 && r.top >= 0 && r.bottom <= innerHeight; });
-  const pasuk = async (n: number) => {
-    await expect(dialog).toBeVisible();
-    if (!await nums.count()) { await picker.getByRole('button', { name: 'בראשית' }).click({ timeout: 30000 }); await picker.getByLabel('Perek 23', { exact: true }).click(); }
-    const one = nums.getByLabel('Posuk ' + n, { exact: true }); await expect(one).toBeVisible({ timeout: 30000 });
-    for (const b of await nums.locator('button[aria-pressed=true]').all()) if (await b.getAttribute('aria-label') !== 'Posuk ' + n) await b.click();
-    if (await one.getAttribute('aria-pressed') !== 'true') await one.click();
-  };
+  const W = tilesWindow(t), { dialog, picker, nums } = W, practice = t.getByRole('dialog', { name: 'My practice board' });
+  const entry = t.locator('#cpHebrewTiles');
+  const fitsScreen = async () => { expect(await W.clean()).toEqual([]); return true; };
+  const pasuk = async (n: number) => { await W.perek(23); await W.tap(n); };
   const spy = () => t.evaluate(() => { const w = window as any, P = w.ClassPointerPosuk, make = P.make; w.__made = []; w.ClassPointerPosuk.make = (...a: any[]) => { const m = make(...a); w.__made.push(m); return m; }; });
   await spy();
   // The page also makes boards just to count the words. The one that was really used carries its place in the sefer ("… · …").
-  const lastMade = () => t.evaluate(() => (window as any).__made.filter((m: any) => m.activity?.instruction.includes(' · ')).at(-1)) as Promise<Made>;
+  const lastMade = async (p: Page) => await madeWith(t, facesOf((await state(p, 0)).act)) as Made;
 
   // ---- The boys already have an activity, and each has started it ----
   await expect(entry, 'the Student Whiteboards page keeps its own button').toBeHidden();
   await t.getByRole('button', { name: /Hebrew tiles/ }).click();
   await pasuk(13);
-  await card(/Match the meanings/).getByRole('button', { name: /Match the meanings/ }).click();
+  await W.make('meaning', 'students');
   await expect(dialog).toBeHidden({ timeout: 30000 });
   for (const p of [A, B]) await expect.poll(async () => (await board(p))?.pages?.[0]?.act?.kind, { timeout: 45000 }).toBe('tiles');
-  const first = await lastMade();
+  const first = await lastMade(A);
   for (const p of [A, B]) {
     const s = await state(p, 0), box = first.activity.boxes[0].id, id = (first.answers[box] as string[])[0], from = s.tiles.find(x => x.id === id)!;
     await drag(p, '#myBoard', from, await boxSpot(p, s.act, box));
@@ -160,20 +156,20 @@ test('prepared on My Whiteboard without touching a boy’s screen, sent only aft
   expect(await crowdedTop(t)).toEqual([]);
   await shot(t, 'teacher-hebrew-tiles-button-on-my-whiteboard');
   await entry.click(); await pasuk(17);
-  await expect(picker.getByText(/only you see it until you send it/)).toBeVisible();
+  await W.activity('meaning'); await W.to('mine'); await expect(picker.getByText(/Private teacher demonstration/)).toBeVisible();
   expect(await fitsScreen()).toBe(true);
   await shot(t, 'teacher-picker-opened-from-my-whiteboard');
   await undisturbed('picker open');
 
   // ---- Try one activity: the private practice board ----
-  await card(/Match the meanings/).getByRole('button', { name: /Match the meanings/ }).click();
+  await W.back(); await W.tryIt();
   await expect(practice).toBeVisible(); await undisturbed('practice board open');
   await shot(t, 'teacher-private-practice-board');
   await practice.getByRole('button', { name: '✕' }).click();
 
   // ---- A list of two boards, one with its own look. Trying it, and a no at Send, keep it all as it was. ----
-  await card(/Match the meanings/).getByRole('button', { name: /Add to list/ }).click();
-  await pasuk(13); await picker.getByRole('button', { name: /Add to a list of boards/ }).click();
+  await W.to('list'); await W.next.click();
+  await pasuk(13); await W.make('text', 'list'); await W.list();
   const chips = picker.locator('.boards-src-chip'); await expect(chips).toHaveCount(2);
   await picker.getByRole('button', { name: 'Style of board 2' }).click();
   const style = dialog.getByRole('group', { name: 'Style', exact: true });
@@ -194,9 +190,9 @@ test('prepared on My Whiteboard without touching a boy’s screen, sent only aft
   yes = true;
 
   // ---- Just the words, on the teacher's own whiteboard ----
-  for (const c of [2, 1]) { await chips.first().getByRole('button', { name: '✕' }).click(); await expect(chips).toHaveCount(c - 1); }
+  for (const c of [2, 1]) { await chips.first().getByRole('button', { name: /^✕/ }).click(); await expect(chips).toHaveCount(c - 1); }
   await pasuk(17);
-  await picker.getByRole('button', { name: 'On my whiteboard', exact: true }).click();
+  await W.make('text', 'mine');
   await expect(dialog).toBeHidden({ timeout: 45000 });
   await t.waitForTimeout(1500); await undisturbed('words on my whiteboard');
   await shot(t, 'teacher-words-on-my-own-whiteboard-private');
@@ -213,18 +209,18 @@ test('prepared on My Whiteboard without touching a boy’s screen, sent only aft
 
   // ---- Send: a no changes nothing, a yes opens the boards with a fresh copy ----
   await entry.click(); await pasuk(17); yes = false; asked.length = 0;
-  await card(/Match the meanings/).getByRole('button', { name: /Send to students/ }).click();
+  await W.activity('meaning'); await W.to('students'); await expect(W.next).toHaveText('Send to Students…'); expect(asked).toEqual([]); await W.next.click();
   await expect.poll(() => asked.length).toBe(1); console.log('asked=' + asked[0].replace(/\n+/g, ' '));
   expect(asked[0]).toMatch(/every student/);
   await t.waitForTimeout(2000); await undisturbed('after a no');
-  await expect(dialog, 'the window is still open').toBeVisible(); await expect(nums.getByLabel('Posuk 17', { exact: true })).toHaveAttribute('aria-pressed', 'true');
-  yes = true;
-  await card(/Match the meanings/).getByRole('button', { name: /Send to students/ }).click();
+  await expect(dialog, 'the window is still open').toBeVisible(); await expect(picker.locator('.ht-sum')).toHaveText('1 pasuk • Match the Meaning'); await expect(W.words.first()).toBeVisible();
+  yes = true; const seen = await W.preview();
+  await W.next.click();
   await expect(dialog).toBeHidden({ timeout: 45000 });
-  for (const p of [A, B]) await expect.poll(async () => JSON.stringify((await board(p))?.pages?.[0]?.act?.boxes), { timeout: 45000 }).toBe(JSON.stringify((await lastMade()).activity.boxes));
+  for (const p of [A, B]) await expect.poll(async () => { const act = (await board(p))?.pages?.[0]?.act; return act ? facesOf(act) : null; }, { timeout: 45000, message: 'the board of the preview' }).toEqual(seen);
   expect(asked.length, 'asked once each time').toBe(2);
   for (const p of [A, B]) { await expect(p.locator('#myBoard .boards-bar')).toBeVisible(); expect((await state(p, 0)).tiles.every(x => !x.box)).toBe(true); expect(JSON.stringify(await board(p))).not.toMatch(/answers/); }
-  const made = await lastMade();
+  const made = await lastMade(A);
   await t.waitForTimeout(1500); await shot(t, 'teacher-after-send-both-boards-open');
 
   // ---- The mouse arrow, boy A ----

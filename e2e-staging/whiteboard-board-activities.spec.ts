@@ -1,3 +1,5 @@
+import { branchBuild } from './branch-build';
+import { madeWith, tilesWindow, type Faces } from './tiles-window';
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -73,7 +75,8 @@ const crowded = (p: Page, bar: string) => p.evaluate(bar => {
   return bad;
 }, bar);
 
-test('a list of boards with their own activities: a private practice board, Check answers with a private score, and the teacher sees every score', async ({ browser }) => {
+test('a list of boards with their own activities: a private practice board, Check answers with a private score, and the teacher sees every score', async ({ browser: plain }) => {
+  const browser = await branchBuild(plain, SITE);
   const mk = async (w = 1366, h = 768) => { const ctx = await browser.newContext({ viewport: { width: w, height: h } }); contexts.push(ctx);
     // A preview address is not in the staging bucket's CORS list, so opening a saved file would be blocked by the browser here only.
     await ctx.route(/firebasestorage\.googleapis\.com/, async route => {
@@ -110,45 +113,36 @@ test('a list of boards with their own activities: a private practice board, Chec
   await expect.poll(() => t.locator('.board-tile').count(), { timeout: 60000 }).toBe(2);
 
 
-  const dialog = t.getByRole('dialog', { name: 'Hebrew word tiles' }), picker = dialog.locator('.boards-tiles-pick');
-  const nums = picker.getByRole('group', { name: 'Posuk', exact: true }), cards = picker.locator('.boards-tiles-card');
+  const W = tilesWindow(t), { dialog, picker, nums } = W, clean = W.clean;
   const practice = t.getByRole('dialog', { name: 'My practice board' });
-  const clean = () => dialog.locator('.boards-tiles-panel').evaluate(e => {
-    const r = e.getBoundingClientRect(), bad: string[] = [];
-    if (e.scrollHeight > e.clientHeight + 1) bad.push('scrolls ' + e.scrollHeight + '>' + e.clientHeight);
-    if (r.top < 0 || r.bottom > innerHeight) bad.push('off screen');
-    for (let x = r.left + 6; x < r.right - 4; x += 40) for (let y = r.top + 6; y < r.bottom - 4; y += 20) { const hit = document.elementFromPoint(x, y); if (!hit || !e.contains(hit)) bad.push(`${x},${y} ${(hit as HTMLElement)?.className || hit?.tagName}`); }
-    return bad;
-  });
   const label = (i: number) => t.locator('.board-tile .board-name').filter({ hasText: boys[i].name }).first();
   const mark = (i: number) => t.locator('.board-tile').filter({ has: t.locator('.board-name', { hasText: boys[i].name }) }).first();
   // What the teacher's page made (activity and answers), noted here so the test knows the right places. The boys' pages never have this.
   await t.evaluate(() => { const w = window as any, P = w.ClassPointerPosuk, make = P.make; w.__made = []; P.make = (...a: any[]) => { const m = make(...a); if (!m.error) w.__made.push(m); return m; }; });
-  // The page also makes boards just to count the words. The one that was really used carries its place in the sefer ("… · …").
-  const madeNow = () => t.evaluate(() => (window as any).__made.filter((m: any) => m.activity.instruction.includes(' · '))) as Promise<Made[]>;
+  // The boards seen in the preview, in the order they went on the list.
+  const seen: Faces[] = [];
+  // What goes out is that same board, with its place in the sefer written over it.
+  const titled = (m: Made, pasuk: string) => ({ ...m.activity, instruction: `בראשית פרק א׳, פסוק ${pasuk} · ${m.activity.instruction}` });
 
   // ---- A list: meanings of one pasuk, shorashim of another, and a pasuk just to read ----
   await t.getByRole('button', { name: /Hebrew tiles/ }).click();
-  await picker.getByRole('button', { name: 'בראשית' }).click({ timeout: 30000 });
-  await picker.getByLabel('Perek 1', { exact: true }).click();
-  await nums.getByLabel('Posuk 1', { exact: true }).click({ timeout: 30000 });
-  await expect(cards.nth(0).getByRole('button', { name: /Match the meanings/ })).toBeEnabled({ timeout: 30000 });
+  await W.perek(1); await W.tap(1); await W.activity('meaning');
   expect(await clean()).toEqual([]);
   await shot(t, 'teacher-one-pasuk-send-try-or-add-to-list');
-  await cards.nth(0).getByRole('button', { name: /Add to list/ }).click();
+  seen.push(await W.preview()); await W.to('list'); await W.next.click(); await expect(W.shelf).toHaveText(/1$/);
   await nums.getByLabel('Posuk 5', { exact: true }).click();
   expect(await clean()).toEqual([]);
   await shot(t, 'teacher-second-board-for-the-list');
-  await cards.nth(1).getByRole('button', { name: /Find the shoresh/ }).click();
+  await W.activity('shoresh'); seen.push(await W.preview()); await W.to('list'); await W.next.click();
   await nums.getByLabel('Posuk 3', { exact: true }).click();
-  await picker.getByRole('button', { name: /Add to a list of boards/ }).click();
+  await W.make('text', 'list'); await W.list();
   await expect(picker.locator('.boards-src-chip')).toHaveCount(3);
   await shot(t, 'teacher-list-of-three-boards');
 
   // ---- The practice board: only on the teacher's page ----
   await picker.getByRole('button', { name: /Try these boards/ }).click();
   await expect(practice).toBeVisible();
-  const [one, two] = await madeNow();
+  const one = await madeWith(t, seen[0]) as Made, two = await madeWith(t, seen[1]) as Made;
   const check = practice.getByRole('button', { name: /Check answers/ });
   await expect(check).toBeDisabled();
   const start = await t.evaluate(a => (window as any).ClassPointerTiles.defaultState(a), one.activity) as Tile[];
@@ -172,7 +166,7 @@ test('a list of boards with their own activities: a private practice board, Chec
   for (const p of [A, B]) {
     await expect.poll(async () => (await board(p))?.pages?.length, { timeout: 45000 }).toBe(3);
     const pages = (await board(p)).pages;
-    expect(pages[0].act).toEqual(one.activity); expect(pages[1].act).toEqual(two.activity); expect(pages[2].act).toBeUndefined();
+    expect(pages[0].act).toEqual(titled(one, 'א׳')); expect(pages[1].act).toEqual(titled(two, 'ה׳')); expect(pages[2].act).toBeUndefined();
     expect(pages[2].strokes.length).toBeGreaterThan(0);
     expect(pages[0].tiles.every((x: Tile) => !x.box), 'nothing filled in').toBe(true);
     expect(JSON.stringify(pages)).not.toMatch(/answers/i);
@@ -242,8 +236,7 @@ test('a list of boards with their own activities: a private practice board, Chec
 
   // ---- A picture of the practice board on the teacher's own whiteboard: private, and nothing there is lost ----
   await t.getByRole('button', { name: /Hebrew tiles/ }).click();
-  await nums.getByLabel('Posuk 1', { exact: true }).click({ timeout: 30000 });
-  await cards.nth(0).getByRole('button', { name: /Try it/ }).click();
+  await W.tap(1); await W.activity('meaning'); await W.tryIt();
   await expect(practice).toBeVisible(); await t.waitForTimeout(500);
   await practice.getByRole('button', { name: /Pin a picture/ }).click();
   await expect(practice).toBeHidden({ timeout: 45000 }); await expect(dialog).toBeHidden();

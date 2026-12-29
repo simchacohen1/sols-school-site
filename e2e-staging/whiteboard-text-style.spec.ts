@@ -1,3 +1,5 @@
+import { branchBuild } from './branch-build';
+import { tilesWindow } from './tiles-window';
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -44,7 +46,8 @@ async function dragOn(p: Page, where: string, act: any, tile: Tile, boxId: strin
   await p.mouse.move(r.x + to.x * r.width, r.y + to.y * r.height, { steps: 4 }); await p.mouse.up();
 }
 const state = async (p: Page, i: number) => (await board(p)).pages[i] as { act: any; tiles: Tile[]; strokes: any[] };
-test('🎨 Style: the teacher chooses how a passage and tiles look before sending, each board keeps its own look, and every boy gets the same', async ({ browser }) => {
+test('🎨 Style: the teacher chooses how a passage and tiles look before sending, each board keeps its own look, and every boy gets the same', async ({ browser: plain }) => {
+  const browser = await branchBuild(plain, SITE);
   const mk = async (w = 1366, h = 768) => { const ctx = await browser.newContext({ viewport: { width: w, height: h } }); contexts.push(ctx);
     // A preview address is not in the staging bucket's CORS list, so opening a saved file would be blocked by the browser here only.
     await ctx.route(/firebasestorage\.googleapis\.com/, async route => {
@@ -81,8 +84,7 @@ test('🎨 Style: the teacher chooses how a passage and tiles look before sendin
   await expect.poll(() => t.locator('.board-tile').count(), { timeout: 60000 }).toBe(2);
 
 
-  const dialog = t.getByRole('dialog', { name: 'Hebrew word tiles' }), picker = dialog.locator('.boards-tiles-pick');
-  const nums = picker.getByRole('group', { name: 'Posuk', exact: true }), cards = picker.locator('.boards-tiles-card');
+  const W = tilesWindow(t), { dialog, picker } = W;
   const clean = () => dialog.locator('.boards-tiles-panel').evaluate(e => {
     const r = e.getBoundingClientRect(), bad: string[] = [];
     if (e.scrollHeight > e.clientHeight + 1) bad.push('scrolls ' + e.scrollHeight + '>' + e.clientHeight);
@@ -100,14 +102,13 @@ test('🎨 Style: the teacher chooses how a passage and tiles look before sendin
     return bad;
   });
   const inked = () => style.locator('canvas').evaluateAll(list => list.map(c => { const x = c as HTMLCanvasElement, d = x.getContext('2d')!.getImageData(0, 0, x.width, x.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 200) n++; return n; }));
-  const pickPosuk = (k: number) => nums.getByLabel('Posuk ' + k, { exact: true }).click({ timeout: 30000 });
+  const pickPosuk = (k: number) => W.tap(k);
 
   // ---- The Style panel: a preview of the passage and of the tiles ----
   await t.getByRole('button', { name: /Hebrew tiles/ }).click();
-  await picker.getByRole('button', { name: 'בראשית' }).click({ timeout: 30000 });
-  await picker.getByLabel('Perek 1', { exact: true }).click();
+  await W.perek(1);
   await pickPosuk(1);
-  await expect(cards.nth(0).getByRole('button', { name: /Match the meanings/ })).toBeEnabled({ timeout: 30000 });
+  await W.activity('meaning'); await W.activity('text');
   await openStyle.click();
   await expect(style.locator('canvas')).toHaveCount(2);
   await expect.poll(async () => Math.min(...await inked())).toBeGreaterThan(50);
@@ -127,10 +128,10 @@ test('🎨 Style: the teacher chooses how a passage and tiles look before sendin
   await shot(t, 'teacher-style-chosen-mark-on-button');
 
   // ---- Three boards, each with its own look ----
-  await picker.getByRole('button', { name: /Add to a list of boards/ }).click();
-  await pickPosuk(1); await cards.nth(0).getByRole('button', { name: /Match the meanings/ }).click();
-  await pickPosuk(3); await openStyle.click(); await style.getByRole('button', { name: /Usual look/ }).click(); await use();
-  await picker.getByRole('button', { name: /Add to a list of boards/ }).click();
+  await W.to('list'); await W.next.click();
+  await pickPosuk(1); await W.activity('meaning'); await shot(t, 'teacher-preview-in-the-chosen-style'); await W.to('list'); await W.next.click();
+  await pickPosuk(3); await W.activity('text'); await openStyle.click(); await style.getByRole('button', { name: /Usual look/ }).click(); await use();
+  await W.to('list'); await W.next.click(); await W.list();
   await expect(picker.locator('.boards-src-chip')).toHaveCount(3);
   // One board of the list is changed. The others stay as they were.
   await picker.getByRole('button', { name: 'Style of board 2' }).click();
@@ -140,7 +141,7 @@ test('🎨 Style: the teacher chooses how a passage and tiles look before sendin
   expect(await touching()).toEqual([]);
   await shot(t, 'teacher-style-of-one-board-on-the-list');
   await use();
-  await picker.getByRole('button', { name: /Send to every student/ }).click();
+  await W.next.click();
 
   // ---- Both boys have the same look, inside the board, and nothing touches ----
   for (const p of [A, B]) {
@@ -186,9 +187,9 @@ test('🎨 Style: the teacher chooses how a passage and tiles look before sendin
 
   // ---- The teacher's own whiteboard gets the same look, private, and the old page stays ----
   await t.getByRole('button', { name: /Hebrew tiles/ }).click();
-  await pickPosuk(1);
+  await pickPosuk(1); await W.activity('text');
   await openStyle.click(); await choose('Size', 'Large'); await choose('Color', 'Brown'); await use();
-  await picker.getByRole('button', { name: 'On my whiteboard', exact: true }).click();
+  await W.to('mine'); await W.next.click();
   await expect(dialog).toBeHidden({ timeout: 45000 });
   const own = await t.evaluate(async () => (await (window as any).ClassPointerPdf.exportPieces()).map((x: any) => x.strokes.map((m: any) => [m.text, m.color, m.font]))) as string[][][];
   expect(own[0][0][0]).toBe('KEEP THIS');

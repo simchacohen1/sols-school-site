@@ -1,3 +1,4 @@
+import { branchBuild } from './branch-build';
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -29,8 +30,10 @@ const answers = new WeakMap<Page, string>();
 const contexts: BrowserContext[] = [];
 test.afterAll(async () => { for (const c of contexts) await c.close().catch(() => undefined); });
 
+let built: { from: Browser; use: Browser } | null = null;
 async function newPage(browser: Browser, width = 1400, height = 900) {
-  const ctx = await browser.newContext({ viewport: { width, height } });
+  if (built?.from !== browser) built = { from: browser, use: await branchBuild(browser, SITE) };
+  const ctx = await built.use.newContext({ viewport: { width, height } });
   contexts.push(ctx);
   // A preview address is not in the staging Storage bucket's CORS list (only the main staging address is), so picture and
   // file downloads from the bucket would be blocked by the browser here. Give those answers the header they need.

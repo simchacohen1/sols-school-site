@@ -124,7 +124,7 @@ test('new page: a word is mastered only after right answers in 2 different meani
   saved = Object.values((await mine(a1, 'load')).words) as any[]; const done = saved.filter(w => w.s === 'mastered'); expect(done.length).toBeGreaterThan(0); done.forEach(w => expect(types(w).length).toBeGreaterThanOrEqual(2));
   await openNew(a1); await expect(a1.locator('#tally .mastered')).toHaveAttribute('data-n', String(done.length)); await shot(a1, 'boy-two-types-mastered');
   await teacher.goto(`${SITE}/shorashim/revamp/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' }); await expect(teacher.locator('#t-body')).toBeVisible({ timeout: 60000 });
-  await expect(teacher.locator('#boysBody tr', { hasText: students[0].name }).locator('td').nth(2)).toHaveText(String(done.length)); await shot(teacher, 'teacher-new-page-same-count');
+  await expect(teacher.locator('#boysBody tr', { hasText: students[0].name }).locator('td').nth(1)).toHaveText(String(done.length)); await shot(teacher, 'teacher-new-page-same-count');
 });
 
 test('Class tab: Today by default, the boy is listed with his activities, totals and the mastery rule', async () => {

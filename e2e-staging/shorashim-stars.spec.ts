@@ -6,7 +6,7 @@ import { reviewCardsDone } from '../e2e/helpers/shorashim-review-cards';
 import { loadCredentials, signInAdult } from './staging-common';
 import { openMore, setSource } from './shorashim-nav';
 // Shorashim stars (owner 2026-12-28: "did boys lose their coins?"). A boy who already has stars and rewards sees and keeps them: after a reload, on every source the
-// teacher can choose, on the word-check screen, and when an older tab that was left open earns or saves something after a newer one.
+// teacher can choose, on the first screen of a boy with no level, and when an older tab that was left open earns or saves something after a newer one.
 // Fictional staging accounts and the run's OWN temporary class. Set FTT_SHORASHIM_PREVIEW to the preview address.
 const SITE = String(process.env.FTT_SHORASHIM_PREVIEW || '').replace(/\/$/, '');
 if (SITE && !/^https:\/\/fun-torah-tools-staging(--[a-z0-9-]+)?\.web\.app$/.test(SITE)) throw new Error('FTT_SHORASHIM_PREVIEW must be a fun-torah-tools-staging address.');
@@ -56,7 +56,7 @@ test('a boy keeps his stars and rewards: reload, every source, the word check, a
 
     // ---- a boy who never had a level: he is on the booklet, then his teacher chooses the regular path
     setSource(C, 'booklet'); await load(); await shows(a, HAD, 'booklet');
-    setSource(C, 'vocab1'); await load(); await expect(a.locator('#v-pintro'), 'a boy with no level gets the word check').toBeVisible(); console.log('BOY WITH NO LEVEL SEES: ' + (await a.locator('#v-pintro').isVisible() ? 'word check' : 'home') + ', ' + await a.locator('#topPts').innerText()); await shows(a, HAD, 'the first screen on the regular path'); await shot(a, 'no-level-yet-first-screen');
+    setSource(C, 'vocab1'); await load(); await expect(a.locator('#v-home'), 'a boy with no level goes straight in, with no word check').toBeVisible(); console.log('BOY WITH NO LEVEL SEES: home, ' + await a.locator('#topPts').innerText()); await shows(a, HAD, 'the first screen on the regular path'); await shot(a, 'no-level-yet-first-screen');
     expect.soft(await total(), 'saved, after that screen').toBe(HAD);
 
     // ---- reload, and every source the teacher can choose

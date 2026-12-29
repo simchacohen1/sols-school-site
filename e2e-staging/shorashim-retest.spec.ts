@@ -92,8 +92,8 @@ test('Test my level again: old Level 11 is Level 21, then up to 57; 3 a day; not
   };
   try {
     await dbDo('set', A1, seed()); await dbDo('set', A2, seed());
-    // ---- the teacher sees the new number at once, before the boy has opened the page
-    { const t0 = await tCtx.newPage(); await signInAdult(t0, teacherAccount, SITE); await t0.goto(`${SITE}/shorashim/revamp/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' }); await expect(t0.locator(`tr[data-sid="${A1}"] td`).nth(5)).toHaveText('21', { timeout: 60000 }); await t0.close(); }
+    // ---- the teacher sees his mastered words at once, before the boy has opened the page (no level any more, issue 1606)
+    { const t0 = await tCtx.newPage(); await signInAdult(t0, teacherAccount, SITE); await t0.goto(`${SITE}/shorashim/revamp/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' }); await expect(t0.locator(`tr[data-sid="${A1}"] td`).nth(1)).toHaveText(/^[1-9]\d*$/, { timeout: 60000 }); await t0.close(); }
     // ---- before: the same boy on staging's main copy, if that still has the levels of 10
     try { const old = await s1.newPage(), base = 'https://fun-torah-tools-staging.web.app'; await signInBoy(old, boyA1!, CLASS, base); await old.goto(base + '/shorashim/revamp/index.html', { waitUntil: 'domcontentloaded' }); await expect(old.locator('#lvlTag')).toHaveText('Level 11', { timeout: 45000 }); await old.waitForTimeout(500); await shot(old, 'before-the-change-level-11'); await old.close(); } catch (e) { console.warn('no before picture: ' + String(e).slice(0, 200)); }
     // ---- after: Level 21
@@ -145,18 +145,15 @@ test('Test my level again: old Level 11 is Level 21, then up to 57; 3 a day; not
     await t.goto(`${SITE}/shorashim/revamp/teacher.html?class=${CLASS}`, { waitUntil: 'domcontentloaded' });
     await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 });
     const r1 = t.locator(`tr[data-sid="${A1}"]`), r2 = t.locator(`tr[data-sid="${A2}"]`);
-    await expect(r1.locator('.retested')).toContainText('Up 36 levels'); await expect(r1.locator('.retested')).toContainText('today: 21 → 57');
-    await expect(r2.locator('.retested')).toContainText('No change'); await expect(r2.locator('.retested')).toContainText('today');
-    await expect(r2.locator('.startcell'), 'a test that did not move him up leaves his start as it was').toContainText('from the test'); await expect(r2.locator('.startsel')).toHaveValue('1');
+    for (const r of [r1, r2]) await expect(r).toBeVisible(); await expect(t.locator('.startsel, .retake, .retested')).toHaveCount(0);   // the teacher sees progress, not levels (issue 1606)
     for (const size of SIZES) {
       await t.setViewportSize(size); await t.waitForTimeout(400); await noScroll(t, `teacher ${size.width}x${size.height}`); expect(await overlaps(t), `teacher ${size.width}x${size.height}`).toEqual([]);
       if (size.width > 1200) expect(await t.evaluate(() => { const g = document.querySelector('.tstudents .scrollbox')!; return g.scrollWidth - g.clientWidth; }), `the boys table fits without side-scrolling at ${size.width}`).toBeLessThanOrEqual(1);
     }
     await shot(t, 'teacher-sees-who-tested-again');
-    // the teacher's own level still counts over the boy's test
-    await r1.locator('.startsel').selectOption('60'); await expect(t.locator('#status')).toContainText('Saved');
+    // a level a teacher set before still counts
+    await t.evaluate(async ([cls, id]: any) => { const w = window as any; await w.ShorashimStore.writeTeacherNote(w.firebase.database(), 'b3-2026', cls, id, { startLevel: 60.5, updatedAt: Date.now() }); }, [CLASS, A1]);
     await openShorashim(s); await expect(s.locator('#lvlTag')).toHaveAttribute('data-level', '60');
-    expect((await dbDo('get', A1) as any).teacher.startLevel, 'saved as a level of the new kind').toBe(60.5);
   } finally {
     for (const id of [A1, A2]) await dbDo('remove', id).catch(e => console.warn('cleanup failed', e));
     try { if (ownClass) tempClass('delete', CLASS); } catch (e) { console.warn('class delete failed', e); }

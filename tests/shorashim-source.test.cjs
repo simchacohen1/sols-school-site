@@ -52,21 +52,26 @@ test('regular path -> perek -> own list -> perek -> regular path: his level come
   assert.deepEqual(res.profile.completed, [1, 2]); assert.equal(JSON.stringify(data), before);
 });
 
-test('only a boy who never had a level gets the word check, only on the regular path, and only then is one saved', () => {
-  const fresh = { points: { total: 5 } }; let c = cls('', 0); assert.deepEqual([view(c, fresh).first, view(c, fresh).keep], [true, false]);
-  c = go(c, 'c-perek3', T); assert.deepEqual([view(c, fresh).first, view(c, fresh).keep, view(c, fresh).profile.start], [false, true, 1]);
-  c = go(c, 'vocab1', T + H); assert.equal(view(c, fresh).first, true);
+test('nobody is asked for a word check (issue 1606): a boy with no level starts at the beginning on every list, and no level is written for him', () => {
+  const fresh = { points: { total: 5 } }; let c = cls('', 0), at = T;
+  for (const key of ['', 'c-perek3', 'c-mylist1234', 'vocab1']) {
+    if (key) c = go(c, key, at += H); const v = view(c, fresh), res = E.resolvePlacement(v.profile, v.teacher, L.halves(vocab), v.unlocked);
+    assert.deepEqual([v.keep, v.profile.start, res.needTest, res.changed], [true, 1, false, false], key);
+  }
+  const app = read('app.js'), html = read('index.html'), t = read('teacher.js') + read('teacher.html');
+  assert.doesNotMatch(app + html, /needTest|v-pintro|pstartBtn/); assert.doesNotMatch(t, /startsel|class="[^"]*retake|Starts at|writeTeacherNote/);
+  assert.match(html, /id="retestBtn"/, 'he may still check what he knows, when he wants to');
 });
 
 test('a level found on a list of the old kind belongs to that list: it is not used on the regular path, not lost, and good again when the class goes back', () => {
   const data = boy(); let c = cls('c-mylist1234', T - H); assert.equal(view(c, data).own, true, 'a class that has not switched stays exactly as it is');
-  c = go(c, 'vocab1', T + H); let v = view(c, data); assert.deepEqual([v.own, v.keep, v.first, v.profile.start], [false, true, false, 1]);
+  c = go(c, 'vocab1', T + H); let v = view(c, data); assert.deepEqual([v.own, v.keep, v.profile.start], [false, true, 1]);
   c = go(c, 'c-mylist1234', T + 2 * H); assert.equal(view(c, data).own, true);
 });
 
-test('what the teacher asks for himself still counts on the regular path; the retake note of an old switch is not a request', () => {
-  const data = boy(), c = cls('vocab1', T - H); data.teacher = { retakeAt: T + H, updatedAt: T + H };
-  assert.equal(E.resolvePlacement(view(c, data).profile, view(c, data).teacher, L.halves(vocab), {}).needTest, true, 'the Retake button');
+test('a retake the teacher once asked for is not asked any more and moves nobody; a level he once set still counts on the regular path', () => {
+  const data = boy(), c = cls('vocab1', T - H), was = view(c, data); data.teacher = { retakeAt: T + H, updatedAt: T + H };
+  const now = view(c, data); assert.deepEqual(now, was, 'his place is as it was'); assert.equal(E.resolvePlacement(now.profile, now.teacher, L.halves(vocab), now.unlocked).needTest, false);
   const old = cls('c-mylist1234', T + H), v = view(old, data); assert.deepEqual([v.own, v.keep, v.teacher.retakeAt], [false, true, undefined], 'the same time as the setting = the old switch wrote it');
   const back = go(old, 'vocab1', T + 5 * H); assert.deepEqual([view(back, data).keep, view(back, data).teacher.retakeAt], [true, undefined]);
   data.teacher = { startLevel: 30.5, updatedAt: T + 6 * H }; const set = view(back, data); assert.equal(set.keep, false);

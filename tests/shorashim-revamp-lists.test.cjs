@@ -106,7 +106,6 @@ test('the student page and the teacher page are wired to the list', () => {
   const app = fs.readFileSync('shorashim/revamp/app.js', 'utf8'), t = fs.readFileSync('shorashim/revamp/teacher.js', 'utf8'), tl = fs.readFileSync('shorashim/revamp/teacher-lists.js', 'utf8');
   assert.match(app, /L\.activeFor\(/); assert.match(app, /st\.bank = weekly \? await bookletBank\(\) : act\.bank/);
   assert.doesNotMatch(app, /st\.bank = (vocab|bank)\b(?!\s*=)/, 'the page must use the list\'s bank, never the Vocab bank directly');
-  assert.match(app, /completed: \[\], start: st\.pl\.start/, 'a new test starts the levels again for the new list');
   assert.match(t, /L\.activeFor\(/); assert.doesNotMatch(t, /enabled:/, 'no on/off switch on the teacher page (2026-12-14): the usual open/close decides');
   // changing the list asks nobody for a word check and writes nothing on any boy (owner 2026-12-28; tests/shorashim-source.test.cjs)
   assert.match(tl, /S\.switchSource\(db, ws, classId, \{ key, name:/); assert.doesNotMatch(tl, /retakeAt/);

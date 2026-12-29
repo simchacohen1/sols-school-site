@@ -45,5 +45,6 @@ test('a tab closed right after an answer: the stars wait on this computer, are s
 test('the page never sends a total, tries again by itself, and no screen starts with a made-up 0', () => {
   assert.doesNotMatch(app, /savePoints\(\{ total/); assert.match(app, /savePoints\(\{ mark, sent, unlocked/); assert.match(app, /setTimeout\(savePoints, s\.wait\)/);
   assert.match(html, /id="topPts"[^>]*>&#11088;<\/span>/);
-  assert.ok(app.indexOf("$('topPts').textContent", app.indexOf('starsFrom(data.points)')) < app.indexOf("else if (res.needTest) { show('v-pintro')"), 'the stars are there before the word check opens');
+  assert.ok(app.indexOf("$('topPts').textContent", app.indexOf('starsFrom(data.points)')) < app.indexOf('else renderHome();', app.indexOf('starsFrom(data.points)')), 'the stars are there before his first screen opens');
+  assert.doesNotMatch(app, /res\.needTest\) \{ show\('v-pintro'\)/, 'no word check stands in front of him any more');
 });

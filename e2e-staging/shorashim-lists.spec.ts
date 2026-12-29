@@ -77,27 +77,6 @@ const recordSpeech = async (ctx: any) => ctx.addInitScript(() => {
   document.addEventListener('sols-voice', (e: any) => { (window as any).__spoken = e.detail.text; });
 });
 
-/* the placement test with "Not sure" every time (it ends after one level: 5 words), checking every question */
-async function takeTest(p: Page, allowed: Set<string>, what: string) {
-  await expect(p.locator('#v-pintro')).toBeVisible({ timeout: 45000 });
-  await p.locator('#pstartBtn').click();
-  let asked = 0;
-  for (let g = 0; g < 120; g++) {
-    if (await p.locator('#v-pdone:not(.hidden)').count()) break;
-    if (!(await p.locator('#v-q:not(.hidden)').count())) { await p.waitForTimeout(150); continue; }
-    await expect(p.locator('#unsureBtn')).toBeEnabled();
-    await onlyListWords(p, allowed, what + ' test question ' + (asked + 1));
-    asked++;
-    await noScroll(p, what + ' test question');
-    await p.locator('#unsureBtn').click();
-    await p.waitForTimeout(450);
-  }
-  await expect(p.locator('#v-pdone')).toBeVisible({ timeout: 20000 });
-  expect(asked).toBeGreaterThanOrEqual(5);
-  await p.locator('#pgoBtn').click();
-  await expect(p.locator('#v-home')).toBeVisible();
-}
-
 /* a practice sitting over several short rounds: answers `count` questions in whatever game comes (first choice, the right pairs in match), every screen checked */
 async function practice(p: Page, allowed: Set<string>, pairs: Map<string, string>, count: number, what: string) {
   let asked = 0, games = 0, lastKey = '';

@@ -71,7 +71,7 @@ test('the page: weeks in the Booklet, no level shown anywhere else (owner 2026-1
   const app = read('app.js'), html = read('teacher.html'), tl = read('teacher-lists.js');
   assert.ok(app.includes("const topName = () => 'Week ' + st.bank.week;") && app.includes("byWeek() ? topName() : ''"));
   assert.ok(app.includes('if (st.side || byWeek() || st.main.saved) {'), 'a week is never saved as his level on My Path');
-  assert.ok(app.includes('kept = weekly || v.keep;') && app.includes('if (kept) res.needTest = res.changed = false;') && app.includes('words: practiceWords()'));
+  assert.ok(app.includes('kept = weekly || v.keep;') && app.includes('if (kept) res.changed = false;') && app.includes('words: practiceWords()'));
   assert.ok(app.includes('L.perekBank(perakim, perek, st.main.full)'), 'Perakim still knows every word of the class list');
   // owner 2026-12-26: SOLS Shoroshim owns the weekly booklet, so the page itself has no week box; the saved week is only in the "Previous booklet" window (2026-12-27)
   assert.ok(!html.slice(0, html.indexOf('id="oldModal"')).includes('id="weekSel"') && html.includes('id="weekSel"')); assert.ok(!html.includes('id="weekWords"') && tl.includes("$('oldModal')") === false);

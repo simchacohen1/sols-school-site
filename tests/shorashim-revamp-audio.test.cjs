@@ -52,6 +52,6 @@ test('a wrong answer on a Hebrew-tile question names the right Hebrew (with neku
   assert.ok(/choices \.choice\.right::after\{content:"✓ correct"/.test(css), 'the right tile has a text mark');
   assert.ok(/choices \.choice\.wrong::after/.test(css));
   assert.ok(app.includes("if (st.mode === 'place') { if (b.dataset.id === id) b.classList.add('sel'); return; }"), 'the placement test still shows no right/wrong');
-  assert.ok(html.includes('This takes a few minutes.') && !html.includes('About 5 minutes'));
+  assert.ok(!html.includes('About 5 minutes'));
 });
 

@@ -130,9 +130,9 @@ test('rounds of mixed games, no listening, auto-advance, finish screen, side pan
 
     // ---- placement: plain test, no feedback, no Next, moves on by itself; "Not sure" is here
     await s.goto(`${SITE}/shorashim/revamp/index.html`, { waitUntil: 'domcontentloaded' });
-    await expect(s.locator('#v-pintro')).toBeVisible({ timeout: 45000 });
+    await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
     await expect(s.locator('#side')).toBeHidden();
-    await s.locator('#pstartBtn').click();
+    await openMore(s); await s.locator('#retestBtn').click(); await s.locator('#rstartBtn').click();
     await expect(s.locator('#unsureBtn')).toBeVisible();
     await expect(s.locator('#side')).toBeHidden();
     await shot(s, 'placement-question-no-side-panel');
@@ -282,14 +282,13 @@ test('rounds of mixed games, no listening, auto-advance, finish screen, side pan
     await noScroll(o, 'owner pictures page'); await shot(o, 'owner-picture-approve-page');
     await o.close();
 
-    // ---- teacher view still shows the list, the level and retake controls
+    // ---- teacher view shows the list and the boys, with no level or retake controls (issue 1606)
     await t.reload({ waitUntil: 'domcontentloaded' });
     await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 });
     await expect(t.locator('#listName')).toContainText('Regular path');
     await expect(t.locator('table tr').filter({ hasText: 'Test Student A1' })).toHaveCount(1);
-    await expect(t.locator('.startsel').first()).toBeVisible();
-    await expect(t.locator('.retake').or(t.getByText('retake asked')).first()).toBeVisible();
-    await noScroll(t, 'teacher view'); await shot(t, 'teacher-view-list-level-and-retake-controls');
+    await expect(t.locator('.startsel, .retake')).toHaveCount(0);
+    await noScroll(t, 'teacher view'); await shot(t, 'teacher-view-list-and-boys');
   } finally {
     await clean();
     try { if (ownClass) tempClass('delete', CLASS); } catch (e) { console.warn('class delete failed', e); }

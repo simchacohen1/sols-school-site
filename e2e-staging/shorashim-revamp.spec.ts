@@ -90,13 +90,13 @@ async function readQuestion(p: Page, bank: any) {
   return { entry: byHe.get(answer), answer, kind: enText ? 'en' : 'listen' };
 }
 
-/* The placement test as a boy who knows every word below `knowsBelow` and taps "Not sure" on the rest. */
+/* "Check what I know", which he opens himself (nobody has to, issue 1606), as a boy who knows every word below `knowsBelow` and taps "Not sure" on the rest. */
 async function takePlacement(p: Page, bank: any, knowsBelow: number, shots: boolean) {
   p.setDefaultTimeout(20000);   // fail fast instead of hanging
-  await expect(p.locator('#v-pintro')).toBeVisible({ timeout: 45000 });
+  await expect(p.locator('#v-home')).toBeVisible({ timeout: 45000 }); await openMore(p); await p.locator('#retestBtn').click(); await expect(p.locator('#v-rintro')).toBeVisible();
   await noScroll(p, 'placement intro');
   if (shots) await shot(p, 'placement-test-intro');
-  await p.locator('#pstartBtn').click();
+  await p.locator('#rstartBtn').click();
   let asked = 0, sure = 0;
   for (let guard = 0; guard < 150; guard++) {
     if (await p.locator('#v-pdone:not(.hidden)').count()) break;
@@ -264,7 +264,7 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
 
     console.log('[t+' + Math.round((Date.now() - T0) / 1000) + 's] step 1');
     await s.goto(`${SITE}/shorashim/revamp/index.html`, { waitUntil: 'domcontentloaded' });
-    await expect(s.locator('#v-pintro')).toBeVisible({ timeout: 45000 });
+    await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });   // no word check first
     await expect(s.locator('#v-blocked')).toBeHidden();
     await noScroll(s, 'boy page, first open');
 
@@ -275,17 +275,16 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     await expect(t.locator('#t-body')).toBeVisible({ timeout: 60000 });
     await expect(t.locator('#enabled')).toHaveCount(0);
     await expect(t.locator('#gateNote')).toBeVisible();
-    // before any boy has taken the test the teacher sees "not tested yet"
-    await expect(t.locator('#boysBody tr', { hasText: nameA })).toContainText('not tested yet');
+    await expect(t.locator('#boysBody tr', { hasText: nameA })).toBeVisible(); await expect(t.locator('.startsel, .retake')).toHaveCount(0);
     await noScroll(t, 'teacher page before the tests');
 
-    // 3. Boy A (knows almost nothing) takes the placement test: "Not sure" every time, so he starts at level 1 after one level (5 words)
+    // 3. Boy A (knows almost nothing) takes the placement test: "Not sure" every time, so he stays where he is
 
     console.log('[t+' + Math.round((Date.now() - T0) / 1000) + 's] step 3');
     await s.reload({ waitUntil: 'domcontentloaded' });
     const a = await takePlacement(s, bank, 1, true);
-    expect(a.asked).toBe(5);
-    await expect(s.locator('#pdoneText')).toHaveText('Your words are ready!');
+    expect(a.asked, 'his own check: 5 words where he is, then one more chance a little further on').toBe(10);
+    await expect(s.locator('#pdoneText')).toHaveText('You go on from the same place.');
     await s.locator('#pgoBtn').click();
     await expect(s.locator('#v-home')).toBeVisible();
     await expect(s.locator('#lvlTag')).toHaveAttribute('data-level', '1');
@@ -300,14 +299,14 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     const b = await takePlacement(s2, bank, 6, true);
     expect(b.asked).toBeLessThanOrEqual(30);
     expect(b.sure).toBeGreaterThanOrEqual(8);
-    await expect(s2.locator('#pdoneText')).toHaveText('Your words are ready!');
+    await expect(s2.locator('#pdoneText')).toHaveText('🎉 You skipped ahead!');
     await expect(s2.locator('#pdoneSub')).toContainText('come back once in review');
     const bWords = await readNode(s2, CLASS, 'words');
     const placed = Object.values(bWords || {}) as any[];
     expect(placed.length).toBe(b.sure);
     expect(placed.every(w => w.src === 'placed' && w.pk === 1 && w.s === 'mastered')).toBe(true);
     const bProf = await readNode(s2, CLASS, 'profile');
-    expect(bProf.start, 'saved as a level of the new kind').toBe(6.5); expect(bProf.startBy).toBe('test');
+    expect(bProf.start, 'no level is written').toBeUndefined(); expect(Object.keys((await readNode(s2, CLASS, 'points')).unlocked).some(k => /^retestb:.*-1-6$/.test(k)), 'his own check, from the start to there').toBe(true);
     await s2.locator('#pgoBtn').click();
     await expect(s2.locator('#lvlTag')).toHaveAttribute('data-level', '6');
     await noScroll(s2, 'boy B home after the test');
@@ -357,47 +356,11 @@ test('Shorashim Level 1: placement test, a no-limit session, teacher sets level 
     const bNow = await readNode(s2, CLASS, 'words');
     for (const id of Object.keys(bWords)) expect(bNow[id].src).toBe('placed');
 
-    // 7. The teacher sees both boys' starting levels, changes one, and asks for a retake of the other
+    // 7. The teacher sees both boys' progress, and no level to set or test to ask for (issue 1606)
 
-    console.log('[t+' + Math.round((Date.now() - T0) / 1000) + 's] step 7');
     await t.reload({ waitUntil: 'domcontentloaded' });
-    await expect(t.locator('#boysBody tr')).toHaveCount(2, { timeout: 45000 });
-    const rowA = t.locator('#boysBody tr', { hasText: nameA }), rowB = t.locator('#boysBody tr', { hasText: nameB });
-    await expect(rowA.locator('.startsel')).toHaveValue('1');
-    await expect(rowB.locator('.startsel')).toHaveValue('6');
-    await expect(rowA).toContainText('from the test');
-    await noScroll(t, 'teacher page with data');
-    await shot(t, 'teacher-view-starting-levels-and-progress');
-    // a level he has not reached yet: levels he already finished stay finished, so a lower start would not move him
-    const newStart = String(Math.floor(Number((await readNode(s, CLASS, 'profile')).level)) + 2); expect(Number(newStart)).toBeGreaterThan(2);
-    await rowA.locator('.startsel').selectOption(newStart);
-    await expect(t.locator('#status')).toHaveText('Saved');
-    await expect(rowA).toContainText('set by you');
-    await rowB.locator('.retake').click();
-    await expect(t.locator('#status')).toHaveText('Saved');
-    await expect(rowB).toContainText('retake asked');
-    await noScroll(t, 'teacher page after changes');
-    await shot(t, 'teacher-changed-a-level-and-asked-for-a-retake');
-    await t.reload({ waitUntil: 'domcontentloaded' });
-    await expect(t.locator('#boysBody tr', { hasText: nameA }).locator('.startsel')).toHaveValue(newStart);
-    await expect(t.locator('#boysBody tr', { hasText: nameB })).toContainText('retake asked');
-
-    // 8. Boy A opens the page: his level is now the one the teacher set (no test). Boy B must take the test again.
-
-    console.log('[t+' + Math.round((Date.now() - T0) / 1000) + 's] step 8');
-    await s.reload({ waitUntil: 'domcontentloaded' });
-    await expect(s.locator('#v-home')).toBeVisible({ timeout: 45000 });
-    await expect(s.locator('#lvlTag')).toHaveAttribute('data-level', String(newStart));
-    await shot(s, 'boy-A-now-on-the-level-the-teacher-set');
-    await s2.reload({ waitUntil: 'domcontentloaded' });
-    const b2 = await takePlacement(s2, bank, 3, false);
-    expect(b2.asked).toBeLessThanOrEqual(20);
-    await expect(s2.locator('#pdoneText')).toHaveText('Your words are ready!');
-    await s2.reload({ waitUntil: 'domcontentloaded' });
-    await expect(s2.locator('#v-home')).toBeVisible({ timeout: 45000 });   // the retake is done: not asked again
-    await t.reload({ waitUntil: 'domcontentloaded' });
-    await expect(t.locator('#boysBody tr', { hasText: nameB }).locator('.startsel')).toHaveValue('3');
-    await expect(t.locator('#boysBody tr', { hasText: nameB })).not.toContainText('retake asked');
+    await expect(t.locator('#boysBody tr')).toHaveCount(2, { timeout: 45000 }); await expect(t.locator('.startsel, .retake')).toHaveCount(0); await expect(t.locator('#boys')).not.toContainText(/level|word check|placement/i); await expect(t.locator('#boys thead')).not.toContainText(/test/i);   // the fictional boys are themselves called "Test Student"
+    await noScroll(t, 'teacher page with data'); await shot(t, 'teacher-view-progress');
 
     // 9. A smaller laptop window (1280x720): the pages still fit on one screen
 

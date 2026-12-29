@@ -7,7 +7,7 @@
   const E = window.ShorashimEngine, Q = window.ShorashimQuiz, S = window.ShorashimStore, L = window.ShorashimLists, Src = window.ShorashimSource, R = window.ShorashimRewards, WB = window.ShorashimWordbook, Rd = window.ShorashimRounds, C = window.ShorashimCards, G = window.ShorashimGames, B = window.ShorashimBank;
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-  const VIEWS = ['v-load', 'v-blocked', 'v-pintro', 'v-rintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done', 'v-rewards', 'v-levelup', 'v-friends', 'v-speedpick', 'v-speed', 'v-speeddone', 'v-wall', 'v-know', 'v-meet', 'v-cards', 'v-review', 'v-rvdone', 'v-allwords', 'v-old', 'v-extra', 'v-matchpick', 'v-match', 'v-matchdone', 'v-more', 'v-dict', 'v-print'];
+  const VIEWS = ['v-load', 'v-blocked', 'v-rintro', 'v-home', 'v-intro', 'v-q', 'v-pdone', 'v-done', 'v-rewards', 'v-levelup', 'v-friends', 'v-speedpick', 'v-speed', 'v-speeddone', 'v-wall', 'v-know', 'v-meet', 'v-cards', 'v-review', 'v-rvdone', 'v-allwords', 'v-old', 'v-extra', 'v-matchpick', 'v-match', 'v-matchdone', 'v-more', 'v-dict', 'v-print'];
   // the panel beside a round holds only the round's new words: no level anywhere on the boys' page (owner 2026-12-28)
   const SIDE_VIEWS = ['v-intro', 'v-q', 'v-done', 'v-meet'];
   const show = v => { VIEWS.forEach(id => $(id).classList.toggle('hidden', id !== v)); markBack(v); paintSide(); };
@@ -16,7 +16,7 @@
      go to his levels; from his levels they leave as before. The word check is left alone: leaving it in the middle loses it. */
   const backLink = document.querySelector('header .back');
   let viewNow = '', inHistory = false;
-  const canGoBack = () => !!st.profile && st.mode !== 'place' && !['', 'v-load', 'v-blocked', 'v-pintro', 'v-home'].includes(viewNow);
+  const canGoBack = () => !!st.profile && st.mode !== 'place' && !['', 'v-load', 'v-blocked', 'v-home'].includes(viewNow);
   function markBack(v) {
     viewNow = v; const inside = canGoBack();
     backLink.hidden = !inside;
@@ -129,7 +129,7 @@
     st.profile = E.updateProfile(bank, st.words, { start: 1, theme: st.profile.theme, totalActiveSeconds: st.main.profile.totalActiveSeconds }).profile;
     st.hist = []; st.levelQueue = []; hud(); begin();
   }
-  async function leaveOld() { const p = st.oldBack; await useTab(p ? 'perek' : 'vocab1', p); if (!st.main.needTest || p) await openOld(); }
+  async function leaveOld() { const p = st.oldBack; await useTab(p ? 'perek' : 'vocab1', p); await openOld(); }
   async function useTab(tab, perek) {
     const want = tab === 'perek' ? 'b' + perek : (tab === 'booklet' ? 'booklet' : ''), perakim = tab === 'perek' ? await loadPerakim() : null;
     if (perakim && !perakim.perakim[perek]) throw new Error('no perek ' + perek);
@@ -143,7 +143,6 @@
       st.profile = E.updateProfile(sideBank, st.words, { start: perakim ? E.perekCheck(st.unlocked, perek).start : 1, theme: st.main.profile.theme, totalActiveSeconds: st.main.profile.totalActiveSeconds }).profile;
     }
     st.hist = []; st.levelQueue = []; st.wallLevel = 0; st.knowLevel = 0; st.weekShown = 0;
-    if (!st.side && st.main.needTest) { show('v-pintro'); return; }
     renderHome();
   }
 
@@ -211,7 +210,7 @@
 
   /* ---------- home (owner 2026-12-26): one big button, three small counts, and the rest one tap away under More ---------- */
   function paintTally() {
-    const c = E.tally(st.bank, st.words, st.day, byWeek() ? 1 : st.profile.start);
+    const c = E.tally(st.bank, st.words, st.day, byWeek() || E.atEnd(st.bank, st.words, st.profile) ? 1 : st.profile.start);
     $('tally').innerHTML = [['learn', '🌱', 'To learn'], ['review', '🔁', 'To review'], ['mastered', '✓', 'Mastered']].map(([k, icon, name]) => '<span class="tl ' + k + '" data-n="' + c[k] + '"><b>' + c[k] + '</b><small><i aria-hidden="true">' + icon + '</i> ' + name + '</small></span>').join('');
   }
   const openMore = () => { renderHome(); show('v-more'); };
@@ -344,7 +343,7 @@
       if (best >= time) return; st.unlocked[key] = best; if ($('v-matchdone').dataset.run === run) say(false, best);
     }).catch(() => status('Could not save. Check your connection.', true));
   }
-  const hasFresh = () => { for (let n = st.profile.start || 1; n <= E.freshLevel(st.bank, st.words, st.profile); n++) for (const id of st.bank.levels[n - 1].ids) if (!st.words[id]) return true; return false; };
+  const hasFresh = () => E.freshIds(st.bank, st.words, st.profile, 1).length > 0;
 
   /* ---------- Speed run: he picks 10, 25 or 50 of HIS OWN words (needs practice and learning first, then reviews) and taps the English, fast.
      The next word comes at once, there are no round breaks, and every answer is saved and counts toward mastery like any other. One finish screen at the end. ---------- */
@@ -1168,9 +1167,9 @@
     show('v-done');
   }
 
-  /* ---------- placement test (first time, or when the teacher asks for a retake): plain questions, no feedback, goes on by itself ---------- */
+  /* ---------- "Check what I know", only when the boy asks for it himself (never needed to start, issue 1606): plain questions, no feedback, goes on by itself ---------- */
   function placeBegin(from, resume) {
-    st.mode = 'place'; st.retest = Number(from) || 0; st.pl = resume || E.placementStart(st.bank, from); clock.reset(); st.round = null;
+    st.mode = 'place'; st.retest = Number(from) || 1; st.pl = resume || E.placementStart(st.bank, from); clock.reset(); st.round = null;
     $('nextBtn').classList.add('hidden'); $('unsureBtn').classList.remove('hidden'); $('stopBtn').classList.add('hidden'); $('skipBtn').classList.add('hidden'); hud();
     placeNext();
   }
@@ -1191,19 +1190,8 @@
   function placeFinish() {
     const known = E.placementKnown(st.pl), fresh = {};
     known.forEach(id => { if (!st.words[id]) { fresh[id] = E.placedWord(st.day, 'heb_to_meaning'); st.words[id] = fresh[id]; } });
-    if (st.retest) return retestFinish(fresh, known.length);
-    delete st.profile.startSaved; delete st.profile.startRaw;   // a new first test (or the teacher's retake) gives a new start
-    st.profile = Object.assign({}, st.profile, { completed: [], start: st.pl.start, startBy: 'test', placedAt: Math.max(Date.now(), (Number(st.teacher && st.teacher.retakeAt) || 0) + 1) });  // never older than the retake he was asked for (clocks differ)
-    st.tot.seconds = Math.min(86400, st.tot.seconds + clock.take());
-    if (!st.readOnly && Object.keys(fresh).length) st.store.saveWords(fresh).catch(() => status('Could not save. Check your connection.', true));
-    st.mode = 'learn';
-    st.main.needTest = false; st.main.saved = null;   // now he has a place of his own on this list
-    saveProfile();
-    $('pdoneText').textContent = 'Your words are ready!';
-    $('pdoneSub').textContent = known.length ? 'You already knew ' + known.length + (known.length === 1 ? ' word' : ' words') + '. They will come back once in review, just to be sure.' : 'We will learn the words one step at a time.';
-    show('v-pdone');
+    retestFinish(fresh, known.length);
   }
-
   /* An unfinished test is kept on this computer after every answer, so a boy whose page closed goes on where he stopped, and it does not cost him
      another try (owner 2026-12-23). For the same day, list and tab only; it cannot be started over. */
   const testKey = () => 'shorashimTest:' + String(sessionStorage.getItem('b3Games_studentId') || '') + ':' + (st.side || 'main');
@@ -1302,7 +1290,6 @@
     $('extraBtn').onclick = () => extraPick(); $('extraBack').onclick = () => openMore(); $('moreActs').onclick = () => openMore(); $('moreBack').onclick = () => renderHome(); document.querySelectorAll('.extrag').forEach(b => { b.onclick = () => extraBegin(b.dataset.g); });
     $('pairsBtn').onclick = () => pairsPick(); $('pairPickBack').onclick = () => extraPick(); $('pairStop').onclick = () => pairsPick(); $('pairOther').onclick = () => pairsPick(); $('pairHome').onclick = () => renderHome(); window.addEventListener('resize', () => { if (st.pairs) pairsFit(); });
     $('finishBtn').onclick = () => renderHome();
-    $('pstartBtn').onclick = () => placeBegin();
     $('retestBtn').onclick = () => retestIntro(); $('rstartBtn').onclick = () => retestBegin(); $('rbackBtn').onclick = () => renderHome();
     $('pgoBtn').onclick = () => renderHome();
     $('rewardsBtn').onclick = () => renderRewards();
@@ -1380,9 +1367,9 @@
       st.words = wordsOf(bank);
       const v = Src.view({ data, settings, log: srcLog, key }), kept = weekly || v.keep;   // which list his saved level belongs to
       const res = E.resolvePlacement(v.profile, v.teacher, act.bank, v.unlocked);
-      if (kept) res.needTest = res.changed = false;
+      if (kept) res.changed = false;
       st.profile = E.updateProfile(bank, st.words, weekly ? { start: 1, theme: res.profile.theme, totalActiveSeconds: res.profile.totalActiveSeconds } : res.profile).profile;
-      st.main = { key: act.key, bank, full: act.bank.entries, profile: st.profile, saved: kept ? Object.assign({}, data.profile) : null, needTest: res.needTest }; st.side = '';
+      st.main = { key: act.key, bank, full: act.bank.entries, profile: st.profile, saved: kept ? Object.assign({}, data.profile) : null }; st.side = '';
       st.teacher = data.teacher || {};
       st.summary = data.summary || {}; starsFrom(data.points); st.unlocked = Object.assign({}, (data.points && data.points.unlocked) || {});
       $('topPts').textContent = '⭐ ' + st.pointsTotal;   // every first screen shows his stars, the word check too (it used to say 0)
@@ -1392,7 +1379,6 @@
       applyTheme(st.profile.theme);
       if (res.changed) saveProfile();   // the level the teacher set is now his
       if (perek) await useTab('perek', perek);
-      else if (res.needTest) { show('v-pintro'); return; }
       else renderHome();
       { const open = new URLSearchParams(location.search).get('open'); if (open === 'dictionary') await openDict(); else if (open === 'cards') await openPrint(); }   // the teacher page's links
       { const q = new URLSearchParams(location.search); if (q.get('b3Multiplayer') === 'start' || q.get('b3Multiplayer') === 'host' || q.get('b3MultiplayerRoom')) st.openFriends(); }   // a link from the Multiplayer Center

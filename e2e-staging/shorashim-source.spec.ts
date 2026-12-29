@@ -79,7 +79,7 @@ test('the teacher chooses the one source of the class: two classes, there and ba
     await expect(t.locator('#mineRows')).toContainText('My twenty words'); await expect(t.locator('#pickModal')).not.toContainText(/source log/i);
     await t.locator('#perekGrid [data-key="c-perek12"]').click(); await expect(t.locator('#pickNow')).toContainText('New: Perek 12'); await fits(t, 'picker'); await expect(t.locator('#b3-report-bug-root'), 'the bug button is not on the window').toBeHidden(); await shot(t, 'teacher-picker');
     const use = async (name: string) => { await t.locator('#pickUse').click(); await expect(t.locator('#listName')).toContainText(name, { timeout: 30000 }); await expect(t.locator('#switchBack')).toBeVisible({ timeout: 45000 }); };
-    await use('Perek 12'); await expect(t.locator('#switchBack')).toHaveText('↩ Back to Regular path'); await expect(t.locator('#boys'), 'no level columns on a perek').toHaveClass(/nolevels/, { timeout: 45000 }); await expect(t.locator('#boysBody tr')).toHaveCount(1); await shot(t, 'teacher-perek-12');
+    await use('Perek 12'); await expect(t.locator('#switchBack')).toHaveText('↩ Back to Regular path'); await expect(t.locator('.startsel, .retake'), 'no level to set').toHaveCount(0); await expect(t.locator('#boysBody tr')).toHaveCount(1); await shot(t, 'teacher-perek-12');
 
     // ---- the boy: straight into perek 12, also after a reload, an old link or an old saved choice
     await home(a, 'Perek 12'); await fits(a, 'perek 12'); await shot(a, 'boy-perek-12');

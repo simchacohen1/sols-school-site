@@ -243,6 +243,16 @@
     return next && l.was && next.was === l.was ? n + 1 : n;
   }
 
+  /* The new words he may meet now, in order, at most `most`. An old starting level says where he goes on from, but it never hides a word (issue 1606): when new words may come
+     from the last level and none is left from his place on, the words before his starting level that he never met come too. */
+  const atEnd = (bank, words, profile) => freshLevel(bank, words, profile) >= bank.levels.length;
+  function freshIds(bank, words, profile, most) {
+    const start = Math.max(1, Math.min(bank.levels.length, Number(profile && profile.start) || 1)), reach = freshLevel(bank, words, profile), out = [];
+    const take = (a, b) => { for (let n = a; n <= b && out.length < most; n++) for (const id of bank.levels[n - 1].ids) if (out.length < most && !(words || {})[id]) out.push(id); };
+    take(start, reach); if (!out.length && atEnd(bank, words, profile)) take(1, start - 1);
+    return out;
+  }
+
   function summary(bank, words, profile) {
     let mastered = 0, learning = 0, needsWork = 0;
     for (const id of Object.keys(words || {})) { const s = statusOf(words[id]); if (s === 'mastered') mastered++; else if (s === 'needs') needsWork++; else learning++; }
@@ -487,9 +497,7 @@
   function playCounts(bank, words, profile, day) {
     const E = entryMap(bank), ids = [];
     for (const id of Object.keys(words || {})) { const w = normalizeWord(words[id]); if (w && E.has(id) && (statusOf(w) !== 'mastered' || w.due <= day)) ids.push(id); }
-    const start = Math.max(1, (profile && Number(profile.start)) || 1), reach = freshLevel(bank, words || {}, profile);
-    let fresh = 0;
-    for (let n = start; n <= reach && fresh < RULES.batchSize; n++) for (const id of bank.levels[n - 1].ids) { if (fresh >= RULES.batchSize) break; if (!(words || {})[id]) { ids.push(id); fresh++; } }
+    ids.push(...freshIds(bank, words || {}, profile, RULES.batchSize));
     const out = {};
     ids.forEach(id => availableActivities(E.get(id)).forEach(a => { out[a] = (out[a] || 0) + 1; }));
     return out;
@@ -520,11 +528,7 @@
     const maint = ids.filter(id => (statusOf(words[id]) === 'mastered' || isKnown(words[id])) && words[id].due <= day && !recentIds.has(id))
       .sort((a, b) => (plays(b) - plays(a)) || (words[a].due < words[b].due ? -1 : words[a].due > words[b].due ? 1 : (a < b ? -1 : 1)));
     const recentWrong = new Set(hist.slice(-12).filter(h => !h.ok).map(h => h.id));
-    const start = Math.max(1, (profile && Number(profile.start)) || 1);
-    let fresh = null;
-    const reach = freshLevel(bank, words, profile);
-    // the next new word in order
-    for (let n = start; n <= reach && !fresh && !opts.noNew; n++) for (const id of bank.levels[n - 1].ids) if (!words[id]) { fresh = id; break; }
+    const fresh = opts.noNew ? null : freshIds(bank, words, profile, 1)[0] || null;   // the next new word in order
     // New words come in BATCHES (owner 2026-12-13): once a batch has started, the rest of it comes at once, one after another (he meets
     // all of them before the games); the next batch starts when every word he is learning is mastered or well along. No waiting for accuracy.
     const batchStarted = !!fresh && batchOf(bank, fresh).some(id => words[id]);
@@ -570,7 +574,7 @@
   }
 
   /* The three small counts on the home page: words of this list still to learn, words to review now (due, or he says he knows them), and mastered ones. */
-  function tally(bank, words, day, start) {   // start: words before the place he began at, that he never met, are not counted as words to learn
+  function tally(bank, words, day, start) {   // start: words before the place he began at, that he never met, are not counted as words to learn until they are what comes next (atEnd)
     const out = { learn: 0, review: 0, mastered: 0 }, before = new Set(); bank.levels.slice(0, Math.max(0, (Number(start) || 1) - 1)).forEach(l => l.ids.forEach(id => before.add(id)));
     bank.entries.forEach(e => { const w = (words || {})[e.id], m = statusOf(w) === 'mastered'; if (m) out.mastered++; if (m ? w.due <= day : isKnown(w)) out.review++; else if (!m && (w || !before.has(e.id))) out.learn++; });
     return out;
@@ -621,5 +625,5 @@
       .sort((a, b) => (a.on < b.on ? 1 : a.on > b.on ? -1 : order.get(b.id) - order.get(a.id)));
   }
 
-  return { checkAnswer, isKnown, tally, needsPicture, placementTag, perekKey, perekCheck, freshLevel, QUICK, quickQueue, missedOnce, SPEED_SIZES, speedPool, speedQueue, wallWords, RULES, PLACEMENT, WORD_FIELDS, normalizeWord, batchOf, pickKnown, unpickKnown, isPicked, ACTIVITIES, PRACTICE_ONLY, SHORESH_MODE, SHORESH_READY, shoreshActivities, shoreshMode, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, practice, playCounts, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, retestKey, retests, testsLeft, nextTest, savedLevel, readLevel, raiseStart, savedProfile, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
+  return { checkAnswer, isKnown, tally, needsPicture, placementTag, perekKey, perekCheck, freshLevel, freshIds, atEnd, QUICK, quickQueue, missedOnce, SPEED_SIZES, speedPool, speedQueue, wallWords, RULES, PLACEMENT, WORD_FIELDS, normalizeWord, batchOf, pickKnown, unpickKnown, isPicked, ACTIVITIES, PRACTICE_ONLY, SHORESH_MODE, SHORESH_READY, shoreshActivities, shoreshMode, EASE, addDays, diffDays, mulberry32, shuffle, newWord, placedWord, statusOf, meetsMastery, practice, playCounts, applyAnswer, levelCounts, reachLevel, updateProfile, summary, resolvePlacement, retestKey, retests, testsLeft, nextTest, savedLevel, readLevel, raiseStart, savedProfile, placementStart, placementNext, placementAnswer, placementKnown, availableActivities, chooseActivity, pickNext, gapSince, reviewsDue, recentAccuracy, questionPoints };
 });

@@ -685,3 +685,11 @@ test('retest: a level the teacher sets later counts over it', () => {
   assert.equal(E.resolvePlacement(saved, { startLevel: 10, updatedAt: 1000 }, 70, log).profile.start, 30);
   assert.equal(E.resolvePlacement(saved, { startLevel: 12, updatedAt: 3000 }, 70, log).profile.start, 12);
 });
+
+test('an old starting level never hides a word: after the last words, the ones before his start come too (issue 1606)', () => {
+  const start = bank.levels.length - 3, done = () => Object.assign(E.newWord(D(0)), { s: 'mastered', sp: 3, right: { heb_to_meaning: 2, meaning_to_heb: 1 }, last: D(0), masteredOn: D(0), due: D(60) }), words = {}, met = [];
+  assert.equal(E.freshIds(bank, words, { start }, 1)[0], bank.levels[start - 1].ids[0], 'he goes on from his own place first'); assert.equal(E.atEnd(bank, words, { start }), false);
+  for (let i = 0; i < 2000; i++) { const p = E.pickNext({ bank, words, profile: E.updateProfile(bank, words, { start }).profile, day: D(1), rand: () => 0.5, hist: [] }); if (!p || p.reason !== 'new') break; met.push(p.id); words[p.id] = done(); }
+  assert.equal(new Set(met).size, bank.entries.length, 'every word came, once'); assert.equal(met[0], bank.levels[start - 1].ids[0]); assert.ok(met.indexOf(bank.levels[0].ids[0]) > met.indexOf(bank.levels[bank.levels.length - 1].ids[0]), 'the early ones last');
+  assert.equal(E.updateProfile(bank, words, { start }).profile.start, start, 'his start itself does not change');
+});

@@ -109,8 +109,7 @@ th{position:sticky;top:0;background:#fff;color:var(--muted);font-size:13px}
 @media (max-width:900px){.tgrid{grid-template-columns:1fr;grid-template-rows:auto}.tstudents{grid-row:auto;grid-column:1}.tmissed{grid-column:1}body.teacher{overflow:auto}}
 
 .btn.small{font-size:13px;padding:5px 10px;border-radius:8px;white-space:nowrap}
-.startsel{font:inherit;font-size:14px;padding:3px 4px;border:1px solid var(--line);border-radius:8px;background:#fff}
-.startcell small,td small{color:var(--muted);display:block}
+td small{color:var(--muted);display:block}
 #v-q .row .btn{font-size:16px;padding:10px 18px}
 .top .lvl:empty{display:none}
 
@@ -498,7 +497,7 @@ button.c10{border:0;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .homeacts .act.wide{grid-column:1/-1}
 .homeacts .act b{font-weight:inherit;line-height:1.1}
 #v-rintro .rule{margin:0 0 14px}#v-rintro .row{align-items:center}
-.retested{white-space:nowrap}#boys th,#boys td{padding:8px 6px}#boys .startsel{max-width:92px}#boys .retake{padding-left:8px;padding-right:8px}
+#boys th,#boys td{padding:8px 6px}
 @media (max-width:1320px){#boys{font-size:14px}#boys th{font-size:12px}#boys th,#boys td{padding:8px 4px}}
 .retested b{color:var(--green)}
 /* Words I know: a level picker and that level's ten words as cards, all on one screen */
@@ -818,7 +817,7 @@ body.teacher .tswitch,body.teacher .tlist{padding:14px 18px}body.teacher .tlist 
 .pk input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .pk:hover{border-color:var(--primary)}.pk.on{border-color:var(--primary);background:var(--primary);color:#fff}.pk:focus-within{outline:3px solid var(--primary2);outline-offset:1px}
 #pickNow{overflow-wrap:anywhere}
-#boys.nolevels :is(th,td):is(:nth-child(2),:nth-child(6),:nth-child(7),:nth-child(10)){display:none}
+#boys.noweek :is(th,td):nth-child(5){display:none}
 /* while one of the teacher windows is open the floating bug button makes way: it sat on the edge of the window */
 body.teacher:has(.modal:not(.hidden)) #b3-report-bug-root{visibility:hidden}
 /* the teacher's left cards never shrink below what is in them: on a small laptop the "Previous booklet" button sat behind the next card. The missed words scroll in the room that is left */

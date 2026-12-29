@@ -159,8 +159,7 @@ async function speakersOnly(p: Page, box: string) {
 /* the word check: right on the words of levels 1 and 2, "Not sure" from level 3 on, checking the first `count` Hebrew-to-English questions' pictures as it goes */
 async function wordCheck(p: Page, bank: any, want: Record<string, string>, count: number, label: string, shots: boolean) {
   await p.goto(`${SITE}/shorashim/revamp/index.html`, { waitUntil: 'domcontentloaded' });
-  await expect(p.locator('#v-pintro')).toBeVisible({ timeout: 45000 });
-  await p.locator('#pstartBtn').click();
+  await expect(p.locator('#v-home')).toBeVisible({ timeout: 45000 }); await openMore(p); await p.locator('#retestBtn').click(); await p.locator('#rstartBtn').click();
   const seen: string[] = [];
   for (let i = 0; i < 200; i++) {
     await p.waitForFunction(() => !!document.querySelector('#v-pdone:not(.hidden)') || (!!document.querySelector('#v-q:not(.hidden)') && !!document.querySelector('#choices .choice:not([disabled])')), null, { timeout: 20000 });

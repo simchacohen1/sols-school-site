@@ -20,7 +20,7 @@ test('every rule in look.css is scoped to body.boy, so nothing else changes', ()
 });
 
 test('the old ids the app and the specs use are all still there', () => {
-  for (const id of ['startBtn', 'rewardsBtn', 'friendsBtn', 'speedBtn', 'wallBtn', 'unsureBtn', 'nextBtn', 'skipBtn', 'stopBtn', 'moreBtn', 'finishBtn', 'speedStop', 'speedAgain', 'speedHome', 'wallBack', 'wallBox', 'wallFilter', 'choices', 'speedChoices', 'segs', 'hud', 'hudPts', 'hudStreak', 'side', 'tabs', 'tiles', 'doneStars', 'luGo', 'pgoBtn', 'pstartBtn']) assert.ok(html.includes('id="' + id + '"'), 'missing #' + id);
+  for (const id of ['startBtn', 'rewardsBtn', 'friendsBtn', 'speedBtn', 'wallBtn', 'unsureBtn', 'nextBtn', 'skipBtn', 'stopBtn', 'moreBtn', 'finishBtn', 'speedStop', 'speedAgain', 'speedHome', 'wallBack', 'wallBox', 'wallFilter', 'choices', 'speedChoices', 'segs', 'hud', 'hudPts', 'hudStreak', 'side', 'tabs', 'tiles', 'doneStars', 'luGo', 'pgoBtn', 'rstartBtn']) assert.ok(html.includes('id="' + id + '"'), 'missing #' + id);
   for (const v of ['v-home', 'v-q', 'v-intro', 'v-done', 'v-speedpick', 'v-speed', 'v-speeddone', 'v-wall', 'v-rewards', 'v-friends', 'v-levelup']) assert.ok(html.includes('id="' + v + '"'), 'missing ' + v);
 });
 

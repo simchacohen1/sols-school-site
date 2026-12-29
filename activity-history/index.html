@@ -102,9 +102,12 @@ tbody tr.row:focus{outline:2px solid #2563eb;outline-offset:-2px}
  tr.row td:before{content:attr(data-l)': ';font-size:12px;color:#94a3b8;font-weight:700}
  tr.detail td{padding:8px 12px}
 }
+.tcard .nk{font-size:20px;white-space:nowrap}
+td .cin{display:block;font-size:12px;color:#64748b}
+td.cell.unk{background:#fef3c7;color:#92400e;font-weight:700}
 </style>
 <script src="/b3-loading.js?v=20261210-noflash" data-hold="decided"></script></head><body>
-<header><div><h1>🕘 Activity History</h1><div class="sub">Everything students did in every tool. Read only.</div></div></header>
+<header><div><h1>🕘 Activity History</h1><div class="sub">What students did in the 9 tools listed here. Chayus Meter goes back 90 days. Read only.</div></div></header>
 <div class="wrap">
 <div id="gate" class="gate card">Checking your teacher account…</div>
 <div id="app" style="display:none">
@@ -126,7 +129,7 @@ tbody tr.row:focus{outline:2px solid #2563eb;outline-offset:-2px}
   <div class="cards" id="cards"></div>
   <h2 class="sec">Each student, by tool <small>Hover over a number (touch screens: press and hold) to preview; click or tap to open the list.</small></h2>
   <div class="card tablebox"><table class="grid"><thead id="gridHead"></thead><tbody id="gridBody"></tbody></table><div id="gridEmpty" class="empty" style="display:none">No students in this class.</div></div>
-  <div class="legend"><i style="background:#bbf7d0"></i>strong (at or above the class average)<i style="background:#f0fdf4;border:1px solid #bbf7d0"></i>in between<i style="background:#e5e7eb"></i>weak (under half the average, or none)</div>
+  <div class="legend"><i style="background:#bbf7d0"></i>strong (at or above the class average)<i style="background:#f0fdf4;border:1px solid #bbf7d0"></i>in between<i style="background:#e5e7eb"></i>weak (under half the average, or none)<i style="background:#fef3c7;border:1px solid #fcd34d"></i>? could not be read</div>
  </div>
  <div id="detailView" style="display:none">
  <div class="crumbs" id="crumbs"></div>
@@ -151,7 +154,7 @@ tbody tr.row:focus{outline:2px solid #2563eb;outline-offset:-2px}
 <script src="../chayus-meter/history.js?v=20261126-history"></script>
 <script src="../shorashim/booklet-3rd-grade.js"></script>
 <script src="../shorashim/chumash-vocab.js"></script>
-<script src="core.js?v=20261214-shorashim-teacher"></script>
+<script src="core.js?v=20261228-one-record2"></script>
 <script>
 (function(){
 'use strict';
@@ -170,14 +173,16 @@ const obj=v=>v&&typeof v==='object'?v:{};
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const get=async p=>{try{return (await db.ref(p).once('value')).val()}catch(e){return undefined}};
 const PAGE=200;
-let period=(EMBED||FIXED_TOOL)?'all':'week',rashiAdminAsked=false,user=null,access=null,classes=[],people={},allRows=[],shown=PAGE,filtered=[],notes=[];
+let period=(EMBED||FIXED_TOOL)?'all':'week',rashiAdminAsked=false,user=null,access=null,classes=[],people={},allRows=[],shown=PAGE,filtered=[],notes=[],unread=[],isUnread=()=>false,readOnce={},lostClasses=[];
 
 /* ---------- Which classes: same rule as the Student Report ---------- */
 async function classesFor(acc,u){
+ lostClasses=[]; /* classes that could not be read: undefined = the read failed, null = there is no such class */
  let allRaw=await get('b3Games/workspaces/'+WS+'/classes');
  if(allRaw===undefined){
   const own=(acc.classIds||[]).filter(id=>id&&id!=='*');
-  allRaw={};await Promise.all(own.map(async id=>{const row=await get('b3Games/workspaces/'+WS+'/classes/'+id);if(row)allRaw[id]=row}));
+  if(acc.role==='admin')lostClasses.push('');
+  allRaw={};await Promise.all(own.map(async id=>{const row=await get('b3Games/workspaces/'+WS+'/classes/'+id);if(row)allRaw[id]=row;else if(row===undefined)lostClasses.push(id)}));
  }
  const all=obj(allRaw);let ids;
  if(acc.role==='admin')ids=Object.keys(all);
@@ -191,38 +196,44 @@ async function chayusOn(c,legacy){
  try{
   if(legacy){const st=await api.readOnce();return api.isGameEnabledForClass(st,c.id,'chayus-meter')}
   return window.B3StudentTools.granted(c,'chayus-meter');
- }catch(e){return false}
+ }catch(e){return undefined}
 }
 
 /* ---------- Loading (reads only) ---------- */
+/* Work saved for the boy (not for a class) is read once, also when he is in several classes. */
+const getOnce=p=>readOnce[p]||(readOnce[p]=get(p));
 async function loadClass(c){
  const legacy=LEGACY.includes(c.id),rows=[];
  const ids=Object.entries(c.members).filter(([id,m])=>/^[A-Za-z0-9_-]{1,100}$/.test(id)&&(!m||m.active!==false)).map(([id])=>id);
  const shRoot=legacy?'posukPractice/shorashimLearning/students/':'posukPractice/shorashimLearning/classes/'+c.id+'/students/';
  const needsTools=ids.length>0;
  const classPeople={};
+ const miss=(tool,sids)=>sids.forEach(sid=>unread.push({tool,sid,classId:c.id}));
  /* Real words for Shorashim cards: the class word lists plus the built-in booklet and Chumash Vocab lists. */
  let wordLookup=null;
  const [catalog,quizRoot,chayus]=await Promise.all([
   needsTools?get(shRoot.replace(/students\/$/,'catalog')):null,
   needsTools?(async()=>{const q=legacy?'b3Quiz':'b3Quiz/classes/'+c.id;const [launches,responses,completions]=await Promise.all([get(q+'/launches'),get(q+'/responses'),get(q+'/completions')]);return {launches,responses,completions}})():null,
-  (async()=>{try{if(!needsTools||!user||!window.ChayusHistory||!(await chayusOn(c,legacy)))return null;return await ChayusHistory.fetchHistory({idToken:await user.getIdToken(),classId:c.id,days:90,projectId:firebase.app().options.projectId})}catch(e){console.warn('Chayus history',e);return null}})()
+  (async()=>{try{if(!needsTools||!user||!window.ChayusHistory)return null;const on=await chayusOn(c,legacy);if(on===undefined)throw new Error('could not tell whether the Chayus Meter is on');if(!on)return null;return await ChayusHistory.fetchHistory({idToken:await user.getIdToken(),classId:c.id,days:90,projectId:firebase.app().options.projectId})}catch(e){console.warn('Chayus history',e);miss('chayus',ids);return null}})()
  ]);
+ if(quizRoot&&Object.values(quizRoot).some(v=>v===undefined))miss('quiz',ids);
  wordLookup=H.shorashimLookup(catalog,[window.FTT_BOOKLET_SHORASHIM,window.FTT_CHUMASH_VOCAB]);
  await Promise.all(ids.map(async id=>{
   const m=obj(c.members[id]);
   const [profile,att,chzEv,sh,rashiP]=await Promise.all([
    m.name?null:get('b3Games/students/'+id+'/profile'),
-   get('posukPractice/attempts/'+id),get('posukPractice/chazara/events/'+id),get(shRoot+id),get('rashiLetters/progress/'+id)
+   getOnce('posukPractice/attempts/'+id),getOnce('posukPractice/chazara/events/'+id),getOnce(shRoot+id),getOnce('rashiLetters/progress/'+id)
   ]);
+  /* undefined = could not be read; null = read, and nothing there. */
+  [['posuk',att],['chazara',chzEv],['shorashim',sh],['rashi',rashiP]].forEach(([tool,v])=>{if(v===undefined)miss(tool,[id])});
   const name=String(m.name||(profile&&profile.name)||id);
   const who={sid:id,name,classId:c.id,className:c.name};
   classPeople[id]={name,classId:c.id,className:c.name};
   if(!people[id])people[id]={name,classId:c.id,className:c.name,classNames:{}};
   people[id].classNames[c.id]=c.name;
-  rows.push(...H.posukRows(who,att),...H.chazaraRows(who,chzEv),...H.shorashimRows(who,sh,wordLookup),...H.chayusRows(who,chayus),...H.rashiProgressRows(who,rashiP));
+  rows.push(...H.posukRows(who,att),...H.chazaraRows(who,chzEv),...H.shorashimRows(who,sh,wordLookup,legacy),...H.chayusRows(who,chayus),...H.rashiProgressRows(who,rashiP));
   if(quizRoot&&window.B3QuizHistory){
-   try{rows.push(...H.quizRows(who,B3QuizHistory.buildHistory({root:quizRoot,studentId:id,classId:c.id,joinedAt:0,since:0})))}catch(e){console.warn('Quiz history',e)}
+   try{rows.push(...H.quizRows(who,B3QuizHistory.buildHistory({root:quizRoot,studentId:id,classId:c.id,joinedAt:0,since:0}),{shared:legacy,launches:quizRoot.launches}))}catch(e){console.warn('Quiz history',e);miss('quiz',[id])}
   }
  }));
  /* Recorded Rashi readings: the same server list the Rashi teacher page uses (class-scoped by the server). */
@@ -232,10 +243,20 @@ async function loadClass(c){
    if(access.role==='admin')rashiAdminAsked=true;
    const list=await rashiList(c.id);
    const known=new Set(classes.map(x=>x.id));
-   rows.push(...H.rashiListRows(list,classPeople).map(r=>known.has(r.classId)?r:{...r,classId:c.id,className:c.name}));
+   rows.push(...H.rashiListRows(list,classPeople).map(r=>known.has(r.classId)?r:{...r,unplaced:true}));
   }
- }catch(e){console.warn('Rashi recordings',e);notes.push('Rashi recordings could not be loaded for '+c.name+'.')}
+ }catch(e){console.warn('Rashi recordings',e);(access.role==='admin'?classes:[c]).forEach(x=>Object.keys(x.members).forEach(sid=>unread.push({tool:'rashi',sid,classId:x.id})));notes.push('Rashi recordings could not be loaded for '+c.name+'.')}
  return rows;
+}
+/* A whole class failed: its boys stay on the page, and everything loaded with the class is not known (never 0 and never left out). */
+async function classFailed(c){
+ notes.push(c.name+' could not be loaded.');
+ await Promise.all(Object.entries(c.members).filter(([id,m])=>/^[A-Za-z0-9_-]{1,100}$/.test(id)&&(!m||m.active!==false)).map(async([id,m])=>{
+  if(!people[id])people[id]={name:String(obj(m).name||obj(await get('b3Games/students/'+id+'/profile')).name||id),classId:c.id,className:c.name,classNames:{}};
+  people[id].classNames[c.id]=c.name;
+  ['posuk','chazara','shorashim','rashi','chayus','quiz'].forEach(tool=>unread.push({tool,sid:id,classId:c.id}));
+ }));
+ return [];
 }
 async function rashiList(classId){
  const token=await user.getIdToken();
@@ -261,10 +282,16 @@ async function loadRewards(){
  return data.root||{};
 }
 async function loadAll(){
- notes=[];people={};allRows=[];rashiAdminAsked=false;
+ notes=[];people={};allRows=[];rashiAdminAsked=false;unread=[];readOnce={};
  $('status').textContent='Loading activity from every tool…';
- const parts=await Promise.all(classes.map(c=>loadClass(c).catch(e=>{console.error(e);notes.push('Could not load '+c.name+'.');return []})));
+ const parts=await Promise.all(classes.map(c=>loadClass(c).catch(e=>{console.error(e);return classFailed(c)})));
  parts.forEach(p=>allRows.push(...p));
+ /* A recording saved in a class that is not in this list: say so, and list it with the classes the boy is in. */
+ allRows.forEach(r=>{if(!r.unplaced)return;const p=people[r.sid];r.classIds=p?Object.keys(p.classNames):[];r.classId=r.classIds[0]||'';r.className=H.CLASS_NOT_KNOWN;r.classIn=r.classIds.map(id=>p.classNames[id]).join(', ')});
+ if(lostClasses.length){
+  notes.push((lostClasses[0]?lostClasses.map(id=>id.toUpperCase()).join(', '):'The class list')+' could not be read, so those boys are not listed here.');
+  lostClasses.forEach(classId=>H.TOOLS.forEach(t=>unread.push({tool:t.id,sid:'',classId})));
+ }
  try{
   const root=await loadRewards();
   const byId=Object.fromEntries(classes.map(c=>[c.id,c]));
@@ -276,8 +303,11 @@ async function loadAll(){
    else{const p=people[r.sid];r.classId=p.classId;r.className=p.className}
   });
   allRows.push(...rr);
- }catch(e){console.warn('Rewards history',e);notes.push('Daily Points, Prize Store and Rashi recordings could not be loaded right now.')}
- allRows=H.sortNewest(H.dedupe(allRows));
+ }catch(e){console.warn('Rewards history',e);notes.push('Daily Points, Prize Store and Rashi recordings could not be loaded right now.');
+  Object.entries(people).forEach(([sid,p])=>Object.keys(p.classNames).forEach(classId=>['daily','prize','points','rashi'].forEach(tool=>unread.push({tool,sid,classId}))));
+ }
+ isUnread=H.unreadCheck(unread);
+ allRows=H.sortNewest(H.oneRowPerRecord(allRows,Object.fromEntries(classes.map(c=>[c.id,c.name]))));
 }
 
 /* ---------- Drawing ---------- */
@@ -326,22 +356,27 @@ function draw(){
  $('detailView').style.display=drill?'':'none';
  if(drill)drawDetail();else drawOverview();
 }
+/* Tools that could not be read for the boys on screen, in words. */
+function unreadNote(ids,sid,classId){
+ const un=ids.filter(id=>isUnread(id,sid,classId));
+ return un.length?' · Could not be read'+(sid?'':' for some or all boys')+': '+(un.length>5?'most tools':un.map(id=>H.TOOL_BY_ID[id].label).join(', '))+'. This is not known, not zero; Refresh to try again.':'';
+}
 function drawOverview(){
  const f=filters(),ids=toolIds();
  const rows=H.applyFilters(allRows,{classId:f.classId,from:f.from,to:f.to,tool:ids.join(',')});
  const tot=H.toolTotals(rows,ids);
  $('totSub').textContent='· '+(f.classId?(classes.find(c=>c.id===f.classId)||{}).name:'all classes')+', '+periodLabel()+' · tap a tool to see its list';
  $('cards').innerHTML=ids.map(id=>{
-  const t=tot[id],x=H.TOOL_BY_ID[id];
+  const t=tot[id],x=H.TOOL_BY_ID[id],un=isUnread(id,'',f.classId);
   const pts=t.hasPoints?(t.points>0?'+':'')+fmtN(t.points)+' points':t.hasSpent?fmtN(t.spent)+' ★ spent':'';
-  return '<button type="button" class="card tcard'+(t.count?'':' zero')+'" data-tool="'+esc(id)+'"><div class="tn">'+esc(x.icon+' '+x.label)+'</div><div class="tc">'+t.count+' <small>'+(t.count===1?'activity':'activities')+'</small></div><div class="tp">'+esc(pts)+'</div></button>';
+  return '<button type="button" class="card tcard'+(t.count||un?'':' zero')+'" data-tool="'+esc(id)+'"><div class="tn">'+esc(x.icon+' '+x.label)+'</div><div class="tc">'+(un&&!t.count?'<span class="nk">Not known</span>':t.count+(un?'+':'')+' <small>'+(t.count===1&&!un?'activity':'activities')+'</small>')+'</div><div class="tp">'+esc(pts)+'</div></button>';
  }).join('');
  const studs=Object.entries(people).filter(([,p])=>!f.classId||p.classNames[f.classId]).map(([id,p])=>({id,name:p.name,className:f.classId?'':p.className||''})).sort((a,b)=>a.name.localeCompare(b.name));
- const g=H.toolGrid(rows,studs,ids);
+ const miss1=(tool,sid)=>isUnread(tool,sid,f.classId),g=H.toolGrid(rows,studs,ids,miss1);
  $('gridHead').innerHTML='<tr><th>Student</th>'+ids.map(id=>'<th class="hd" data-tool="'+esc(id)+'" title="Open '+esc(H.TOOL_BY_ID[id].label)+'">'+esc(H.TOOL_BY_ID[id].icon)+'<br>'+esc(H.TOOL_BY_ID[id].label)+'</th>').join('')+'<th>Total</th></tr>';
- $('gridBody').innerHTML=g.rows.map(r=>'<tr><td class="name" data-student="'+esc(r.student.id)+'">'+esc(r.student.name)+(r.student.className?'<span class="cn">'+esc(r.student.className)+'</span>':'')+'</td>'+ids.map(id=>'<td class="cell '+H.cellLevel(r.counts[id],g.avg[id])+'" data-student="'+esc(r.student.id)+'" data-tool="'+esc(id)+'"'+(r.counts[id]?' tabindex="0"':'')+'>'+r.counts[id]+'</td>').join('')+'<td><b>'+r.total+'</b></td></tr>').join('');
+ $('gridBody').innerHTML=g.rows.map(r=>'<tr><td class="name" data-student="'+esc(r.student.id)+'">'+esc(r.student.name)+(r.student.className?'<span class="cn">'+esc(r.student.className)+'</span>':'')+'</td>'+ids.map(id=>'<td class="cell '+(miss1(id,r.student.id)?'unk" title="Could not be read: not known, not zero':H.cellLevel(r.counts[id],g.avg[id]))+'" data-student="'+esc(r.student.id)+'" data-tool="'+esc(id)+'"'+(r.counts[id]?' tabindex="0"':'')+'>'+(miss1(id,r.student.id)?(r.counts[id]?r.counts[id]+'+':'?'):r.counts[id])+'</td>').join('')+'<td><b>'+(ids.some(id=>miss1(id,r.student.id))?(r.total?r.total+'+':'?'):r.total)+'</b></td></tr>').join('');
  $('gridEmpty').style.display=g.rows.length?'none':'';
- $('status').textContent=rows.length+(rows.length===1?' activity':' activities')+' in '+periodLabel()+(notes.length?' · '+notes.join(' '):'');
+ $('status').textContent=rows.length+(rows.length===1?' activity':' activities')+' in '+periodLabel()+unreadNote(ids,'',f.classId)+(notes.length?' · '+notes.join(' '):'');
 }
 function drawDetail(){
  const f=filters();
@@ -357,11 +392,13 @@ function drawDetail(){
  const slice=filtered.slice(0,shown);
  $('rows').innerHTML=slice.map((r,i)=>{
   const t=H.TOOL_BY_ID[r.tool]||{icon:'',label:r.tool};
-  return '<tr class="row" tabindex="0" data-i="'+i+'"><td data-l="Student"><b>'+esc(r.student)+'</b></td><td data-l="Class">'+esc(r.className)+'</td><td class="tool" data-l="Tool">'+esc(t.icon+' '+t.label)+'</td><td class="when" data-l="When">'+esc(fmtTime(r))+'</td><td data-l="What">'+esc(r.what)+'</td><td data-l="Result">'+esc(r.result)+'</td><td data-l="Status"><span class="pill '+pillClass(r.status)+'">'+esc(r.status)+'</span></td></tr>';
+  return '<tr class="row" tabindex="0" data-i="'+i+'"><td data-l="Student"><b>'+esc(r.student)+'</b></td><td data-l="Class">'+esc(r.className)+(r.classIn?'<span class="cin">Boy is in: '+esc(r.classIn)+'</span>':'')+'</td><td class="tool" data-l="Tool">'+esc(t.icon+' '+t.label)+'</td><td class="when" data-l="When">'+esc(fmtTime(r))+'</td><td data-l="What">'+esc(r.what)+'</td><td data-l="Result">'+esc(r.result)+'</td><td data-l="Status"><span class="pill '+pillClass(r.status)+'">'+esc(r.status)+'</span></td></tr>';
  }).join('');
+ const un=unreadNote(tool?[tool]:toolIds(),stu,f.classId);
+ $('empty').textContent=un?'Nothing to show, but some work could not be read, so this is not known.':'No activity matches these filters.';
  $('empty').style.display=slice.length?'none':'';
  $('more').style.display=filtered.length>shown?'':'none';
- $('status').textContent=filtered.length+(filtered.length===1?' activity':' activities')+' in '+periodLabel()+', newest first. Tap a row to open it.'+(notes.length?' · '+notes.join(' '):'');
+ $('status').textContent=filtered.length+(filtered.length===1?' activity':' activities')+' in '+periodLabel()+', newest first. Tap a row to open it.'+un+(notes.length?' · '+notes.join(' '):'');
 }
 /* Drilling down just sets the same Student / Tool filters, so the dropdowns and the crumbs always agree. */
 function drillTo(tool,student){
@@ -455,12 +492,13 @@ function toggleDetail(tr){
  const next=tr.nextElementSibling;
  if(next&&next.classList.contains('detail')){next.remove();return}
  document.querySelectorAll('tr.detail').forEach(x=>x.remove());
- const r=filtered[+tr.dataset.i],t=H.TOOL_BY_ID[r.tool];
- const href='../'+H.rowHref(r);
+ const r=filtered[+tr.dataset.i],t=H.TOOL_BY_ID[r.tool],inClass=$('fClass').value;
+ const href='../'+H.rowHref(inClass?{...r,classId:inClass}:r);
  let h='<div class="dbox">';
  if(r.audioPath||r.audioUrl){
   h+=(window.B3PrivateMedia?B3PrivateMedia.audioMarkup(r.audioPath,r.audioUrl):'<span>Recording is not available here.</span>');
  }
+ if(r.classNote)h+='<span>'+esc(r.classNote)+'</span>';
  if(r.detail)h+='<span>'+esc(r.detail)+'</span>';
  h+='<a class="open" href="'+esc(href)+'"'+(EMBED?' target="_top"':'')+'>Open in '+esc(t?t.label:'tool')+' →</a></div>';
  const d=document.createElement('tr');d.className='detail';d.innerHTML='<td colspan="7">'+h+'</td>';
@@ -475,7 +513,7 @@ $('fClass').addEventListener('change',()=>{fillStudents('');shown=PAGE;draw()});
 $('fText').addEventListener('input',()=>{shown=PAGE;draw()});
 $('fClear').onclick=()=>{['fStudent','fClass','fText'].forEach(id=>$(id).value='');if(!FIXED_TOOL)$('fTool').value='';setPeriod((EMBED||FIXED_TOOL)?'all':'week');fillStudents('');shown=PAGE;draw()};
 $('more').onclick=()=>{shown+=PAGE;draw()};
-$('refresh').onclick=async()=>{await loadAll();fillSelects();draw()};
+$('refresh').onclick=async()=>{if(lostClasses.length){const again=await classesFor(access,user);if(again.length)classes=again}await loadAll();fillSelects();draw()};
 
 async function start(u,authorized,acc){
  user=u;access=acc||{authorized};
@@ -487,7 +525,7 @@ async function start(u,authorized,acc){
  }
  try{
   classes=await classesFor(access,u);
-  if(!classes.length){$('gate').textContent='No classes are assigned to this teacher account yet.';return}
+  if(!classes.length){$('gate').textContent=lostClasses.length?'Your classes could not be read right now. Please refresh the page.':'No classes are assigned to this teacher account yet.';return}
   $('gate').style.display='none';$('app').style.display='';
   await loadAll();fillSelects();setPeriod(period);draw();
  }catch(e){console.error(e);$('gate').textContent='Could not load Activity History: '+(e.message||e)}

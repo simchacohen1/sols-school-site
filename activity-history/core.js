@@ -92,7 +92,7 @@
         if (cp !== null) parts.push('Questions ' + pct(cp) + '%');
         var disputed = a.hebrewDisputeStatus && a.hebrewDisputeStatus !== 'resolved';
         var status = disputed ? 'Disputed' : parts.length ? 'Scored' : 'Not scored yet';
-        out.push(mk(who, 'posuk', t, posukLabel(key), parts.join(' · ') || '—', status, { key: key + '/' + tid, posukKey: key, scores: { read: read === null ? null : pct(read), trans: tr === null ? null : pct(tr), comp: cp === null ? null : pct(cp) } }));
+        out.push(mk(who, 'posuk', t, posukLabel(key), parts.join(' · ') || '—', status, { key: key + '/' + tid, src: 'posuk:' + who.sid + ':' + key + '/' + tid, posukKey: key, scores: { read: read === null ? null : pct(read), trans: tr === null ? null : pct(tr), comp: cp === null ? null : pct(cp) } }));
       });
     });
     return out;
@@ -110,7 +110,7 @@
       var result = (e.reviewNumber ? 'Chazara #' + e.reviewNumber : 'Chazara') + (e.recorded === true ? ' · recorded' : '');
       var hasAudio = e.recorded === true && !!(e.storagePath || e.audioURL) && e.removed !== true;
       out.push(mk(who, 'chazara', num(e.createdAt) || 0, what, result, status, {
-        key: p[0], audioPath: hasAudio ? (e.storagePath || '') : '', audioUrl: hasAudio ? (e.audioURL || '') : ''
+        key: p[0], src: 'chazara:' + who.sid + ':' + p[0], savedClassId: String(e.workspaceClassId || ''), audioPath: hasAudio ? (e.storagePath || '') : '', audioUrl: hasAudio ? (e.audioURL || '') : ''
       }));
     });
     return out;
@@ -145,7 +145,8 @@
     });
     return function (type, id) { return byKey[String(type || 'shorashim') + ':' + id] || null; };
   }
-  function shorashimRows(who, sh, lookup) {
+  /* sharedStore = true for B3 ET and B3 WT, which keep their cards in one place: the same card is then one record. */
+  function shorashimRows(who, sh, lookup, sharedStore) {
     var out = [];
     entries(obj(sh).cards).forEach(function (p) {
       var c = p[1];
@@ -154,7 +155,7 @@
       var itemId = c.itemId || c.wordId || (c.itemKey ? String(c.itemKey).replace(/^[a-z]+:/, '') : '') || p[0];
       var item = lookup ? lookup(type, itemId) : null;
       var word = item || !(c.word || c.hebrew || c.root) ? shorashimItemLabel(item, type, itemId) : String(c.word || c.hebrew || c.root);
-      out.push(mk(who, 'shorashim', num(c.learnedAt) || 0, word, 'Card learned', 'Learned', { key: p[0] }));
+      out.push(mk(who, 'shorashim', num(c.learnedAt) || 0, word, 'Card learned', 'Learned', sharedStore ? { key: p[0], src: 'shorashim:' + who.sid + ':' + p[0] } : { key: p[0] }));
     });
     return out;
   }
@@ -171,7 +172,7 @@
       var mins = Number(x.minutes) || 0;
       out.push(mk(who, 'chayus', isFinite(when) ? when : 0, (mins % 1 === 0 ? mins : mins.toFixed(1)) + ' counted voice minutes',
         (x.level ? 'Level ' + x.level + (x.levelName ? ' · ' + x.levelName : '') : 'No level reached') + ' · ' + points + (points === 1 ? ' point' : ' points'),
-        x.level ? 'Level reached' : 'Recorded', { key: day, points: points }));
+        x.level ? 'Level reached' : 'Recorded', { key: day, src: 'chayus:' + who.sid + ':' + day, points: points }));
     });
     return out;
   }
@@ -207,19 +208,25 @@
     if (!when && !a) return [];
     var idx = typeof p.currentUnitIndex === 'number' ? p.currentUnitIndex : 0;
     return [mk(who, 'rashi', when, 'Practice · unit ' + Math.min(idx + 1, RASHI_UNITS.length) + ' of ' + RASHI_UNITS.length,
-      a ? Math.round(c / a * 100) + '% over ' + a + ' answers (all time)' : '—', 'Latest practice', { key: 'progress' })];
+      a ? Math.round(c / a * 100) + '% over ' + a + ' answers (all time)' : '—', 'Latest practice', { key: 'progress', src: 'rashi:' + who.sid + ':progress' })];
   }
 
-  /* ---- Quiz Center: one row per quiz attempt that was started (B3QuizHistory.buildHistory) ---- */
-  function quizRows(who, hist) {
+  /* ---- Quiz Center: one row per quiz attempt that was started (B3QuizHistory.buildHistory) ----
+     store (optional) = {shared, launches}. shared = true ONLY for the one old quiz place B3 ET and B3 WT both use: there a quiz with no
+     class saved is the same record in both classes (each boy has one set of answers per launch, so boy + launch is the attempt).
+     Every other class has its own place, where the same launch id is a different quiz, so nothing is ever put together there. */
+  function quizRows(who, hist, store) {
     var out = [];
     ((hist && hist.quizzes) || []).forEach(function (z) {
       (z.attempts || []).forEach(function (a, i) {
         if (a.status === 'not_started') return;
         var done = a.status === 'completed';
+        var extra = { key: z.key + '/' + i, score: done && isFinite(Number(a.pct)) ? Number(a.pct) : null };
+        var launch = store && store.shared === true && a.launchId ? obj(store.launches)[a.launchId] : null;
+        if (launch && typeof launch === 'object' && !launch.classId) extra.src = 'quiz:shared:' + who.sid + ':' + a.launchId;
         out.push(mk(who, 'quiz', num(a.date) || num(z.lastDate) || num(z.date) || 0, z.title || 'Quiz Center',
           done ? a.correct + ' / ' + a.total + ' (' + a.pct + '%)' : (a.answered || 0) + ' of ' + a.total + ' answered',
-          done ? 'Completed' : 'In progress', { key: z.key + '/' + i, score: done && isFinite(Number(a.pct)) ? Number(a.pct) : null }));
+          done ? 'Completed' : 'In progress', extra));
       });
     });
     return out;
@@ -325,7 +332,7 @@
     var tools = f.tool ? String(f.tool).split(',') : null; /* one tool id, or several separated by commas */
     return rows.filter(function (r) {
       if (f.student && r.sid !== f.student) return false;
-      if (f.classId && r.classId !== f.classId) return false;
+      if (f.classId && (r.classIds ? r.classIds.indexOf(f.classId) < 0 : r.classId !== f.classId)) return false;
       if (tools && tools.indexOf(r.tool) < 0) return false;
       if ((from || to !== Infinity) && (!r.when || r.when < from || r.when > to)) return false;
       if (q && (r.student + ' ' + r.what + ' ' + r.result + ' ' + r.status).toLowerCase().indexOf(q) < 0) return false;
@@ -340,6 +347,50 @@
     var seen = {}, out = [];
     rows.forEach(function (r) { if (!seen[r.id]) { seen[r.id] = 1; out.push(r); } });
     return out;
+  }
+
+  /* ---- One saved record = one row ----
+     Some work is saved for the boy, not for a class (r.src names that one saved record). The page reads each class, so a boy
+     in two classes brings the same record twice. This keeps it once. r.classIds = the classes it was read for, so choosing
+     either class still lists it. className names a class only when it was saved with the record and is one of the viewer's
+     classes. Being in a class (even only one) does not prove the work was done there, so otherwise it says "Class not recorded"
+     (or "Class not known" when the saved class is not one the viewer has), and r.classIn says which classes the boy is in.
+     classId stays a class the boy is in, so the link opens the tool on a class where he is listed.
+     classNames = {classId: name} of the classes this viewer may see. */
+  var CLASS_NOT_KNOWN = 'Class not known', CLASS_NOT_RECORDED = 'Class not recorded';
+  function oneRowPerRecord(rows, classNames) {
+    var names = obj(classNames), bySrc = {}, out = [];
+    var norm = function (v) { return String(v || '').toLowerCase().replace(/^b3[_-]/, ''); };
+    rows.forEach(function (r) {
+      if (!r.src) { out.push(r); return; }
+      var one = bySrc[r.src];
+      if (!one) {
+        one = bySrc[r.src] = {};
+        Object.keys(r).forEach(function (k) { one[k] = r[k]; });
+        one.classIds = [];
+        out.push(one);
+      }
+      if (one.classIds.indexOf(r.classId) < 0) one.classIds.push(r.classId);
+    });
+    out.forEach(function (r) {
+      if (!r.src) return;
+      var saved = r.savedClassId ? Object.keys(names).filter(function (id) { return norm(id) === norm(r.savedClassId); })[0] : '';
+      var his = r.classIds.map(function (id) { return names[id] || id; }).join(', ');
+      if (saved) { r.className = names[saved]; if (r.classIds.indexOf(saved) >= 0) r.classId = saved; return; }
+      r.classIn = his;
+      r.className = r.savedClassId ? CLASS_NOT_KNOWN : CLASS_NOT_RECORDED;
+      r.classNote = (r.savedClassId ? 'The class saved with this is not in your list.' : 'No class was saved with this, so where it was done is not known.') + ' The boy is in: ' + his + '.';
+    });
+    return dedupe(out);
+  }
+
+  /* ---- Work that could not be read is "not known", never zero ----
+     unread = [{tool, sid, classId}] (sid '' = a class whose list of boys could not be read).
+     Answers: could this boy's work in this tool not be read (in the chosen class)? */
+  function unreadCheck(unread) {
+    return function (tool, sid, classId) {
+      return (unread || []).some(function (u) { return u.tool === tool && (!sid || u.sid === sid) && (!classId || u.classId === classId); });
+    };
   }
 
 
@@ -367,14 +418,18 @@
     });
     return out;
   }
-  /* students = [{id, name, className}]. Returns {rows: [{student, counts: {tool: n}, total}], avg: {tool: mean}}. */
-  function toolGrid(rows, students, toolIds) {
+  /* students = [{id, name, className}]. Returns {rows: [{student, counts: {tool: n}, total}], avg: {tool: mean}}.
+     isUnread(tool, sid) (optional): such a boy is left out of that tool's average, because his number is not known. */
+  function toolGrid(rows, students, toolIds, isUnread) {
     var by = {};
     students.forEach(function (s) { by[s.id] = { student: s, counts: {}, total: 0 }; toolIds.forEach(function (t) { by[s.id].counts[t] = 0; }); });
     rows.forEach(function (r) { var b = by[r.sid]; if (!b || b.counts[r.tool] === undefined) return; b.counts[r.tool]++; b.total++; });
     var list = students.map(function (s) { return by[s.id]; });
     var avg = {};
-    toolIds.forEach(function (t) { avg[t] = list.length ? list.reduce(function (a, b) { return a + b.counts[t]; }, 0) / list.length : 0; });
+    toolIds.forEach(function (t) {
+      var known = isUnread ? list.filter(function (b) { return !isUnread(t, b.student.id); }) : list;
+      avg[t] = known.length ? known.reduce(function (a, b) { return a + b.counts[t]; }, 0) / known.length : 0;
+    });
     return { rows: list, avg: avg };
   }
   /* 'weak' = under half of the class average for that tool (always when 0), 'strong' = at or above the average. */
@@ -394,6 +449,6 @@
 
   return { TOOLS: TOOLS, TOOL_BY_ID: TOOL_BY_ID, posukRows: posukRows, chazaraRows: chazaraRows, shorashimRows: shorashimRows,
     chayusRows: chayusRows, rashiListRows: rashiListRows, rashiProgressRows: rashiProgressRows, quizRows: quizRows, rewardRows: rewardRows, applyFilters: applyFilters, sortNewest: sortNewest,
-    dedupe: dedupe, rowHref: rowHref, posukLabel: posukLabel, shorashimLookup: shorashimLookup, shorashimItemLabel: shorashimItemLabel,
+    dedupe: dedupe, oneRowPerRecord: oneRowPerRecord, unreadCheck: unreadCheck, CLASS_NOT_KNOWN: CLASS_NOT_KNOWN, CLASS_NOT_RECORDED: CLASS_NOT_RECORDED, rowHref: rowHref, posukLabel: posukLabel, shorashimLookup: shorashimLookup, shorashimItemLabel: shorashimItemLabel,
     periodRange: periodRange, toolTotals: toolTotals, toolGrid: toolGrid, cellLevel: cellLevel };
 });

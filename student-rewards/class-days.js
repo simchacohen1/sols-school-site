@@ -17,9 +17,23 @@
     if (ids.indexOf(cid) >= 0) return true;
     return (siteId === 'et' || siteId === 'wt') && ids.length > 0 && !(classes || {})[cid] && /^class-/.test(cid);
   }
+  /* What was really saved. Points do not say that a boy was there, and a row with no status does not either: '' = attendance not recorded.
+     Points: 0 only when 0 was saved; undefined = no points were recorded. */
+  function statusOf(row) { var s = String((row && row.status) || '').trim().toLowerCase(); return s === 'absent' || s === 'present' ? s : ''; }
+  function pointsOf(row) { var p = row ? row.points : undefined; return p === undefined || p === null || p === '' || !isFinite(Number(p)) ? undefined : Number(p); }
+  var NOT_RECORDED = 'not recorded';
+  function statusText(status) { return status || NOT_RECORDED; }
+  function pointsText(points, after) { return points === undefined ? NOT_RECORDED : points + (after || ''); }
+  // One boy's saved days in one Student Rewards class, newest first: every day that has points OR attendance.
+  function savedDays(data, sid, cid) {
+    var of = function (table) { return (((data || {})[table] || {})[sid] || {})[cid] || {}; }, aw = of('dailyAwards'), at = of('dailyAttendance'), dates = {};
+    Object.keys(aw).concat(Object.keys(at)).forEach(function (day) { dates[day] = 1; });
+    return Object.keys(dates).sort().reverse().map(function (day) { return { date: day, status: statusOf(at[day]), points: pointsOf(aw[day]) }; });
+  }
   /* -> { ids, rows: [{ s, days: { 'YYYY-MM-DD': { status, points } } }] }, boys A to Z.
      onList(student): is he on the site's class list now? A boy who is not is shown only when he has days in these dates.
-     The same day in two classes: absent wins (the same rule as Weekly marks), and the points saved last count. */
+     The same day in two classes: absent wins (the same rule as Weekly marks), then present, and the points saved last count.
+     No status = attendance not recorded; no points = points not recorded. */
   function read(data, siteId, inDay, onList) {
     var d = data || {}, ids = linkedIds(d.classes, siteId), boys = {};
     ids.forEach(function (cid) {
@@ -35,13 +49,13 @@
           Object.keys(byClass[cid] || {}).forEach(function (day) { if (inDay(day)) fn(days[day] || (days[day] = {}), byClass[cid][day] || {}, day); });
         });
       }
-      each('dailyAttendance', function (c, a) { if (c.status !== 'absent') c.status = a.status || 'present'; });
-      each('dailyAwards', function (c, a, day) { var at = String(a.savedAt || ''); if (c.points === undefined || at > saved[day]) { c.points = Number(a.points || 0); saved[day] = at; } });
+      each('dailyAttendance', function (c, a) { var s = statusOf(a); if (s && c.status !== 'absent') c.status = s; });
+      each('dailyAwards', function (c, a, day) { var at = String(a.savedAt || ''), p = pointsOf(a); if (p !== undefined && (c.points === undefined || at > saved[day])) { c.points = p; saved[day] = at; } });
       return { s: boys[sid], days: days };
     }).filter(function (r) { return !onList || onList(r.s) || Object.keys(r.days).length > 0; });
     rows.sort(function (a, b) { return String(a.s.name || '').localeCompare(String(b.s.name || '')); });
     return { ids: ids, rows: rows };
   }
-  var api = { linkedIds: linkedIds, read: read };
+  var api = { linkedIds: linkedIds, read: read, savedDays: savedDays, statusText: statusText, pointsText: pointsText };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.B3RewardsClassDays = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -1,17 +1,19 @@
 const C=YIDDISH_CONTENT,$=id=>document.getElementById(id);let config,roster={},students={},user=null,dirty=false;
 // Story 2 (Living Dream): its open steps and each boy's Story 2 progress, from teacherLoad.
-let config2=null,students2={};const STORY2_WORDS=(window.YIDDISH_STORY_2_CONTENT&&window.YIDDISH_STORY_2_CONTENT.words)||[];
+let config2=null,students2={},teacherOnly2=false;const STORY2_WORDS=(window.YIDDISH_STORY_2_CONTENT&&window.YIDDISH_STORY_2_CONTENT.words)||[];
 const node=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n};
 async function call(action,data={}){return YiddishAPI.call(action,{...data,classId:new URLSearchParams(location.search).get('class')||'',idToken:await user.getIdToken()})}
 function notice(t){$('notice').textContent=t}
-async function load(){const r=await call('teacherLoad');if(r.storyGranted===false){$('dashboard').hidden=true;notice('The admin has not given this class a Yiddish story yet.');return}config=r.config;roster=r.roster;students=r.students;config2=r.story2?.config||null;students2=r.story2?.students||{};dirty=false;editors();story2Editors();table();notice('Progress loaded.');$('dashboard').hidden=false}
+async function load(){const r=await call('teacherLoad');if(r.storyGranted===false){$('dashboard').hidden=true;notice('The admin has not given this class a Yiddish story yet.');return}config=r.config;roster=r.roster;students=r.students;config2=r.story2?.config||null;students2=r.story2?.students||{};teacherOnly2=r.story2?.teacherOnly===true;dirty=false;editors();story2Editors();table();notice('Progress loaded.');$('dashboard').hidden=false}
 function storySummary(data){
   const sd=data.storyDetective||{},g=Number(sd.lastGroup),sec=sd.sections?.[g];
   if(!Number.isInteger(g)||!sec||!sec.answers)return 'Not started';
   const pct=Math.round((Number(sec.firstTryCorrect||0)/Number(sec.answers||1))*100);
   return `S${g+1}: ${Number(sec.lastPosition||0)}/${Number(sec.lastTotal||0)||'?'} · ${pct}% first try`;
 }
-function table(){const t=document.createElement('table'),h=document.createElement('tr');['Student','Track','Learned','Practicing','Story Detective','Story 2','Last active'].forEach(s=>h.append(node('th',s)));t.append(h);Object.entries(roster).filter(([,v])=>!!v.classId&&($('track').value==='all'||$('track').value===v.classId)).sort((a,b)=>(a[1].name||a[0]).localeCompare(b[1].name||b[0])).forEach(([id,v])=>{const data=students[id]||{},p=data.words||{},learned=C.words.filter(w=>p[w.id]?.credits>=2).length,practicing=C.words.filter(w=>p[w.id]&&p[w.id].credits<2).length,tr=node('tr',''),name=node('button',v.name||id);name.className='student-name';name.onclick=()=>detail(id,v);const td=node('td','');td.append(name);tr.append(td);[v.classId.toUpperCase(),learned,practicing,storySummary(data),story2Summary(id,data),data.lastActive?new Date(data.lastActive).toLocaleString():'Not started'].forEach(x=>tr.append(node('td',x)));t.append(tr)});$('roster').replaceChildren(t)}
+function table(){const t=document.createElement('table'),h=document.createElement('tr');['Student','Track','Learned','Practicing','Story Detective','Story 2','Last active'].forEach(s=>h.append(node('th',s)));t.append(h);Object.entries(roster).filter(([,v])=>!!v.classId&&($('track').value==='all'||$('track').value===v.classId)).sort((a,b)=>(a[1].name||a[0]).localeCompare(b[1].name||b[0])).forEach(([id,v])=>{const data=students[id]||{},p=data.words||{},learned=C.words.filter(w=>p[w.id]?.credits>=2).length,practicing=C.words.filter(w=>p[w.id]&&p[w.id].credits<2).length,tr=node('tr',''),name=node('button',v.name||id);name.className='student-name';name.onclick=()=>detail(id,v);const td=node('td','');td.append(name);tr.append(td);[v.classId.toUpperCase(),learned,practicing,storySummary(data),story2Summary(id,data),data.lastActive?new Date(data.lastActive).toLocaleString():'Not started'].forEach(x=>tr.append(node('td',x)));t.append(tr)});$('roster').replaceChildren(t);wordChart()}
+// The boy-by-word chart (word-chart.js) draws from what is already loaded here.
+function wordChart(){window.YiddishWordChart?.update({words1:C.words,words2:STORY2_WORDS,config,config2,teacherOnly:teacherOnly2,roster,students,students2,track:$('track').value})}
 function storyDetail(sd){
   const wrap=node('section','');wrap.className='story-teacher-detail';wrap.append(node('h3','Story Detective'));
   for(let g=0;g<4;g++){
@@ -110,6 +112,7 @@ async function saveChanges(){
     saving=false;$('save').disabled=false;
     refreshDirty();
     if(lessonSaved&&!pendingLesson&&!lessonChanged())editors();else showTrackValues();
+    if(saved.length)wordChart();
     const time=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
     if(problems.length)notice('Not saved: '+problems.join(' ')+(saved.length?' (Saved: '+saved.join(', ')+'.)':''));
     else if(saved.length)notice('✓ Saved and confirmed by the server at '+time+': '+saved.join(', ')+'.');
@@ -127,7 +130,7 @@ $('dashboard').addEventListener('change',event=>{
 });
 $('track').onchange=table;$('reload').onclick=async()=>{if(dirty&&!confirm('Reload and discard unsaved lesson edits?'))return;try{clearTimeout(autoTimer);pendingLesson=false;lessonBlocked=false;for(const k of Object.keys(pendingUnlocks))delete pendingUnlocks[k];await load()}catch(e){notice(e.message)}};$('signIn').onclick=()=>B3SiteSettings.signInWithGoogle().catch(e=>notice(e.message));$('signOut').onclick=()=>B3SiteSettings.signOut();
 C.paras.forEach((p,i)=>{if(!p.trim())return;const row=node('p',i+' · '+p);row.dir=i<2?'ltr':'rtl';row.style.fontSize='24px';$('transcript').append(row)});$('audio').src='audio.mp3';
-B3SiteSettings.onAuthStateChanged(async(u,ok)=>{user=ok?u:null;$('signIn').hidden=!!user;$('dashboard').hidden=!user;if(user)try{await load()}catch(e){notice(e.message)}else{roster={};students={};$('roster').replaceChildren();$('detail').replaceChildren();notice('Sign in with your teacher Google account.')}});
+B3SiteSettings.onAuthStateChanged(async(u,ok)=>{user=ok?u:null;$('signIn').hidden=!!user;$('dashboard').hidden=!user;if(user)try{await load()}catch(e){notice(e.message)}else{roster={};students={};students2={};window.YiddishWordChart?.clear();$('roster').replaceChildren();$('detail').replaceChildren();notice('Sign in with your teacher Google account.')}});
 
 // ---- Story 2 (Living Dream) -------------------------------------------------
 // Steps are opened one track at a time with teacherSetUnlock (story: 2), like Story 1.

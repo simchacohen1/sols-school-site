@@ -1,0 +1,22 @@
+/* Yiddish teacher page: the boy-by-word chart (word-chart.js). Only the chart's own box slides; the page never slides sideways. */
+.wc-section{width:min(1320px,calc(100vw - 48px));margin-left:50%;transform:translateX(-50%);background:#fff;border:1px solid #cfdad6;border-radius:12px;padding:10px 14px;margin-top:10px;margin-bottom:18px}
+.wc-section h2{margin:0 12px 0 0;font-size:22px}.wc-top,.wc-filters,.wc-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.wc-filters label{margin:0;font-size:15px;gap:6px}.wc-filters select,.wc-filters input{font-size:15px;padding:6px 8px}.wc-filters input{width:170px}.wc-legend{margin:6px 0;font-size:14px}
+.wc-badge{display:inline-block;border-radius:999px;padding:2px 10px;font-size:14px;font-weight:700;border:1px solid transparent}
+.wc-learned{background:#d3f0dc;color:#14532d}.wc-practicing{background:#ffe3b0;color:#7a3b00}.wc-none{background:#fff;color:#475569;border-color:#cbd5e1}.wc-closed,.wc-off,.wc-unknown{background:#e9edf1;color:#475569}
+.wc-scroll{overflow:auto;max-height:calc(100vh - 190px);min-height:200px;border:1px solid #cfdad6;border-radius:8px}
+.wc-table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px;background:#fff}
+.wc-table th,.wc-table td{padding:0;text-align:center;border-bottom:1px solid #e3e9e7;background:#fff;color:#142e3e;font-weight:400;white-space:nowrap}
+.wc-table thead{position:sticky;top:0;z-index:2}.wc-table thead th,.wc-table thead td{background:#eef4f2}.wc-table .wc-first{border-left:2px solid #9fb5af}.wc-table .wc-step{border-left:2px solid #9fb5af;font-weight:700;font-size:13px;height:24px}
+.wc-table .wc-name{position:sticky;left:0;z-index:1;text-align:left;padding:0 8px;font-weight:700;min-width:138px;border-right:1px solid #cfdad6}.wc-table .wc-sum{font-weight:700;padding:0 6px}
+.wc-table thead tr:last-child td{font-size:11px;height:24px}
+.wc-section .wc-table button{margin:0;background:transparent;color:inherit;border:0;border-radius:0;padding:0;font:inherit;cursor:pointer;min-width:0;min-height:0}
+.wc-section .wc-table .wc-name button{padding:5px 0;font-weight:700;color:#0f4c5c;text-decoration:underline;text-align:left}
+.wc-section .wc-table .wc-word button{width:100%;height:92px;display:flex;align-items:center;justify-content:center}.wc-word .wc-yi{writing-mode:vertical-rl;transform:rotate(180deg);font-size:20px;font-weight:700}
+.wc-section .wc-table .wc-cell{display:block;width:100%;min-width:29px;height:27px;font-size:14px;font-weight:700}
+.wc-section .wc-table .wc-cell.wc-learned{background:#d3f0dc}.wc-section .wc-table .wc-cell.wc-practicing{background:#ffe3b0}.wc-section .wc-table .wc-cell.wc-closed,.wc-section .wc-table .wc-cell.wc-off,.wc-section .wc-table .wc-cell.wc-unknown{background:#e9edf1;font-size:11px}
+.wc-section .wc-table button:hover,.wc-section .wc-table button:focus-visible{outline:3px solid #1d4ed8;outline-offset:-3px}.wc-dim{opacity:.35}
+.wc-yi{font-family:'Times New Roman',serif}.wc-section h3{margin:10px 0 4px;font-size:22px}.wc-section h3 .wc-yi{font-size:28px}.wc-section p{margin:6px 0}
+.wc-section .wc-back{padding:8px 14px;font-size:16px;margin:0}
+.wc-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px;max-height:calc(100vh - 260px);overflow:auto}.wc-cols>div{border:1px solid #e3e9e7;border-radius:8px;padding:8px}
+.wc-item{display:inline-block;margin:4px 6px 0 0;padding:2px 8px;background:#f4f7f6;border-radius:6px;font-size:15px}.wc-item .wc-yi{font-size:19px;font-weight:700}.wc-badge+.wc-item{margin-left:8px}

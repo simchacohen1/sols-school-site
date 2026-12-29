@@ -507,7 +507,7 @@ test('My pesukim: the list gets the whole screen (wide page, one slim header row
   // No self-assessment (owner, 27 Dec 2026): no "I know this", no drop-downs.
   assert.doesNotMatch(html + app, /I know this|seferPick|perekPick|toggleKnow/);
   assert.match(html, /chazara-cycle\.css\?v=20261227-taught4/);
-  assert.match(html, /app\.js\?v=20261227-taught4/);
+  assert.match(html, /app\.js\?v=20261227-roster4/);
 });
 
 test('tap grid: pesukim grouped by perek in Torah order, opening on the class perek, else his place (owner, 22 Dec 2026)', () => {

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { credentials, teacherPage, studentPage, openPosuk, wholePosuk, recordPart, shooter, LAUNCH } from './posuk-smaller-common';
+import { branchBuild } from './branch-build';
 
 // 24 Dec 2026: after a refresh the same posuk opens by itself with the parts already recorded, also when the saved parts come slowly.
 // Fictional boy and teacher, the run's own temporary class.
@@ -10,7 +11,8 @@ test.skip(!SITE || !CLASS || !credentials, 'NOT VERIFIED: FTT_PARTSBACK_SITE, FT
 test.use({ launchOptions: LAUNCH });
 test.setTimeout(300000);
 
-test('a refresh in the middle of Smaller parts: same posuk, saved parts back, he goes on', async ({ browser }) => {
+test('a refresh in the middle of Smaller parts: same posuk, saved parts back, he goes on', async ({ browser: real }) => {
+  const browser = await branchBuild(real, SITE);   // no free preview place: this branch's own pages, only in this browser
   await teacherPage(browser, SITE, CLASS);
   const page = await studentPage(browser, SITE, CLASS);
   // He opens the page from Home and picks 23:9 there, so the address does not say which posuk it is.

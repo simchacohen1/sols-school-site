@@ -28,6 +28,7 @@
 <script src="posuk-word-marks-core.js?v=20261122-student"></script>
 <script src="posuk-split-parts.js?v=20261130-split"></script>
 <script src="posuk-smaller-parts.js?v=20261222-smaller"></script>
+<script src="posuk-parts-keep.js?v=20261229-keep"></script>
 <script src="../shared/grade-alerts-core.js?v=20261223-comment"></script>
 <script src="../shared/redo-notice.js?v=20261203-grades"></script>
 <script src="../shared/grade-alerts-seen.js?v=20261203-grades"></script>
@@ -7792,8 +7793,8 @@ function drawSplitRow(i){
   else{ audio.pause(); audio.removeAttribute('src'); audio.classList.add('hidden'); }
   del.classList.toggle('hidden', !r || !!recording);
   if(recording) st.textContent = small ? '🎙️ Recording… read it, then say it in English. Tap ⏹️ at the end.' : '🎙️ Recording… read this part, then say what it means in English. Tap ⏹️ at the end.';
-  else if(r && small) st.textContent = Math.round((r.durationMs || 0) / 1000) + ' sec' + (r.saved ? ', recorded and saved' : r.saveFailed ? ' — ⚠️ not saved yet' : ' — saving…');
-  else if(r) st.textContent = '✓ Recorded (' + Math.round((r.durationMs || 0) / 1000) + ' sec)' + (r.saved ? ' and saved' : r.saveFailed ? ' — ⚠️ not saved yet' : ' — saving…') + '. NOT SENT yet.';
+  else if(r && small) st.textContent = Math.round((r.durationMs || 0) / 1000) + ' sec' + (r.saved ? ', recorded and saved' : r.saveFailed ? (r.kept ? ' — kept here, trying again' : ' — ⚠️ not saved yet') : ' — saving…');
+  else if(r) st.textContent = '✓ Recorded (' + Math.round((r.durationMs || 0) / 1000) + ' sec)' + (r.saved ? ' and saved' : r.saveFailed ? (r.kept ? ' — kept on this computer, trying again to save it' : ' — ⚠️ not saved yet') : ' — saving…') + '. NOT SENT yet.';
   else st.textContent = small ? '' : 'Not recorded yet';
   markCurrentSplitRow();
 }
@@ -7875,6 +7876,7 @@ function stopSplit(){
   if(!splitOn || combinedBusy || splitRecIdx >= 0) return;
   if(splitRecordedCount() > 0 && !confirm('Go back to recording this posuk in one piece? Your recorded parts will be thrown away. They have NOT been sent to your teacher.')) return;
   if(splitDraft) discardCombinedDraft(splitDraft);
+  if(!teacherPreview) PartsKeep.clear(studentId, splitKey, splitLevel);
   resetSplitParts(); refreshSplitSend(); combinedEl('combinedMsg').textContent = '';
 }
 
@@ -7888,13 +7890,31 @@ function ensureSplitDraft(key){
     timestamp: Date.now(), sefer: currentSefer, parsha: currentParshaName || null,
     perek: currentPerekNum, posukStart: currentPosukNum, posukEnd: currentPosukEndNum || currentPosukNum,
     isRange: currentIsRange, posukText: currentPosukText, partsCount: texts.length, partTexts: texts, ...(level ? { splitLevel: level } : {}), combinedSubmitted: false
-  }).then(() => { splitDraft = { key, id: ref.key, ref }; return splitDraft; });
+  }).then(() => { const d = { key, id: ref.key, ref }; if(splitDraftPromise === p) splitDraft = d; return d; });
   p.key = key; splitDraftPromise = p;
+  p.catch(() => { if(splitDraftPromise === p) splitDraftPromise = null; });   // refused once: the next try starts a new one
   return p;
 }
-async function saveSplitPart(i, key){
+// If that file did not load, recording works as before, only without the copy on this computer.
+const PartsKeep = window.B3PartsKeep || { keep: async () => false, remove: async () => {}, clear: async () => {}, list: async () => [], choose: () => null };
+// Names one part for the copy that is kept on this computer until the part is saved online (posuk-parts-keep.js).
+function keptPart(i, key){ return { studentId, key, level: splitLevel, part: i, texts: splitTexts.slice() }; }
+function keepSplitPart(i, key){
   const r = splitRecs[i];
-  if(teacherPreview || !studentId || !key || !r) return;
+  if(teacherPreview || !studentId || !key || !r || !r.blob) return;
+  PartsKeep.keep({ ...keptPart(i, key), blob: r.blob, mime: r.mime, durationMs: r.durationMs, at: r.at }).then(ok => { r.kept = ok; if(splitRecs[i] === r) drawSplitRow(i); });
+}
+// One save at a time for each recording: a second call waits for the one that is running.
+function saveSplitPart(i, key){
+  const r = splitRecs[i];
+  if(!r) return Promise.resolve();
+  if(!r.saving) r.saving = saveSplitPartNow(i, key, r).finally(() => { r.saving = null; });
+  return r.saving;
+}
+async function saveSplitPartNow(i, key, r){
+  if(teacherPreview || !studentId || !key) return;
+  const kept = keptPart(i, key);
+  if(r.saveFailed){ r.saveFailed = false; drawSplitRow(i); }
   try{
     const draft = await ensureSplitDraft(key);
     const path = 'posukPractice/' + studentId + '/' + key + '_part' + (i + 1) + '_' + draft.id + '_' + Date.now() + '.' + r.ext;
@@ -7903,6 +7923,7 @@ async function saveSplitPart(i, key){
     const old = r.path;
     await draft.ref.child('partAudio/' + (i + 1)).set({ path, mime: r.mime || null, durationMs: r.durationMs || null, at: Date.now() });
     r.path = path; r.saved = true; r.saveFailed = false;
+    PartsKeep.remove(kept, r.at || Date.now());   // saved online now: the copy on this computer is not needed
     if(old) storage.ref(old).delete().catch(() => {});
   }catch(err){
     console.warn('Could not save the part recording', err);
@@ -7910,6 +7931,13 @@ async function saveSplitPart(i, key){
   }
   drawSplitRow(i); updateCombinedUnsent();
 }
+// Parts that could not be saved are tried again by themselves, every 10 seconds and when the internet comes back.
+function saveWaitingParts(){
+  if(!splitOn || combinedBusy) return;
+  splitRecs.forEach((r, i) => { if(r && r.blob && r.saveFailed) saveSplitPart(i, splitKey); });
+}
+setInterval(saveWaitingParts, 10000);
+window.addEventListener('online', saveWaitingParts);
 
 async function toggleSplitRecording(i){
   if(combinedLocked || combinedBusy) return;
@@ -7953,7 +7981,8 @@ async function toggleSplitRecording(i){
       const prev = splitRecs[i];
       if(prev && prev.blobUrl){ try{ URL.revokeObjectURL(prev.blobUrl); }catch(_e){} }
       const blobUrl = URL.createObjectURL(blob);
-      splitRecs[i] = { blob, mime, ext: mimeTypeToExtension(mime), durationMs: elapsed, url: blobUrl, blobUrl, path: prev ? prev.path : '', saved: false };
+      splitRecs[i] = { blob, mime, ext: mimeTypeToExtension(mime), durationMs: elapsed, url: blobUrl, blobUrl, path: prev ? prev.path : '', saved: false, at: Date.now() };
+      keepSplitPart(i, key);
       drawAllSplitRows();
       refreshSplitSend();
       showCurrentSplitPart();
@@ -7974,6 +8003,7 @@ async function deleteSplitPart(i){
   if(!r || combinedLocked || combinedBusy) return;
   if(r.saved && !confirm('Throw away this saved recording and record this part again? It has NOT been sent to your teacher.')) return;
   splitRecs[i] = null;
+  if(!teacherPreview) PartsKeep.remove(keptPart(i, splitKey), Infinity);
   if(r.blobUrl){ try{ URL.revokeObjectURL(r.blobUrl); }catch(_e){} }
   if(splitDraft && splitDraft.key === splitKey){
     splitDraft.ref.child('partAudio/' + (i + 1)).remove().catch(() => {});
@@ -8021,7 +8051,7 @@ async function restoreSplitDraft(key, subs, token){
   const added = [];
   found.forEach((f, idx) => {
     if(!f || splitRecs[idx] || splitRecIdx === idx) return;
-    splitRecs[idx] = { blob: null, mime: f.v.mime || '', ext: mimeTypeToExtension(f.v.mime || 'audio/webm'), durationMs: Number(f.v.durationMs) || 0, url: f.url, path: f.v.path, saved: true };
+    splitRecs[idx] = { blob: null, mime: f.v.mime || '', ext: mimeTypeToExtension(f.v.mime || 'audio/webm'), durationMs: Number(f.v.durationMs) || 0, url: f.url, path: f.v.path, saved: true, at: Number(f.v.at) || 0 };
     added.push([idx, f]);
   });
   drawAllSplitRows();
@@ -8040,6 +8070,29 @@ async function restoreSplitDraft(key, subs, token){
     console.warn('Could not join the saved parts', err);
     added.forEach(([idx, f]) => { if(key === splitKey && splitRecs[idx] && splitRecs[idx].path === f.v.path && !(splitDraft && f.id === splitDraft.id)) splitRecs[idx].notJoined = f.v; });
   }
+}
+
+// Then the parts that never got saved online (the page loaded again, or no internet) come back from this computer and are saved.
+async function restoreKeptParts(key, token, sentAt){
+  if(teacherPreview || !studentId || wholeRecordingExists()) return;
+  const kept = await PartsKeep.list(studentId, key);
+  if(token !== combinedLoadToken || key !== currentPosukKey || wholeRecordingExists() || combinedLocked || !kept.length) return;
+  const empty = splitOn && splitRecIdx < 0 && !splitRecordedCount() && !splitDraft && !splitDraftPromise;
+  const pick = PartsKeep.choose(kept, currentPosukText, splitOn && !empty ? { level: splitLevel, texts: splitTexts, recs: splitRecs } : null, sentAt);
+  if(!pick) return;
+  if(!splitOn || empty){ splitOn = true; splitLevel = pick.level; splitKey = key; splitTexts = pick.texts; splitRecs = pick.texts.map(() => null); renderSplitRows(); applySplitUi(); }
+  const back = [];
+  Object.values(pick.parts).forEach(k => {
+    const i = k.part, mime = k.mime || 'audio/webm';
+    if(splitRecIdx === i) return;
+    const blob = new Blob([k.bytes], { type: mime }), blobUrl = URL.createObjectURL(blob), old = splitRecs[i];
+    splitRecs[i] = { blob, mime, ext: mimeTypeToExtension(mime), durationMs: k.durationMs, url: blobUrl, blobUrl, path: old ? old.path : '', saved: false, kept: true, at: k.at };
+    back.push(i);
+  });
+  if(!back.length) return;
+  drawAllSplitRows(); refreshSplitSend();
+  combinedEl('combinedMsg').textContent = '✓ Your recorded parts are back. They are NOT SENT to your teacher yet.';
+  back.forEach(i => saveSplitPart(i, key));
 }
 
 async function submitSplitParts(){
@@ -8066,6 +8119,7 @@ async function submitSplitParts(){
     if(!response.ok || !data.ok) throw new Error(data.error || ('The service returned ' + response.status));
     await draft.ref.update({ combinedSubmitted:true, submittedAt:Date.now() }).catch(() => {});
     homeworkSync();
+    PartsKeep.clear(studentId, key);
     resetSplitParts();
     msg.textContent = '📤 All ' + total + ' parts sent to your teacher!' + (data.pointsCharged ? ' ' + data.pointsCharged + ' points were taken.' : '');
     if(key === currentPosukKey) await loadCombinedState(true);
@@ -8212,6 +8266,7 @@ async function loadCombinedStateNow(keepMessage){
   if(state.kind === 'open') await restoreCombinedDraft(key, subs, token);
   // Also when he already recorded a part while we were looking (slow internet): his earlier parts are added to his list.
   if(state.kind === 'open' && !wholeRecordingExists()) await restoreSplitDraft(key, subs, token);
+  if(state.kind === 'open' && !wholeRecordingExists()) await restoreKeptParts(key, token, Math.max(0, ...mine.filter(x => x.selectionKey === key).map(x => Number(x.submittedAt) || 0)));
   if(mine.length){
     // Opened from a grade alert on the home page (?marks=<recording id>): open that recording's marks and scroll to it.
     const wantId = combinedMarksWanted;

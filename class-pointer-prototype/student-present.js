@@ -89,7 +89,7 @@
     // The boy's own page is fully covered while he watches: hide it, so none of its own floating controls (draw toolbar, Saved tag,
     // banners, many of them on the very top layer) can sit on top of the classmate he is watching, and he cannot draw on it unseen.
     if(!hideOwn){hideOwn=document.createElement('style');hideOwn.id='fttPresentHideOwn';
-      hideOwn.textContent='html.ftt-present-watching body,html.ftt-present-watching body *,html.ftt-present-watching>:not(head):not(body):not(#fttPresentOverlay),html.ftt-present-watching>:not(head):not(body):not(#fttPresentOverlay) *{visibility:hidden!important}';}
+      hideOwn.textContent='html.ftt-present-watching body,html.ftt-present-watching body *,html.ftt-present-watching>:not(head):not(body):not(#fttPresentOverlay):not(#cpMirrorNote),html.ftt-present-watching>:not(head):not(body):not(#fttPresentOverlay):not(#cpMirrorNote) *{visibility:hidden!important}';}
     (document.head||document.documentElement).appendChild(hideOwn);document.documentElement.classList.add('ftt-present-watching');
   }
   function closeOverlay(keepTimer){

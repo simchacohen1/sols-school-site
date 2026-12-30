@@ -142,7 +142,7 @@ test('REGRESSION: while the access check hides the page, the button picks no spo
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'report-bug.js'), 'utf8').replace(/\r\n/g, '\n');
   const a = src.indexOf('  function place() {'), body = src.slice(a, src.indexOf('\n  }\n', a) + 4), again = [], picked = [];
   let visibility = 'hidden';
-  const place = new Function('win', 'doc', 'schedulePlace', 'pickSpot', `let placeTimer=0,dialogOpen=false,spot=null,textRectCache=null;let student=false;const SIZES=[],STUDENT_SIZES=[],PAIR=0,PAIR_COMPACT=0,ideaBtn={style:{}},isFree=()=>true,btn={},root_={style:{}},allowed=()=>true;${body}return place;`)(
+  const place = new Function('win', 'doc', 'schedulePlace', 'pickSpot', `const noticeBox=()=>null,floorFor=(b,vh)=>vh;let placeTimer=0,dialogOpen=false,spot=null,textRectCache=null;let student=false;const SIZES=[],STUDENT_SIZES=[],PAIR=0,PAIR_COMPACT=0,ideaBtn={style:{}},isFree=()=>true,btn={},root_={style:{}},allowed=()=>true;${body}return place;`)(
     { getComputedStyle: () => ({ visibility }), innerWidth: 1366, innerHeight: 768 }, { documentElement: {} }, ms => again.push(ms), () => { picked.push(1); return { x: 1, y: 1, w: 9, h: 9 }; });
   place(); assert.deepEqual([again.length, picked.length], [1, 0]);
   visibility = 'visible'; place(); assert.deepEqual([again.length, picked.length], [1, 1]);
@@ -153,4 +153,20 @@ test('while a page is settling the button looks for a free corner again at least
   assert.ok(every <= 250); assert.ok(until >= 5000);
   assert.match(s, /at <= SETTLE_MS; at \+= SETTLE_EVERY_MS\) win\.setTimeout\(place, at\)/);
   assert.match(s, /ResizeObserver\(function \(\) \{ schedulePlace/);
+});
+
+test('REGRESSION #1587: the buttons keep clear of the boy\'s permanent line, which lets clicks through and so is not found by a hit test', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'report-bug.js'), 'utf8').replace(/\r\n/g, '\n');
+  const helpers = src.slice(src.indexOf('  function noticeBox() {'), src.indexOf('  function isFree('));
+  const { touches, floorFor } = new Function('doc', helpers + 'return { touches, floorFor };')({});
+  const pair = [{ w: 264, h: 26 }];
+  for (const [vw, vh, width] of [[1366, 768, 438], [1024, 768, 438], [900, 700, 438], [390, 740, 358], [320, 600, 300]]) {
+    const line = { left: (vw - width) / 2, right: (vw + width) / 2, top: vh - 24, bottom: vh - 2 };
+    const floor = floorFor(line, vh, 264);
+    const at = R.pickSpot(vw, floor, pair, (x, y, w, h) => !touches(line, x, y, w, h));
+    assert.ok(at && !touches(line, at.x, at.y, at.w, at.h), `${vw} px: clear of the line`);
+    assert.ok(at.y + at.h <= vh && at.y + at.h >= vh - 34, `${vw} px: still at the bottom, not in the middle of his work`);
+  }
+  assert.equal(floorFor(null, 768, 264), 768, 'no line (a teacher): nothing changes');
+  assert.match(src, /function isFree\(x, y, w, h\) \{\n    if \(touches\(noticeBox\(\), x, y, w, h\)\) return false;/);
 });

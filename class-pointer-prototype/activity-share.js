@@ -14,6 +14,58 @@
   const root=new URL('../',src);
   const persistentShareWindow=new URL(location.href).searchParams.get('pointerShare')==='1';
   const presentationView=/\/class-pointer-prototype\/student-view\.html$/.test(location.pathname);
+  // ---------- "Your teacher or principal may view your SOLS Tools screen." (#1587, 27 Dec 2026) ----------
+  // One small line in its own strip along the bottom of every signed-in boy's page, from the moment the page opens. It says "may", and it is the
+  // same whether or not anybody is looking: it used to come and go with Student Screens, and each time the page changed height and jumped to its
+  // top in the middle of a game. Nothing here depends on the teacher. The live picture (live-mirror-student.js) starts only with this line on the page.
+  const NOTICE_H=26;   // the same strip as "You are showing the class" (student-present.js), so that tag does not move the page either
+  const screenNotice=(()=>{
+    const TEXT='Your teacher or principal may view your SOLS Tools screen.',own={};
+    let note=null,style=null;
+    const signedIn=()=>{try{return !!sessionStorage.getItem('b3Games_studentId')}catch{return false}};
+    // The page scrolls inside <body> while the strip is there. A page that asks the window to scroll means its own content.
+    function forwardScroll(on){
+      for(const name of ['scrollTo','scrollBy','scroll']){
+        if(on){if(own[name]||typeof window[name]!=='function')continue;own[name]=window[name];window[name]=(...a)=>document.body[name](...a)}
+        else if(own[name]){window[name]=own[name];delete own[name]}
+      }
+      window[on?'addEventListener':'removeEventListener']?.('keydown',scrollKeys);
+    }
+    // Page Down, the arrows and the space bar scroll the page, as they did before (the browser would try the window, which does not scroll now).
+    function scrollKeys(e){
+      const b=document.body;
+      if(e.defaultPrevented||e.ctrlKey||e.altKey||e.metaKey||(e.target!==b&&e.target!==document.documentElement)||getComputedStyle(b).overflowY!=='auto')return;
+      const page=b.clientHeight*.875,by={ArrowDown:40,ArrowUp:-40,PageDown:page,PageUp:-page,' ':e.shiftKey?-page:page,Home:-b.scrollHeight,End:b.scrollHeight}[e.key];
+      if(!by||b.scrollHeight<=b.clientHeight)return;
+      e.preventDefault();b.scrollBy({top:by});
+    }
+    function show(){
+      if(note&&note.isConnected!==false)return;
+      const html=document.documentElement;if(!html||typeof html.appendChild!=='function')return;
+      const at=document.scrollingElement?.scrollTop||0;
+      note=document.createElement('div');note.id='cpMirrorNote';note.className='rr-block ftt-mirror-hide';note.setAttribute('role','note');note.textContent=TEXT;
+      note.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:2px;z-index:2147483642;box-sizing:border-box;height:22px;max-width:calc(100vw - 12px);white-space:nowrap;padding:0 min(10px,1.5vw);border-radius:999px;background:#1e293b;color:#fff;font:600 clamp(9px,2.65vw,12.5px)/22px system-ui,sans-serif;pointer-events:none';
+      if(!style){
+        style=document.createElement('style');style.id='cpMirrorReserve';
+        style.textContent='@media screen{html{overflow:hidden!important;height:100%!important}body{height:calc(100% - '+NOTICE_H+'px)!important;min-height:0!important;max-height:calc(100% - '+NOTICE_H+'px)!important;overflow:auto!important;box-sizing:border-box!important}'+
+          // Class Pointer's own full-window layers keep the strip free too (a plain edge under their content), so the line covers none of their buttons.
+          '#fttEmbeddedPointerStage,#fttPresentOverlay,#cpIaView,#fttTeacherLessonOverlay:not([style*="position: relative"]){border-bottom:'+NOTICE_H+'px solid #e8eef7!important;box-sizing:border-box!important}}'+
+          '@media print{#cpMirrorNote{display:none!important}}';
+      }
+      (document.head||html).appendChild(style);
+      // Child of <html>, not <body>: some pages hide every body child while a login gate is up, and the boy must still see the line.
+      html.appendChild(note);forwardScroll(true);if(at&&document.body)document.body.scrollTop=at;
+    }
+    function hide(){if(note){note.remove();note=null}if(style){style.remove();style=null}forwardScroll(false)}
+    return{show,sync:()=>{try{signedIn()?show():hide()}catch{}}};
+  })();
+  if(!persistentShareWindow&&!presentationView){
+    window.ClassPointerScreenNotice=screenNotice;
+    const topPage=(()=>{try{return window.top===window}catch{return false}})();   // a page inside a frame: the page around it has the line
+    // He signs in or out on the same page: this follows the sign-in only.
+    if(topPage)screenNotice.sync();
+    if(topPage&&typeof setInterval==='function'){const timer=setInterval(screenNotice.sync,1000);timer?.unref?.()}
+  }
   const endpoint='https://us-central1-b3-games.cloudfunctions.net/classPointerShareAuth';
   const studentAuth='https://us-central1-b3-games.cloudfunctions.net/funTorahStudentAuth';
   const ws='b3-2026';
@@ -1332,7 +1384,7 @@
       // (The Class Pointer page shows it too: a boy who tapped “join” lands there. It only never offers to show itself.)
       if(persistentShareWindow||(presentationView&&!message)||!conn)return;
       try{
-        if(!window.ClassPointerPresentStudent)await loadRetry(new URL('class-pointer-prototype/student-present.js?v=20261215-stop2',root).href);
+        if(!window.ClassPointerPresentStudent)await loadRetry(new URL('class-pointer-prototype/student-present.js?v=20261227-steady1',root).href);
         const api=window.ClassPointerPresentStudent;if(!api||presenceConn!==conn)return;
         const sendFn=m=>{if(presenceConn===conn&&conn.open){conn.send(m);return true}return false};
         if(message)api.message(message,sendFn);else api.connect(sendFn);
@@ -1344,7 +1396,7 @@
       if(level!=='off')step('asked');
       if(persistentShareWindow||presentationView||!conn)return;
       try{
-        if(!window.ClassPointerLiveMirrorStudent){if(level==='off')return;await loadRetry(new URL('class-pointer-prototype/live-mirror-student.js?v=20261227-small1',root).href)}
+        if(!window.ClassPointerLiveMirrorStudent){if(level==='off')return;await loadRetry(new URL('class-pointer-prototype/live-mirror-student.js?v=20261227-steady1',root).href)}
         const send=message=>{if(presenceConn===conn&&conn.open){step('picture');conn.send(message)}};
         const alive=max=>{const channel=conn.dataChannel;return !(channel&&channel.bufferedAmount>(max||1000000))};
         await window.ClassPointerLiveMirrorStudent.ask(level,send,alive,slow,{parts:mirrorParts,line:conn,fresh:fresh===true});

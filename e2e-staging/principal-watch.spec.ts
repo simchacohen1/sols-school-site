@@ -116,7 +116,7 @@ test('a principal watches his own school\'s lesson, watch only, and everybody el
 
   // ---- the teacher's tag and the boys' note; he is not counted as a student ----
   await expect(t.locator('#cpWatchTag')).toHaveText(/Principal is viewing/, { timeout: 30000 });
-  for (const p of [A, B]) await expect(p.locator('#cpMirrorNote')).toHaveText('Your teacher or principal can see your sols.tools screen', { timeout: 60000 });
+  for (const p of [A, B]) await expect(p.locator('#cpMirrorNote')).toHaveText('Your teacher or principal may view your SOLS Tools screen.', { timeout: 60000 });
   // A boy whose page reloads has two connections for a moment, so count boys, not connections.
   const inLesson = await t.evaluate(() => Array.from((window as any).ClassPointerBridge.presence().values()).map((p: any) => ({ boy: p.studentId, peer: String(p.connection?.peer || '') })));
   expect(new Set(inLesson.map(x => x.boy)).size, 'two boys, and the principal is not one of them').toBe(2);

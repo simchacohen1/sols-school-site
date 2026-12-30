@@ -157,5 +157,5 @@ test('the page and its tile: principals only, not in view-as, writes nothing; th
   assert.equal((tw.match(/refit\(\)/g)||[]).length,3,'the top bar is measured again when the tag comes and when it goes');
   assert.match(read('class-pointer-prototype/classroom-annotate.js'),/addEventListener\('resize',\(\)=>\{topFitKey=''/,'a resize event measures the top bar again');
   assert.match(home,/previewActive\?'<span class="ph-tile off" id="phWatch" aria-disabled="true">/);assert.match(home,/<a class="ph-tile" id="phWatch" href="principal-watch\/index\.html">/);
-  assert.match(read('class-pointer-prototype/live-mirror-student.js'),/Your teacher or principal can see your sols\.tools screen/);
+  assert.match(read('class-pointer-prototype/activity-share.js'),/Your teacher or principal may view your SOLS Tools screen\./);
 });

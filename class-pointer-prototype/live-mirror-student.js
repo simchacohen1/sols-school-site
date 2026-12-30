@@ -19,7 +19,7 @@
   const BLOCK='.rr-block,[data-private-block],#cpMirrorNote,#loginCard,#loginView,#loginGate,#login,#classPinInput,#passcodeInput,#managedStudentPasscode,#password,#adminPasswordInput';
   const MASK_TEXT='[data-private],.rr-mask,[data-passcode],.student-passcode';
   const SENSITIVE=/pass|secret|ssn|social|card|cvv|e-?mail|phone|address|birth|token|key|(?:^|[^a-z])pin(?:[^a-z]|$)/i,CAMEL_PIN=/[a-z]Pin(?:[^a-z]|$)/;
-  let level='off',send=null,stopFn=null,buf=[],timer=0,staleTimer=0,note=null,starting=false,bytes=0,fullSize=0,fullAt=0,fullTimer=0,connAlive=null,flushing=false,frameTimer=0,slow=false,since=0,holding=false,framed=false;
+  let level='off',send=null,stopFn=null,buf=[],timer=0,staleTimer=0,starting=false,bytes=0,fullSize=0,fullAt=0,fullTimer=0,connAlive=null,flushing=false,frameTimer=0,slow=false,since=0,holding=false,framed=false;
 
   function sensitive(el){
     try{
@@ -40,19 +40,9 @@
       const s=document.createElement('script');s.src=new URL('vendor/rrweb.umd.min.js?v=20261208-tiles1',here).href;s.onload=resolve;s.onerror=reject;document.head.appendChild(s);
     });
   }
-  let reserve=null;
-  function showNote(on){
-    if(!on){if(note)note.remove();note=null;if(reserve){reserve.remove();reserve=null}return}
-    if(note)return;
-    note=document.createElement('div');note.id='cpMirrorNote';note.className='rr-block';note.setAttribute('role','status');
-    note.textContent='Your teacher or principal can see your sols.tools screen';
-    note.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:2px;z-index:2147483000;max-width:calc(100vw - 12px);white-space:nowrap;padding:3px 9px;border-radius:999px;background:#1e293b;color:#fff;font:12px/1.4 system-ui,sans-serif;opacity:.88;pointer-events:none';
-    // The note gets its own strip along the bottom edge: the page body is made 20px shorter so nothing sits under it.
-    reserve=document.createElement('style');reserve.id='cpMirrorReserve';reserve.textContent='html{overflow:hidden!important;height:100%!important}body{height:calc(100% - 20px)!important;overflow:auto!important;box-sizing:border-box!important}';
-    (document.head||document.documentElement).appendChild(reserve);
-    // Child of <html>, not <body>: some pages hide every body child while a login gate is up, and the boy must still see the note.
-    document.documentElement.appendChild(note);
-  }
+  // The line that tells the boy his teacher or principal may look is always on his page (activity-share.js, #1587). Starting or stopping the
+  // picture never touches it, so nothing on his page moves. It is asked for here once more, before the first picture.
+  const ensureNotice=()=>{try{window.ClassPointerScreenNotice?.show()}catch{}};
   async function pack(events){
     const text=JSON.stringify(events);
     if(text.length>3000&&typeof CompressionStream==='function'){
@@ -356,7 +346,7 @@
     stopFn=null;buf=[];bytes=0;since=0;fullAt=0;holding=false;clearTimeout(timer);timer=0;clearTimeout(fullTimer);fullTimer=0;
   }
   function restart(){stopRecording();if(level!=='off')startRecording()}
-  function off(){level='off';slow=false;send=null;stopRecording();clearTimeout(staleTimer);staleTimer=0;showNote(false)}
+  function off(){level='off';slow=false;send=null;stopRecording();clearTimeout(staleTimer);staleTimer=0}
   // The teacher asks for 'light' (small tile), 'full' (the boy he opened large) or 'off'. His page repeats the ask every few seconds;
   // if the asking stops (he closed the page, the connection dropped) this page switches itself off.
   // nextSlow: another boy is open large, so this one's small tile is not on show and is sent only every few seconds.
@@ -364,11 +354,12 @@
   async function ask(next,sendFn,aliveFn,nextSlow,more){
     if(!['light','full','off'].includes(next))next='off';
     if(next==='off'){off();return}
+    ensureNotice();
     send=sendFn;connAlive=aliveFn||null;parts=!!more&&more.parts===true;line=more&&more.line||null;
     clearTimeout(staleTimer);staleTimer=setTimeout(off,STALE_MS);
     if(more&&more.fresh===true&&stopFn&&!flushing&&Date.now()-fullAt>5000)freshPicture();
     const changed=next!==level||slow!==(nextSlow===true);
-    level=next;slow=nextSlow===true;showNote(true);
+    level=next;slow=nextSlow===true;
     if(!stopFn&&!starting){
       starting=true;
       try{await loadLib();if(level!=='off')startRecording()}catch{off()}

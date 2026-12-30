@@ -33,7 +33,9 @@ Not video. The boys click nothing and get no share prompt.
 - Other pages: PDFs/worksheets and whiteboards drawn on canvas are recorded as canvas pictures; lesson web-page frames are same-origin so rrweb records them directly; My files (`my-files.html`) now joins the lesson so its tile shows too.
 - Masked on the boy's computer before sending: password fields, fields named or labelled passcode / PIN / e-mail / phone / address / secret / token,
   anything marked `data-private` or `.rr-mask`. Blocked entirely: login boxes, the passcode and PIN inputs, `.rr-block`.
-- The boy sees a small note, "Your teacher or principal can see your sols.tools screen", while it is on.
+- Every signed-in boy's page always has one small line in its own strip at the bottom: "Your teacher or principal may view your SOLS Tools screen." (`screenNotice` in `activity-share.js`, #1587, 27 Dec 2026).
+  It is the same whether or not anybody is looking, so opening, closing or enlarging a boy in Student Screens never moves his page. It must stay independent of `mirror-ctl`. The page scrolls inside `<body>` above the strip.
+  Not on the sharing window, `student-view.html` or `classroom.html`, which are never mirrored.
 - His page answers only the lesson connection that the school server verified for his class, so only the account that opened the lesson gets it directly.
   A principal of the same school can watch through the teacher's page: see "Principal watch-only view".
 

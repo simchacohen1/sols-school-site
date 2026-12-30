@@ -246,7 +246,14 @@
     }
     return false;
   }
+  // The boy's permanent line at the bottom (#cpMirrorNote, activity-share.js) lets clicks through, so elementsFromPoint never
+  // returns it: it is measured here instead.
+  function noticeBox() { var n = doc.getElementById('cpMirrorNote'); return n ? n.getBoundingClientRect() : null; }
+  function touches(b, x, y, w, h) { return !!b && x < b.right + 3 && x + w > b.left - 3 && y < b.bottom + 2 && y + h > b.top - 2; }
+  // In a window too narrow for the buttons beside the line, "the bottom" is just above it.
+  function floorFor(b, vh, w) { return b && b.left < 8 + w + 6 ? Math.floor(b.top) - 2 : vh; }
   function isFree(x, y, w, h) {
+    if (touches(noticeBox(), x, y, w, h)) return false;
     var m = 6, x0 = x - m, y0 = y - m, x1 = x + w + m, y1 = y + h + m, vw = win.innerWidth, vh = win.innerHeight;
     for (var py = y0; py <= y1 + 11; py += 12) {
       for (var px = x0; px <= x1 + 11; px += 12) {
@@ -281,7 +288,7 @@
     // and the button landed on the page's own home button. Choose a spot when the page is really shown.
     if (win.getComputedStyle(doc.documentElement).visibility === 'hidden') { schedulePlace(100); return; }
     textRectCache = new WeakMap();
-    var vw = win.innerWidth, vh = win.innerHeight;
+    var vw = win.innerWidth, vh = floorFor(noticeBox(), win.innerHeight, PAIR);
     // Stay where we are while that spot is still free.
     var keep = null;
     if (spot) {

@@ -42,7 +42,9 @@ test('Weekly Quiz "Send to Nigri" starts hidden and appears only when the check 
   const t = read('weekly-quiz/teacher.html'), js = read('weekly-quiz/nigri-quiz-marks.js');
   for (const id of ['nigriMarksBtn', 'nigriMarksMoreBtn', 'resultsNigriTopBtn', 'resultsNigriMoreBtn', 'resultsNigriBtn']) assert.match(t, new RegExp('id="' + id + '"[^>]*hidden>'), id);
   assert.match(js, /let gateAllowed = false;/);
-  assert.match(js, /B3NigriGate\.ready\.then\(r => \{ gateAllowed = !!\(r && r\.allowed\); refreshButton\(\); \}\)/);
+  // It follows every answer of the check, not only the first (nigri-button-new-tab.test.cjs).
+  assert.match(js, /const onGate = r => \{ gateAllowed = !!\(r && r\.allowed\); refreshButton\(\); \};/);
+  assert.match(js, /B3NigriGate\.onChange\(onGate\)/);
   assert.match(js, /b\.hidden = !gateAllowed;/);
 });
 

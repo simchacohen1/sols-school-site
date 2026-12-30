@@ -17,7 +17,16 @@
   const ownerOnly = !!(script && script.dataset.ownerOnly === '1');
   let settle;
   const ready = new Promise(resolve => { settle = resolve; });
-  window.B3NigriGate = { ready };
+  /* ready: the FIRST answer only. In a new tab that is "signed-out", because the saved teacher sign-in is put back a moment later.
+   * onChange(fn): fn gets the latest answer now (if there is one) and every later one. Use it for anything that must follow the sign-in. */
+  const listeners = [];
+  window.B3NigriGate = { ready, onChange: fn => { listeners.push(fn); if (window.B3NigriGate.result) tell(fn); } };
+  function tell(fn) { try { fn(window.B3NigriGate.result); } catch (e) { console.warn('Nigri school check listener failed:', e); } }
+  function publish(result) {
+    window.B3NigriGate.result = result;
+    settle(result); // only the first call counts
+    listeners.forEach(tell);
+  }
 
   const COVER_ID = 'fttNigriGate';
   if (!panelOnly) {
@@ -85,24 +94,28 @@
     const auth = app.auth();
     const db = app.database();
     const workspaceId = (window.B3_APP_CONTEXT && window.B3_APP_CONTEXT.workspaceId) || 'b3-2026';
-    let first = true;
-    auth.onAuthStateChanged(async user => {
+    let turn = 0;
+    async function check(user, triesLeft) {
+      const mine = ++turn;
       if (!user) {
         cover(window.B3SchoolScope.message('signed-out'), true);
-        if (first) { first = false; settle({ allowed: false, reason: 'signed-out' }); }
+        publish({ allowed: false, reason: 'signed-out' });
         return;
       }
       let result = await window.B3SchoolScope.checkNigri({ db, user, workspaceId });
+      if (mine !== turn) return; // someone else signed in, or he signed out, while this was being checked
       if (ownerOnly && result.allowed && result.reason !== 'owner') result = Object.assign({}, result, { allowed: false, reason: 'owner-only' });
       if (result.allowed) unlock();
       else cover(result.reason === 'owner-only' ? 'This older page is for the owner. Use School Marks → Nigri to sync your marks.' : window.B3SchoolScope.message(result.reason), false);
-      window.B3NigriGate.result = result;
-      if (first) { first = false; settle(result); }
-    });
+      publish(result);
+      // A read that failed (weak Wi-Fi) is not an answer: ask again a few times. Every other "no" stays.
+      if (result.reason === 'check-failed' && triesLeft > 0) setTimeout(() => { if (mine === turn) check(user, triesLeft - 1); }, 3000);
+    }
+    auth.onAuthStateChanged(user => check(user, 3));
   }
   start().catch(error => {
     console.warn('Nigri school check unavailable:', error);
     cover('Could not check your school right now. Refresh the page to try again.', false);
-    settle({ allowed: false, reason: 'check-failed' });
+    publish({ allowed: false, reason: 'check-failed' });
   });
 })();

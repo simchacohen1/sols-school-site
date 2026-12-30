@@ -542,7 +542,9 @@
     const original = renderResults;
     renderResults = function () { const r = original.apply(this, arguments); try { refreshButton(); } catch (e) {} return r; };
   }
-  if (window.B3NigriGate) window.B3NigriGate.ready.then(r => { gateAllowed = !!(r && r.allowed); refreshButton(); });
+  // Every answer of the check counts, not only the first: in a new tab the first is "signed-out", until the saved sign-in is put back.
+  const onGate = r => { gateAllowed = !!(r && r.allowed); refreshButton(); };
+  if (window.B3NigriGate) { if (window.B3NigriGate.onChange) window.B3NigriGate.onChange(onGate); else window.B3NigriGate.ready.then(onGate); }
   setInterval(refreshButton, 3000);
   refreshButton();
 })();

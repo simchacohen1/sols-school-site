@@ -169,9 +169,15 @@
   async function start() {
     if (!window.NigriConnect) return;
     await window.NigriConnect.ready;
-    window.NigriConnect.onChange(render);
-    if (window.NigriConnect.state.role === 'teacher' && window.NigriConnect.state.saved) await loadStatus(); else set({ ready: true });
-    render();
+    // Also when the sign-in arrives a moment later (a new tab): ask once whether his classes were read already.
+    let asked = false;
+    const follow = async () => {
+      const c = window.NigriConnect.state;
+      if (!asked && c.role === 'teacher' && c.saved && state.phase === 'idle') { asked = true; await loadStatus(); } else if (!state.ready) set({ ready: true });
+      render();
+    };
+    window.NigriConnect.onChange(follow);
+    await follow();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true }); else start();
 

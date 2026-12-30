@@ -192,12 +192,26 @@
     const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (cls) b.className = cls; b.onclick = onclick; return b;
   }
 
-  async function start() {
-    const gate = window.B3NigriGate ? await window.B3NigriGate.ready : { allowed: false };
-    if (!gate || !gate.allowed) { set({ role: 'none', ready: true }); settleReady(state); return; }
+  // Follows the school check: a saved sign-in can be put back a moment after the first answer ("signed-out") was given.
+  let turn = 0, latest = null;
+  function start() {
+    const G = window.B3NigriGate;
+    if (!G) latest = follow({ allowed: false });
+    else if (G.onChange) G.onChange(gate => { latest = follow(gate); });
+    else G.ready.then(gate => { latest = follow(gate); });
+  }
+  // Waits until the newest answer of the school check has been worked through.
+  async function settled() {
+    await ready;
+    for (let seen = null; seen !== latest;) { seen = latest; await seen; }
+  }
+  async function follow(gate) {
+    const mine = ++turn;
+    if (!gate || !gate.allowed) { set({ role: 'none', saved: false, hint: '', ready: true }); settleReady(state); return; }
     if (gate.reason === 'owner') { set({ role: 'owner', ready: true }); settleReady(state); return; }
-    set({ role: 'teacher' });
+    set({ role: 'teacher', saved: false, hint: '', ready: false });
     const r = await call('GET');
+    if (mine !== turn) return;
     set(r.ok ? { saved: r.saved, hint: r.hint, ready: true, connecting: false, error: '' } : { saved: false, ready: true, connecting: false, error: r.message });
     settleReady(state);
   }
@@ -207,7 +221,7 @@
   // ---------- sending School Marks ----------
   // Before sending anything: null = OK to go on; otherwise a plain reason to show (nothing was sent).
   async function cannotSync() {
-    await ready;
+    await settled();
     if (state.role === 'owner') return null;
     if (state.role !== 'teacher') return 'Nigri sync is not turned on for your school.';
     if (!state.saved) return 'Connect your Nigri account first (the box on this page).';
@@ -216,7 +230,7 @@
   // Like cannotSync, but a teacher who has not connected yet is asked for his Nigri login right here (a small sign-in box).
   // null = OK to go on; otherwise a plain reason (nothing was sent).
   async function ensureConnected() {
-    await ready;
+    await settled();
     if (state.role === 'owner') return null;
     if (state.role !== 'teacher') return 'Nigri sync is not turned on for your school.';
     if (!state.saved) await openDialog();
@@ -227,7 +241,7 @@
   // The same for another write: '/attach-reports' (PDFs onto a mark that already exists).
   async function postToService(path, body, ownerSend, onWaiting) {
     if (!/^\/(sync-marks|attach-reports)$/.test(path)) throw new Error('Unknown Nigri action.');
-    await ready;
+    await settled();
     if (state.role === 'owner') return { response: await ownerSend(onWaiting), via: 'owner' };
     const reason = await cannotSync();
     if (reason) throw new Error(reason);

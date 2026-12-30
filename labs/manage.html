@@ -40,13 +40,13 @@
   <div class="cols" id="app" hidden>
     <section class="panel" aria-labelledby="formTitle">
       <h2 id="formTitle">Upload a new tool</h2>
-      <p class="note" style="margin:0">Your tool's page (.html) and its other files (.js, .css, pictures, sounds). Up to 5 MB in all. It goes live right away for the classes you tick, closed until you open it in 🔒 What can the boys use?</p>
+      <p class="note" style="margin:0">A ZIP of your tool, or its page (.html) and its other files (.js, .css, pictures, sounds). Up to 5 MB in all. It goes live right away for the classes you tick, closed until you open it in 🔒 What can the boys use?</p>
       <div class="row">
         <div class="grow"><label class="f" for="name">Name</label><input type="text" id="name" maxlength="60" placeholder="For example: Parsha word match" style="width:100%"></div>
         <div><label class="f" for="icon">Icon</label><input type="text" id="icon" maxlength="4" value="🧪" style="width:70px;text-align:center"></div>
       </div>
       <label class="f" for="files" id="filesLabel">Files</label>
-      <input type="file" id="files" multiple accept=".html,.htm,.js,.mjs,.css,.json,.txt,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp3,.wav,.ogg,.m4a,.mp4,.webm,.woff,.woff2,.ttf,.otf">
+      <input type="file" id="files" multiple accept=".zip,.html,.htm,.js,.mjs,.css,.json,.txt,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp3,.wav,.ogg,.m4a,.mp4,.webm,.woff,.woff2,.ttf,.otf">
       <div id="fileNote" class="note" style="margin:4px 0 0"></div>
       <label class="f">Which of your classes see it</label>
       <div class="classes" id="classes"></div>
@@ -66,13 +66,14 @@
 <script src="../firebase-config.js?v=20261001-teacherauth"></script>
 <script src="../site-settings.js?v=20261215-day1"></script>
 <script src="labs-api.js?v=20261210-labs1"></script>
-<script src="bundle.js?v=20261210-labs1"></script>
+<script src="bundle.js?v=20261229-zip1"></script>
+<script src="zip.js?v=20261229-zip1"></script>
 <script>
 (function () {
   'use strict';
   var api = window.B3Labs, el = api.el, B = window.B3LabBundle;
   var $ = function (id) { return document.getElementById(id); };
-  var state = { lab: '', tools: [], classes: [], maxBytes: 5 * 1024 * 1024, editing: null, bundled: null };
+  var state = { lab: '', tools: [], classes: [], maxBytes: 5 * 1024 * 1024, editing: null, bundled: null, pick: 0, zipNotReady: false };
   var helperText = null;
   fetch('sols-lab.js', { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : null; }).then(function (t) { helperText = t; }).catch(function () {});
 
@@ -124,7 +125,7 @@
   }
 
   function resetForm() {
-    state.editing = null; state.bundled = null;
+    state.editing = null; state.bundled = null; state.pick += 1; state.zipNotReady = false;
     $('formTitle').textContent = 'Upload a new tool';
     $('save').textContent = 'Upload';
     $('cancelEdit').hidden = true;
@@ -155,28 +156,51 @@
     });
   }
   $('files').addEventListener('change', function () {
-    state.bundled = null; $('warn').hidden = true; $('err').textContent = ''; $('fileNote').textContent = '';
+    var pick = ++state.pick;
+    state.bundled = null; state.zipNotReady = false; $('warn').hidden = true; $('err').textContent = ''; $('fileNote').textContent = '';
     var files = Array.prototype.slice.call($('files').files || []);
     if (!files.length) return;
+    if (files.some(function (f) { return B3LabZip.isZipName(f.name); })) { readZip(files, pick); return; }
     var total = files.reduce(function (n, f) { return n + f.size; }, 0);
     if (total > state.maxBytes * 1.4) { $('err').textContent = 'These files are too big together (more than 5 MB). Use smaller pictures.'; return; }
     Promise.all(files.map(readFile)).then(function (list) {
+      if (pick !== state.pick) return;
       var r = B.bundle(list, { helper: helperText });
-      state.bundled = r;
-      var kb = Math.ceil(new Blob([r.html]).size / 1024);
-      $('fileNote').textContent = 'Main page: ' + r.main + ' · ' + files.length + ' file' + (files.length === 1 ? '' : 's') + ' joined into one page (' + kb + ' KB).';
-      var w = [];
-      if (r.missing.length) w.push('Not uploaded, so they will not work: ' + r.missing.join(', ') + '. Choose them too.');
-      if (r.outside.length) w.push('Your tool loads things from the internet, which the locked box blocks: ' + r.outside.slice(0, 5).join(', ') + '. Download them and upload them with your tool.');
-      if (w.length) { $('warn').textContent = w.join(' '); $('warn').hidden = false; }
-      if (!$('name').value.trim()) { var m = /<title>([^<]{1,60})<\/title>/i.exec(r.html); if (m) $('name').value = m[1].trim(); }
-    }).catch(function (e) { $('err').textContent = e.message || 'These files could not be read.'; });
+      showBundle(r, files.length, []);
+    }).catch(function (e) { if (pick === state.pick) $('err').textContent = e.message || 'These files could not be read.'; });
   });
+  // A ZIP is opened here in the browser (zip.js), then joined like separate files. Until it is ready, or when it is refused, Save waits:
+  // "Save changes" must never quietly keep the old tool.
+  function readZip(files, pick) {
+    state.zipNotReady = true;
+    if (files.length > 1) { $('err').textContent = 'Choose the ZIP by itself, without other files.'; return; }
+    if (files[0].size > B3LabZip.LIMITS.zipBytes) { $('err').textContent = 'This ZIP is too big. Use smaller pictures and sounds.'; return; }
+    $('fileNote').textContent = 'Opening the ZIP…';
+    files[0].arrayBuffer().then(function (data) { return B3LabZip.open(data); }).then(function (z) {
+      if (pick !== state.pick) return;
+      var r = B.bundle(z.files, { helper: helperText, main: z.main, maxChars: state.maxBytes * 1.6 });
+      if (r.outside.length) throw new Error('This tool loads things from the internet: ' + r.outside.slice(0, 5).join(', ') + '. Put those files in the ZIP instead.');
+      if (new Blob([r.html]).size > state.maxBytes) throw new Error('This tool is bigger than 5 MB when joined into one page. Use smaller pictures and sounds.');
+      state.zipNotReady = false;
+      showBundle(r, z.files.length, z.skipped);
+    }).catch(function (e) { if (pick === state.pick) { $('fileNote').textContent = ''; $('err').textContent = e.message || 'This ZIP could not be read.'; } });
+  }
+  function showBundle(r, count, skipped) {
+    state.bundled = r;
+    var kb = Math.ceil(new Blob([r.html]).size / 1024);
+    $('fileNote').textContent = 'Main page: ' + r.main + ' · ' + count + ' file' + (count === 1 ? '' : 's') + ' joined into one page (' + kb + ' KB).' + (skipped.length ? ' Left out (not part of the tool): ' + skipped.slice(0, 5).join(', ') + '.' : '');
+    var w = [];
+    if (r.missing.length) w.push('Not uploaded, so they will not work: ' + r.missing.join(', ') + '. Choose them too.');
+    if (r.outside.length) w.push('Your tool loads things from the internet, which the locked box blocks: ' + r.outside.slice(0, 5).join(', ') + '. Download them and upload them with your tool.');
+    if (w.length) { $('warn').textContent = w.join(' '); $('warn').hidden = false; }
+    if (!$('name').value.trim()) { var m = /<title>([^<]{1,60})<\/title>/i.exec(r.html); if (m) $('name').value = m[1].trim(); }
+  }
 
   $('save').addEventListener('click', function () {
     $('err').textContent = ''; $('status').textContent = '';
     var classIds = Array.prototype.slice.call(document.querySelectorAll('#classes input:checked')).map(function (b) { return b.value; });
     var name = $('name').value.trim(), icon = $('icon').value.trim() || '🧪';
+    if (state.zipNotReady) { $('err').textContent = 'The ZIP is not ready. Wait a moment, or choose another file.'; return; }
     if (!name) { $('err').textContent = 'Give the tool a name.'; return; }
     if (!classIds.length) { $('err').textContent = 'Tick at least one class.'; return; }
     var body;

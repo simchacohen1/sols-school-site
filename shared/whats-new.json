@@ -24,6 +24,7 @@
           "title": "For every class",
           "icon": "🎓",
           "items": [
+            "My lab: you can now upload your tool as one ZIP file. Choosing the files one by one still works.",
             "Yiddish teacher page: a new chart shows which boy knows which word, for both stories. Filter by story, step or status, and click a word, a boy or a box to see more.",
             "Daily points and Attendance reports: a day with points but no attendance now says it was not recorded, instead of present.",
             "Activity History: work of a boy who is in two classes is now counted once, not twice, and “?” shows when something could not be read.",

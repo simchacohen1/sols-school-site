@@ -27,7 +27,7 @@
   }
 
   /* files: [{ name: 'folder/game.js', text: '...' } or { name: 'cat.png', dataUrl: 'data:image/png;base64,...' }]
-   * opts: { helper: text of sols-lab.js, main: name of the page (optional) }
+   * opts: { helper: text of sols-lab.js, main: name of the page (optional), maxChars: stop when more than this is joined (optional) }
    * -> { html, main, missing: [...], outside: [...], used: [...] } or throws Error with a plain message. */
   function bundle(files, opts) {
     opts = opts || {};
@@ -49,7 +49,13 @@
       var b = base(n).toLowerCase();
       baseCount[b] = (baseCount[b] || 0) + 1; byBase[b] = f;
     });
-    var missing = {}, outside = {}, used = {};
+    var missing = {}, outside = {}, used = {}, joined = 0;
+    // The same picture may be used many times: with a limit, stop before the page grows out of hand.
+    function add(text) {
+      joined += text.length;
+      if (opts.maxChars && joined > opts.maxChars) throw new Error('This tool is too big when its files are joined into one page. Use smaller pictures and sounds.');
+      return text;
+    }
     function find(ref) {
       if (!ref || isInline(ref)) return null;
       if (isOutside(ref)) { outside[String(ref).trim()] = true; return null; }
@@ -59,9 +65,9 @@
       return f;
     }
     function asData(f) {
-      if (f.dataUrl) return f.dataUrl;
+      if (f.dataUrl) return add(f.dataUrl);
       var type = /\.css$/i.test(f.name) ? 'text/css' : /\.json$/i.test(f.name) ? 'application/json' : 'text/plain';
-      return 'data:' + type + ';charset=utf-8,' + encodeURIComponent(f.text);
+      return add('data:' + type + ';charset=utf-8,' + encodeURIComponent(f.text));
     }
     function textOf(f) { return typeof f.text === 'string' ? f.text : null; }
     // A picture/sound/file named in quotes inside a script or page: swap in the file itself.
@@ -91,7 +97,7 @@
       }
       var f = find(src);
       if (!f || textOf(f) === null) { if (!isOutside(src)) missing[norm(src)] = true; return all; }
-      return '<script' + keepType + '>' + safeScript(swapQuoted(f.text)) + '\n</script>';
+      return '<script' + keepType + '>' + safeScript(swapQuoted(add(f.text))) + '\n</script>';
     });
     // <link rel="stylesheet" href=...>
     html = html.replace(/<link\b[^>]*>/gi, function (tag) {
@@ -100,7 +106,7 @@
       if (rel.indexOf('stylesheet') >= 0) {
         var f = find(href);
         if (!f || textOf(f) === null) { if (!isOutside(href)) missing[norm(href)] = true; return tag; }
-        return '<style>' + safeStyle(cssUrls(f.text)) + '\n</style>';
+        return '<style>' + safeStyle(cssUrls(add(f.text))) + '\n</style>';
       }
       if (rel.indexOf('icon') >= 0) { var ic = find(href); return ic ? tag.replace(href, asData(ic)) : tag; }
       return tag;

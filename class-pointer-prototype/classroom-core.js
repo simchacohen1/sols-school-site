@@ -21,7 +21,11 @@
     mono:['Typewriter','"Courier New", "Miriam Fixed", monospace'],
     comic:['Handwriting','"Comic Sans MS", "Chalkboard SE", "Comic Neue", cursive']
   };
-  const fontStack=key=>(Object.prototype.hasOwnProperty.call(FONTS,key)?FONTS[key]:FONTS.sans)[1];
+  // Words that show their trop (a pasuk with "Show trop"). Not in the font lists: only words that came with trop have them.
+  const TROP_FONTS=Object.fromEntries([['trop',''],['tropblack',' Black'],['tropblue',' Blue'],['troppurple',' Purple'],['tropbrown',' Brown']]
+    .map(([key,color])=>[key,['With trop'+(color&&' ·'+color.toLowerCase()),'"FTT Trop'+color+'", "David Libre", "David", "Times New Roman", serif']]));
+  const isFont=key=>Object.prototype.hasOwnProperty.call(FONTS,key)||Object.prototype.hasOwnProperty.call(TROP_FONTS,key);
+  const fontStack=key=>(isFont(key)?FONTS[key]||TROP_FONTS[key]:FONTS.sans)[1];
   const FILLABLE=['rectangle','ellipse','triangle'];
   // ---------- Words in several styles (rich text) ----------
   // One line of a text box may carry "runs": the line cut into pieces, each with its own look. A run is {t:words} plus only what
@@ -38,14 +42,14 @@
       if(typeof raw.c==='string'&&/^#[0-9a-f]{6}$/i.test(raw.c))run.c=raw.c.toLowerCase();
       if(Number.isFinite(raw.s)&&raw.s>=RUN.MIN&&raw.s<=RUN.MAX_SIZE&&Math.abs(raw.s-1)>.001)run.s=Math.round(raw.s*100)/100;
       if(raw.b===true||raw.b===false)run.b=raw.b;
-      if(typeof raw.f==='string'&&Object.prototype.hasOwnProperty.call(FONTS,raw.f))run.f=raw.f;
+      if(typeof raw.f==='string'&&isFont(raw.f))run.f=raw.f;
       out.push(run);joined+=t;
     }
     return joined===text?out:null;
   }
   // What to draw for a line: [{t,font,bold,mult,color}], the line's own look filled in. Always at least one piece.
   function runsOf(stroke){
-    const font=stroke&&Object.prototype.hasOwnProperty.call(FONTS,stroke.font)?stroke.font:'sans',bold=!!stroke&&stroke.bold===true;
+    const font=stroke&&isFont(stroke.font)?stroke.font:'sans',bold=!!stroke&&stroke.bold===true;
     if(stroke&&Array.isArray(stroke.runs)&&stroke.runs.length)return stroke.runs.map(run=>({t:String(run.t),font:run.f||font,bold:run.b===undefined?bold:run.b===true,mult:run.s||1,color:run.c||null}));
     return[{t:String(stroke&&stroke.text||''),font,bold,mult:1,color:null}];
   }
@@ -61,7 +65,7 @@
       if(run.color)span.setAttribute('fill',run.color);
       if(run.mult!==1)span.setAttribute('font-size',String(o.px*run.mult));
       if(run.bold!==bold)span.setAttribute('font-weight',run.bold?'700':'400');
-      if(run.font!==(Object.prototype.hasOwnProperty.call(FONTS,font)?font:'sans'))span.setAttribute('font-family',fontStack(run.font));
+      if(run.font!==(isFont(font)?font:'sans'))span.setAttribute('font-family',fontStack(run.font));
       span.textContent=run.t;text.appendChild(span);
     }
     return text;
@@ -105,7 +109,7 @@
       return{tool:'picture',color:'#1f2937',size:0.016,points:value.points.map(({x,y})=>({x:Math.round(x*1e5)/1e5,y:Math.round(y*1e5)/1e5})),ref,...(hasImage?{image:value.image}:{})};
     }
     const runs=value.tool==='text'?cleanRuns(value.runs,text):null;
-    const extra=value.tool!=='text'?{}:{...(runs?{runs}:{}),text,...(typeof value.block==='string'&&/^[a-z0-9]{2,16}$/.test(value.block)?{block:value.block}:{}),...(value.soft===true?{soft:true}:{}),...(value.bold===true?{bold:true}:{}),...(Object.prototype.hasOwnProperty.call(FONTS,value.font)&&value.font!=='sans'?{font:value.font}:{}),...(Number.isFinite(value.boxW)&&value.boxW>=.05&&value.boxW<=1?{boxW:value.boxW}:{}),...(TEXT_ALIGNS.includes(value.align)?{align:value.align}:{})};
+    const extra=value.tool!=='text'?{}:{...(runs?{runs}:{}),text,...(typeof value.block==='string'&&/^[a-z0-9]{2,16}$/.test(value.block)?{block:value.block}:{}),...(value.soft===true?{soft:true}:{}),...(value.bold===true?{bold:true}:{}),...(isFont(value.font)&&value.font!=='sans'?{font:value.font}:{}),...(Number.isFinite(value.boxW)&&value.boxW>=.05&&value.boxW<=1?{boxW:value.boxW}:{}),...(TEXT_ALIGNS.includes(value.align)?{align:value.align}:{})};
     // A shape can be filled with its own color (rectangle, circle, triangle).
     const fill=value.fill===true&&FILLABLE.includes(value.tool)?{fill:true}:{};
     return{tool:value.tool,color:strokeColor(value),size,points:value.points.map(({x,y})=>({x,y})),...extra,...fill};
@@ -224,6 +228,6 @@
     const scale=Math.min(width/videoWidth,height/videoHeight),w=videoWidth*scale,h=videoHeight*scale;
     return{w,h,left:(width-w)/2,top:(height-h)/2};
   }
-  const api={RUN,cleanRuns,runsOf,richLine,lineMult,richSvgText,drawRichText,isHighlightShape,shapeTool,isPicture,pictureRef,PICTURE_MAX_CHARS,PICTURES_MAX,TEXT_ALIGNS,FONTS,fontStack,FILLABLE,TEXT_MIN,TEXT_MAX,cleanName,validPoint,canPoint,canWrite,pictureBox,colors,inkColors,tools,pointStyle,highlightTools,cleanStroke,HighlightStore};
+  const api={RUN,cleanRuns,runsOf,richLine,lineMult,richSvgText,drawRichText,isHighlightShape,shapeTool,isPicture,pictureRef,PICTURE_MAX_CHARS,PICTURES_MAX,TEXT_ALIGNS,FONTS,TROP_FONTS,fontStack,FILLABLE,TEXT_MIN,TEXT_MAX,cleanName,validPoint,canPoint,canWrite,pictureBox,colors,inkColors,tools,pointStyle,highlightTools,cleanStroke,HighlightStore};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ClassPointerCore=api;
 })(typeof window==='undefined'?{}:window);

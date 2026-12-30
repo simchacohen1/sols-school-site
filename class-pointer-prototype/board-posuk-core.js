@@ -156,9 +156,11 @@
   // something else in one pasuk never gets that meaning in another.
   function passageRows(kind,passages,find,sourceWords){
     return passages.flatMap((passage,p)=>{
+      // The same words with their trop (only when the passage has them). It is for showing: every word is looked up without it.
+      const sung=passage.trop?sourceWords(passage.trop):[];
       const all=sourceWords(passage.text).map((text,at)=>({word:words(text)[0],at})).filter(w=>w.word);
       const part=passage.part?[Math.min(...passage.part),Math.max(...passage.part)]:null,list=all.map(w=>w.word);
-      return rows(kind,list,find,passage.place||null).map((r,i)=>({...r,at:all[i].at,p,mark:passage.mark||'',...(r.label?{}:{why:why(kind,r.word,find,passage.place||null)})}))
+      return rows(kind,list,find,passage.place||null).map((r,i)=>({...r,at:all[i].at,p,mark:passage.mark||'',...(sung[all[i].at]?{trop:sung[all[i].at].replace(/:+$/,'')}:{}),...(r.label?{}:{why:why(kind,r.word,find,passage.place||null)})}))
         .filter(r=>!part||(r.at>=part[0]&&r.at<=part[1]));
     });
   }
@@ -171,7 +173,7 @@
     const build=(ps,own,span)=>{
       if(ps.length>(limits.passages||12))return null;
       const made=api.make(kind,own,limits,rand);if(made.error)return null;
-      made.activity.source=ps.map(p=>{const part=span||passages[p].part;return{mark:ps.length>1?passages[p].mark||'':'',text:passages[p].text,...(part?{part:[Math.min(...part),Math.max(...part)]}:{})}});
+      made.activity.source=ps.map(p=>{const part=span||passages[p].part;return{mark:ps.length>1?passages[p].mark||'':'',text:passages[p].text,...(passages[p].trop?{trop:passages[p].trop}:{}),...(part?{part:[Math.min(...part),Math.max(...part)]}:{})}});
       return fits(made.activity)?made:null;
     };
     let open=null;
@@ -205,7 +207,7 @@
   // rows -> {activity, answers} or {error}. Each box takes one tile, so a shoresh that is in the posuk twice has two boxes.
   // answers[box id] = every tile that is right there: the same word again, or another word with the same label.
   function make(kind,list,limits,rand=Math.random){
-    const use=list.map(r=>({word:String(r.word||'').trim(),label:String(r.label||'').replace(/\s+/g,' ').trim(),mark:r.mark||''})).filter(r=>r.word&&r.label);
+    const use=list.map(r=>({word:String(r.word||'').trim(),label:String(r.label||'').replace(/\s+/g,' ').trim(),mark:r.mark||'',trop:r.trop||''})).filter(r=>r.word&&r.label);
     if(use.length<2)return{error:'At least two words are needed.'};
     if(use.length>limits.tiles)return{error:'That is '+use.length+' words. Please use up to '+limits.tiles+' at a time.'};
     const long=use.find(r=>r.word.length>limits.tileText);
@@ -217,7 +219,7 @@
     for(let i=0;i<12;i++){order=mix(order,rand);if(!inPlace(order))break}
     if(inPlace(order))order.push(order.shift());
     const label=r=>r.label.slice(0,limits.label);
-    const tiles=order.map((n,i)=>({id:'t'+(i+1),text:use[n].word+(use[n].apart?' ('+use[n].mark+')':'')}));
+    const tiles=order.map((n,i)=>{const {word,trop,apart,mark}=use[n],end=apart?' ('+mark+')':'';return{id:'t'+(i+1),text:word+end,...(trop?{trop:trop+end}:{})}});
     const boxes=use.map((r,i)=>({id:'b'+(i+1),label:label(r)})),answers={};
     use.forEach((r,i)=>{
       answers['b'+(i+1)]=order.map((n,at)=>({row:use[n],id:'t'+(at+1)}))

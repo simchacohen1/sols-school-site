@@ -10,6 +10,8 @@
 //              and maybe style:{font,size:'large',color,bold}: how the words on the tiles look, the same on every student's board
 //              and maybe source:[{mark:'ג',text:'…',part:[4,9]}]: the whole pesukim the words are from, written out above the tiles
 //              (part = the first and last word this board is about; the other words are lighter, never left out)
+//              and maybe trop on a tile and on a source: the very same words with their trop. Only for showing, and only when the
+//              style says trop:true (tropColor = the color of the trop alone; left out = the color of the words)
 //   state    = [{id:'t1', x, y, box:'b1' | ''}]   (drawing order: the last one is on top)
 // The text of a tile is never part of the state, so a student can only move tiles, never change the words.
 (function(root,factory){
@@ -31,7 +33,17 @@
     if(raw.size==='large')out.size='large';
     if(raw.color!==STYLE.colors[0][0]&&STYLE.colors.some(c=>c[0]===raw.color))out.color=raw.color;
     if(raw.bold===true)out.bold=true;
+    if(raw.trop===true){out.trop=true;if(STYLE.colors.some(c=>c[0]===raw.tropColor))out.tropColor=raw.tropColor}
     return Object.keys(out).length?out:null;
+  }
+  // The font of words with trop: Noto Serif Hebrew, which has a place for every trop mark (annotation-toolbar.js names the files).
+  // The colored ones are the same font with only the trop in that color, so the words are drawn once and nothing can shift.
+  const TROP_FONTS={'#1f2937':'FTT Trop Black','#1d4ed8':'FTT Trop Blue','#7b1fa2':'FTT Trop Purple','#795548':'FTT Trop Brown'};
+  const tropFamily=style=>'"'+(TROP_FONTS[style?.tropColor]||'FTT Trop')+'",'+FONT;
+  // Loads that font. Resolves false when it could not be loaded.
+  async function loadTrop(style){
+    if(typeof document==='undefined'||!document.fonts)return false;
+    try{return(await document.fonts.load('20px "'+(TROP_FONTS[style?.tropColor]||'FTT Trop')+'"',String.fromCharCode(0x5d0,0x596))).length>0}catch(_){return false}
   }
   // Character classes are built from code numbers so no invisible character ever sits in this file.
   const cls=(flags,...r)=>new RegExp('['+r.map(([a,b])=>String.fromCharCode(a)+'-'+String.fromCharCode(b)).join('')+']',flags);
@@ -40,8 +52,14 @@
   const MAQAF=String.fromCharCode(0x5be),WORD=new RegExp('[^\\s'+MAQAF+']+'+MAQAF+'?|'+MAQAF,'g');
   // Control and direction-changing characters never belong in a tile (they could hide or flip the words).
   const UNSAFE=cls('g',[0,0x1f],[0x7f,0x9f],[0x200b,0x200f],[0x2028,0x202e],[0x2066,0x2069],[0xfeff,0xfeff]);
+  const TROP=cls('g',[0x591,0x5af],[0x5bd,0x5bd],[0x5c0,0x5c0]);
   const ID=/^[tb][0-9]{1,3}$/;
   const clean=(text,max)=>String(text==null?'':text).replace(UNSAFE,'').replace(/\s+/g,' ').trim().slice(0,max);
+  // Words with trop are taken only when they are the same words: without the trop, letter for letter the plain text.
+  function cleanTrop(raw,text,max){
+    if(typeof raw!=='string'||raw.length>max*2)return'';
+    const value=clean(raw,max*2);return value&&value.replace(TROP,'')===text.replace(TROP,'')?value:'';
+  }
   const round=n=>Math.round(n*1e4)/1e4;
   const unit=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=1;
 
@@ -75,12 +93,13 @@
   // Anything that comes from the network or a saved file is checked here before it is used.
   function cleanActivity(raw){
     if(!raw||raw.kind!=='tiles'||!Array.isArray(raw.tiles)||!raw.tiles.length||raw.tiles.length>LIMITS.tiles)return null;
-    const tiles=[],seen=new Set();
+    const style=cleanStyle(raw.style),tiles=[],seen=new Set();
     for(const item of raw.tiles){
       if(!item||typeof item.id!=='string'||!ID.test(item.id)||item.id[0]!=='t'||seen.has(item.id))return null;
       const text=clean(item.text,LIMITS.tileText);
       if(!text)return null;
-      seen.add(item.id);tiles.push({id:item.id,text});
+      const trop=style?.trop&&cleanTrop(item.trop,text,LIMITS.tileText);
+      seen.add(item.id);tiles.push({id:item.id,text,...(trop?{trop}:{})});
     }
     const rawBoxes=Array.isArray(raw.boxes)?raw.boxes:[];
     if(rawBoxes.length>LIMITS.boxes)return null;
@@ -89,19 +108,20 @@
       if(!item||typeof item.id!=='string'||!ID.test(item.id)||item.id[0]!=='b'||seenBox.has(item.id))return null;
       seenBox.add(item.id);boxes.push({id:item.id,label:clean(item.label,LIMITS.label)});
     }
-    const style=cleanStyle(raw.style),source=cleanSource(raw.source);
+    const source=cleanSource(raw.source,!!style?.trop);
     return{kind:'tiles',tiles,boxes,instruction:clean(raw.instruction,LIMITS.instruction),...(source?{source}:{}),...(style?{style}:{})};
   }
   // The pesukim above the tiles. Words are never cut: too much text is no text at all, not half a pasuk.
   const sourceWords=text=>String(text||'').match(WORD)||[];
-  function cleanSource(raw){
+  function cleanSource(raw,sung){
     if(!Array.isArray(raw)||!raw.length||raw.length>LIMITS.passages)return null;
     const out=[];
     for(const item of raw){
       const text=clean(item?.text,LIMITS.passage+1),n=sourceWords(text).length;
       if(!n||text.length>LIMITS.passage)return null;
       const p=item.part,part=Array.isArray(p)&&p.length===2&&p.every(Number.isInteger)&&p[0]>=0&&p[0]<=p[1]&&p[1]<n&&(p[0]>0||p[1]<n-1)?[p[0],p[1]]:null;
-      out.push({mark:clean(item.mark,8),text,...(part?{part}:{})});
+      const trop=sung&&cleanTrop(item.trop,text,LIMITS.passage);
+      out.push({mark:clean(item.mark,8),text,...(trop&&sourceWords(trop).length===n?{trop}:{}),...(part?{part}:{})});
     }
     return out;
   }
@@ -131,7 +151,8 @@
     const lines=[],space=.3*font;
     for(const item of source){
       let line=[],wide=0;
-      const all=sourceWords(item.text).map((text,i)=>({text,on:!item.part||(i>=item.part[0]&&i<=item.part[1]),part:!!item.part,tight:text.endsWith(MAQAF)}));
+      const sung=item.trop?sourceWords(item.trop):[];
+      const all=sourceWords(item.text).map((text,i)=>({text,...(sung[i]?{trop:sung[i]}:{}),on:!item.part||(i>=item.part[0]&&i<=item.part[1]),part:!!item.part,tight:text.endsWith(MAQAF)}));
       if(item.mark)all.unshift({text:item.mark+'.',mark:true,on:true});
       const width=w=>letterCount(w.text)*.56*font+(w.tight?0:space);
       // Words tied with a maqaf stay on one line.
@@ -280,7 +301,12 @@
 
   // ---------- Size, hit test, snapping ----------
   let measurer=null;
-  const fontCss=(px,style)=>(style?.bold?'700 ':'400 ')+px+'px '+(STYLE.fonts[style?.font]||FONT);
+  const fontCss=(px,style)=>(style?.bold?'700 ':'400 ')+px+'px '+(style?.sung?tropFamily(style):STYLE.fonts[style?.font]||FONT);
+  // What is drawn for a word (a tile, or a word of the pesukim), and in which look: with its trop when the board shows trop and the
+  // word has it, otherwise exactly as always.
+  const sungOf=(activity,word)=>activity.style?.trop&&word.trop||'';
+  const drawnOf=(activity,word)=>sungOf(activity,word)||word.text;
+  const lookOf=(activity,word)=>sungOf(activity,word)?{...activity.style,sung:true}:activity.style;
   function measure(text,fontPx,ctx,style){
     let c=ctx;
     if(!c&&typeof document!=='undefined'){measurer=measurer||document.createElement('canvas').getContext('2d');c=measurer}
@@ -288,8 +314,9 @@
     c.font=fontCss(fontPx,style);return c.measureText(text).width;
   }
   // The size of one tile in pixels on a board w wide.
-  function tileSize(activity,text,w,ctx){
-    const font=fontOf(activity)*w,width=measure(text,font,ctx,activity.style);
+  function tileSize(activity,tile,w,ctx){
+    const word=typeof tile==='string'?{text:tile}:tile,text=word.text;
+    const font=fontOf(activity)*w,width=measure(drawnOf(activity,word),font,ctx,lookOf(activity,word));
     const textWidth=width==null?tileWide(text,fontOf(activity))*w-font*1.1:width;
     return{w:Math.max(font*1.7,textWidth+font*1.1),h:font*1.9,font};
   }
@@ -299,7 +326,7 @@
     const lookup=new Map(activity.tiles.map(t=>[t.id,t]));
     for(let i=state.length-1;i>=0;i--){
       const t=state[i],info=lookup.get(t.id);if(!info)continue;
-      const s=tileSize(activity,info.text,w,ctx);
+      const s=tileSize(activity,info,w,ctx);
       if(Math.abs(p.x*w-t.x*w)<=s.w/2&&Math.abs(p.y*h-t.y*h)<=s.h/2)return t;
     }
     return null;
@@ -343,7 +370,8 @@
     ctx.textAlign='right';ctx.direction='rtl';
     plan.lines.forEach((line,row)=>{
       let px=plan.text*w;const y=(TEXT_TOP+(row+.5)*plan.text*LINE)*h,style={font:activity.style?.font,bold:false};
-      const wide=()=>{ctx.font=fontCss(px,style);const space=ctx.measureText(' ').width;return line.map((x,i)=>({x,w:ctx.measureText(x.text).width,gap:x.tight||i===line.length-1?0:space}))};
+      const pen=x=>{ctx.font=fontCss(px,sungOf(activity,x)?{...lookOf(activity,x),bold:false}:style)},say=x=>drawnOf(activity,x);
+      const wide=()=>{pen({});const space=ctx.measureText(' ').width;return line.map((x,i)=>({x,w:(pen(x),ctx.measureText(say(x)).width),gap:x.tight||i===line.length-1?0:space}))};
       let list=wide();const total=list.reduce((sum,b)=>sum+b.w+b.gap,0);
       // A font that is wider than usual: this line a little smaller, so no word is ever cut off.
       if(total>TEXT_ROOM*w){px*=TEXT_ROOM*w/total;list=wide()}
@@ -351,7 +379,7 @@
       list.forEach(({x,w:own,gap},i)=>{
         const lit=x.part&&x.on,join=lit&&line[i+1]?.on?gap:0;
         if(lit){ctx.fillStyle='#fef3c7';ctx.fillRect(at-own-join,y-px*.72,own+join,px*1.44);ctx.fillStyle='#d97706';ctx.fillRect(at-own-join,y+px*.66,own+join,Math.max(1.5,px*.07))}
-        ctx.fillStyle=x.mark?'#1d4ed8':x.on?'#1f2937':'#64748b';ctx.fillText(x.text,at,y);at-=own+gap;
+        ctx.fillStyle=x.mark?'#1d4ed8':x.on?'#1f2937':'#64748b';pen(x);ctx.fillText(say(x),at,y);at-=own+gap;
       });
     });
     ctx.textAlign='center';
@@ -391,13 +419,13 @@
     const lookup=new Map(activity.tiles.map(t=>[t.id,t]));
     for(const tile of state||[]){
       const info=lookup.get(tile.id);if(!info)continue;
-      const s=tileSize(activity,info.text,w,ctx),x=tile.x*w-s.w/2,y=tile.y*h-s.h/2;
+      const s=tileSize(activity,info,w,ctx),x=tile.x*w-s.w/2,y=tile.y*h-s.h/2;
       ctx.save();ctx.shadowColor='rgba(15,23,42,.28)';ctx.shadowBlur=s.font*.22;ctx.shadowOffsetY=s.font*.07;
       roundRect(ctx,x,y,s.w,s.h,s.font*.28);ctx.fillStyle='#ffffff';ctx.fill();ctx.restore();
       roundRect(ctx,x,y,s.w,s.h,s.font*.28);const checked=tile.box&&marks&&typeof marks[tile.box]==='boolean'?marks[tile.box]:null;
       ctx.lineWidth=checked===null?2:4;ctx.strokeStyle=checked===false?'#dc2626':checked?'#15803d':tile.box?'#10b981':'#2563eb';ctx.stroke();
-      ctx.fillStyle=activity.style?.color||STYLE.colors[0][0];ctx.font=fontCss(s.font,activity.style);
-      ctx.direction=HEBREW.test(info.text)?'rtl':'ltr';ctx.fillText(info.text,tile.x*w,tile.y*h+s.font*.04,s.w);
+      ctx.fillStyle=activity.style?.color||STYLE.colors[0][0];ctx.font=fontCss(s.font,lookOf(activity,info));
+      ctx.direction=HEBREW.test(info.text)?'rtl':'ltr';ctx.fillText(drawnOf(activity,info),tile.x*w,tile.y*h+s.font*.04,s.w);
       if(checked!==null){
         // On the top edge of its own tile, at the left (Hebrew words start at the right).
         const r=s.font*.34,cx=x+r*.35,cy=y+r*.1;
@@ -470,5 +498,5 @@
     };
   }
 
-  return{LIMITS,FONT,STYLE,fitsBoard,planOf,sourceWords,cleanStyle,growOf,parse,cleanActivity,defaultState,labelRoom,cleanState,cleanTile,move,isFull,cleanResult,unmark,boxLayout,tileSize,tileAt,boxFor,drop,labelLines,paint,loadFont,dragger,estimateWidth,letterCount};
+  return{LIMITS,FONT,STYLE,fitsBoard,planOf,sourceWords,cleanStyle,cleanTrop,tropFamily,loadTrop,growOf,parse,cleanActivity,defaultState,labelRoom,cleanState,cleanTile,move,isFull,cleanResult,unmark,boxLayout,tileSize,tileAt,boxFor,drop,labelLines,paint,loadFont,dragger,estimateWidth,letterCount};
 });

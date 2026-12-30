@@ -12,6 +12,8 @@
   if(!Tiles||!C)return;
   const WIDTH=1280,HEIGHT=720,STORE='classPointer_live_tiles_v1',KEEP=60,known=new Map();
   try{for(const [ref,s] of JSON.parse(sessionStorage.getItem(STORE)||'[]')){const act=Tiles.cleanActivity(s.act);if(act)known.set(ref,{act,tiles:Tiles.cleanState(act,s.tiles),result:Tiles.cleanResult(act,s.result),answers:s.answers||null})}}catch(_){}
+  // The words are drawn as a picture, so the font of words with trop is fetched before the first one is moved.
+  for(const s of known.values())if(s.act.style?.trop)void Tiles.loadTrop(s.act.style);
   let saving=0;
   function remember(){
     clearTimeout(saving);

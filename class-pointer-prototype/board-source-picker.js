@@ -19,9 +19,10 @@
   // the Hebrew fonts uses, so a line never runs off a student's board.
   function measure(line,look,safe){
     pen=pen||document.createElement('canvas').getContext('2d');
-    const font=look?.font||S.FONT,weight=look?.bold?'bold ':'normal ',stack=window.ClassPointerCore?.fontStack?.(font)||'"David","David CLM","Times New Roman",serif';
+    const font=look?.trop?S.tropFont(look):look?.font||S.FONT,weight=look?.bold?'bold ':'normal ',stack=window.ClassPointerCore?.fontStack?.(font)||'"David","David CLM","Times New Roman",serif';
     const wide=family=>{pen.font=weight+'100px '+family;return pen.measureText(line).width/100};
-    return safe?Math.max(wide(stack),wide(font==='miriam'||font==='sans'?'Arial, sans-serif':'"Times New Roman", serif')):wide(stack);
+    // The font of words with trop comes with the page, so it is the same everywhere.
+    return safe&&!font.startsWith('trop')?Math.max(wide(stack),wide(font==='miriam'||font==='sans'?'Arial, sans-serif':'"Times New Roman", serif')):wide(stack);
   }
 
   // Small line drawings for the window (decoration only, never read out).
@@ -63,7 +64,23 @@
     side.setAttribute('aria-label','Live preview');main.append(body,side);o.root.append(track,main,foot);o.head.append(shelfBtn);
     const remember=()=>{try{localStorage.setItem(STORE,JSON.stringify({kind:st.kind,book:st.book?.id||'',perek:st.perek}))}catch(_){}};
     const recall=()=>{try{return JSON.parse(localStorage.getItem(STORE)||'{}')||{}}catch(_){return{}}};
-    const pick=()=>({kind:st.kind,book:st.book.id,bookHebrew:st.book.hebrew,perek:st.perek,nums:st.nums,texts:st.texts,part:st.nums.length===1?st.part:null});
+    const pick=()=>({kind:st.kind,book:st.book.id,bookHebrew:st.book.hebrew,perek:st.perek,nums:st.nums,texts:st.texts,trops:trops(),part:st.nums.length===1?st.part:null});
+    // The words of this perek with their trop, fetched only when they are asked for. A pasuk is used only when it is word for word the
+    // plain text. Resolves '' or why there is no trop to show.
+    let sung=null;const NO_TROP='There is no trop to show for these words.';
+    const tropKey=()=>st.kind==='pasuk'&&st.book&&st.perek?st.book.id+' '+st.perek:'',trops=()=>sung&&sung.key===tropKey()?sung.texts:{};
+    const showsTrop=()=>st.style.trop===true&&st.nums.some(n=>trops()[n]);
+    async function loadTrop(){
+      const key=tropKey(),book=st.book,perek=st.perek;if(!key)return NO_TROP;
+      if(sung?.key!==key){
+        const parts=await o.parts(),list=await parts.text.loadPerekTrop(book.id,perek,{sefariaName:book.sefaria}),texts={};
+        list.forEach((t,i)=>{if(t&&parts.text.dropTrop(t)===parts.text.dropTrop(st.texts[i+1]))texts[i+1]=t});
+        if(tropKey()!==key)return NO_TROP;
+        sung={key,texts};
+      }
+      if(at())tell();
+      return st.nums.some(n=>trops()[n])?'':NO_TROP;
+    }
     const one=()=>st.kind==='mishnah'?'mishnah':'pasuk',many=()=>st.kind==='mishnah'?'mishnayos':'pesukim';
     const counted=()=>st.nums.length+' '+(st.nums.length===1?one():many());
     const clearPick=()=>{st.nums=[];st.from=0;st.ranging=false;st.part=null;st.partFrom=-1};
@@ -72,18 +89,19 @@
     let made=0;const marksOf=page=>S.boardMarks(page,{width:measure,hebNum,id:()=>'t'+Date.now().toString(36)+'-'+(++made).toString(36)});
     const pagesOf=board=>S.pagesOf(board,{width:measure,aspect:16/9})||[];
     const pagesNote=board=>{const n=pagesOf(board).length;return n>1?'In this size the words go on to '+n+' boards.':''};
-    const LATER='Words you show as text can still be changed on the board, with its own tools.',CHECKS='Red and green are left for wrong and right.';
+    const LATER='Words you show as text can still be changed on the board, with its own tools.',CHECKS='Red and green are left for wrong and right.',TROP='Trop uses Noto Serif Hebrew to keep nekudos aligned. Red and green are reserved for answer feedback.';
     // The look of what is picked now, or of one board on the list.
     function styleNow(){
-      const boards=current(),sample=st.kind==='pasuk'?o.chooser.sample():null;if(!boards.length)return;
-      o.style({style:st.style,text:true,tiles:!!sample,items:style=>[{marks:marksOf(pagesOf(dressed(boards[0],style))[0])},...(sample?[{made:o.styledMade(sample,style)}]:[])],
-        note:style=>[pagesNote(dressed(boards[0],style)),sample&&/large/.test(style.size||'')?'On tiles, Large is as large as the boxes have room for.':'',sample&&CHECKS,LATER].filter(Boolean).join(' '),
+      let boards=current(),sample=st.kind==='pasuk'?o.chooser.sample():null;if(!boards.length)return;
+      const trop=st.kind==='pasuk'?async()=>{const why=await loadTrop();boards=current();sample=sample&&o.chooser.sample();return why}:null;
+      o.style({style:st.style,trop,text:true,tiles:!!sample,items:style=>[{marks:marksOf(pagesOf(dressed(boards[0],style))[0])},...(sample?[{made:o.styledMade(sample,style)}]:[])],
+        note:style=>[pagesNote(dressed(boards[0],style)),sample&&/large/.test(style.size||'')?'On tiles, Large is as large as the boxes have room for.':'',...(style.trop?[TROP]:[sample&&CHECKS,LATER])].filter(Boolean).join(' '),
         done:style=>{st.style=style;draw()}});
     }
     function styleOne(i){
-      const b=st.list[i],tiles=!!b.made;
-      o.style({style:tiles?b.made.activity.style:b.style,text:!tiles,tiles,title:b.title,items:style=>[tiles?{made:o.styledMade(b.made,style)}:{marks:marksOf(pagesOf(dressed(b,style))[0])}],
-        note:style=>[tiles?(style.size?'Large is as large as the boxes have room for. ':'')+CHECKS:pagesNote(dressed(b,style)),!tiles&&LATER].filter(Boolean).join(' '),
+      const b=st.list[i],tiles=!!b.made,has=tiles?b.made.activity.source?.some(s=>s.trop):b.items.some(x=>x.trop);
+      o.style({trop:has?async()=>'':null,style:tiles?b.made.activity.style:b.style,text:!tiles,tiles,title:b.title,items:style=>[tiles?{made:o.styledMade(b.made,style)}:{marks:marksOf(pagesOf(dressed(b,style))[0])}],
+        note:style=>[tiles?style.size&&'Large is as large as the boxes have room for.':pagesNote(dressed(b,style)),...(style.trop?[TROP]:[tiles&&CHECKS,!tiles&&LATER])].filter(Boolean).join(' '),
         done:style=>{st.list[i]=tiles?{...b,made:o.styledMade(b.made,style)}:dressed(b,style);draw()}});
     }
 
@@ -184,7 +202,8 @@
         },mine);
         if(!texts||mine!==turn)return;
         texts.forEach((t,i)=>{st.texts[i+1]=t});st.total=texts.length;remember();body.querySelector('.ht-field bdi').textContent=placeName();
-        
+        // Another perek while trop is on: its trop too. Without it the words show as always.
+        if(st.style.trop){try{await loadTrop()}catch(_){}if(mine!==turn)return}
       }
       const name=st.kind==='mishnah'?'Mishnah':'Posuk',hebrew=st.kind==='mishnah'?'משנה ':'פסוק ';
       box.replaceChildren(grid('nums',name,Array.from({length:st.total},(_,i)=>{
@@ -219,7 +238,7 @@
     // The boards that would be made now, in order: [{label, passages:[{mark,text,part}], activity}] (activity: null for Show Text).
     function boardsNow(){
       const nums=st.nums,name=list=>(list.length===1?(st.kind==='mishnah'?'Mishnah ':'Pasuk '):(st.kind==='mishnah'?'Mishnayos ':'Pesukim '))+S.runs(list).map(([a,b])=>hebNum(a)+(b>a?'–'+hebNum(b):'')).join(', ');
-      const words=list=>list.map(n=>({mark:list.length>1?hebNum(n):'',text:st.texts[n],part:nums.length===1?st.part:null}));
+      const words=list=>list.map(n=>({mark:list.length>1?hebNum(n):'',text:st.texts[n],trop:trops()[n],part:nums.length===1?st.part:null}));
       if(at()&&st.act!=='text'){
         const got=o.chooser.info(st.act);
         if(got.list.length)return got.list.map(b=>({label:name(b.passages.map(p=>nums[p]))+(b.piece?' ('+b.piece[0]+'/'+b.piece[1]+')':''),passages:b.activity.source||words(b.passages.map(p=>nums[p])),activity:b.activity}));
@@ -272,9 +291,9 @@
     const shownText=text=>String(text||'').replace(/\u05c3/g,':');
     // With one pasuk the words are buttons: tap the first and the last word to use only a phrase.
     function words(b){
-      const text=el('div','boards-src-text'),look=at()&&st.act==='text'?st.style:{};text.lang='he';text.dir='rtl';text.tabIndex=0;text.setAttribute('role','group');text.setAttribute('aria-label','The words');dress(text,look);
+      const text=el('div','boards-src-text'),sings=!!at()&&showsTrop(),look={...(at()&&st.act==='text'?st.style:{trop:st.style.trop,tropColor:st.style.tropColor}),...(sings?{}:{trop:false})},say=p=>shownText(sings&&p.trop||p.text);text.lang='he';text.dir='rtl';text.tabIndex=0;text.setAttribute('role','group');text.setAttribute('aria-label','The words');dress(text,look);
       if(st.nums.length===1&&st.view!=='destination'){
-        const list=S.words(shownText(st.texts[st.nums[0]])),ends=st.part?[Math.min(...st.part),Math.max(...st.part)]:[0,list.length-1];text.tabIndex=-1;
+        const list=S.words(say({text:st.texts[st.nums[0]],trop:trops()[st.nums[0]]})),ends=st.part?[Math.min(...st.part),Math.max(...st.part)]:[0,list.length-1];text.tabIndex=-1;
         list.forEach((w,i)=>{
           const x=button(w,'Tap the first and the last word of a phrase to use only that part',()=>{
             if(st.partFrom<0){st.partFrom=i;st.part=[i,i]}else{st.part=[st.partFrom,i];st.partFrom=-1}
@@ -288,14 +307,14 @@
       }
       for(const p of b.passages){
         const line=el('p');if(p.mark)line.append(el('b',null,p.mark+' '));
-        if(!p.part)line.append(shownText(p.text));
-        else{const [from,to]=[Math.min(...p.part),Math.max(...p.part)],list=S.words(shownText(p.text));list.forEach((w,i)=>{const x=el(i>=from&&i<=to?'mark':'span',null,w);line.append(x,w.endsWith('\u05be')?'':' ')})}
+        if(!p.part)line.append(say(p));
+        else{const [from,to]=[Math.min(...p.part),Math.max(...p.part)],list=S.words(say(p));list.forEach((w,i)=>{const x=el(i>=from&&i<=to?'mark':'span',null,w);line.append(x,w.endsWith('\u05be')?'':' ')})}
         text.append(line);
       }
       return text;
     }
     function dress(node,look){
-      const stack=look?.font&&window.ClassPointerCore?.fontStack?.(look.font);if(stack)node.style.fontFamily=stack;
+      const font=look?.trop?S.tropFont(look):look?.font,stack=font&&window.ClassPointerCore?.fontStack?.(font);if(stack)node.style.fontFamily=stack;
       if(look?.color)node.style.color=look.color;if(look?.bold)node.style.fontWeight='700';
     }
     function tiles(b){
@@ -307,7 +326,7 @@
       if(!b.activity){grid.append(el('p','ht-empty',info.waiting?info.text:'At least two words are needed. Fill in more with Check words, or pick another '+one()+'.'));return[row,grid]}
       const n=b.activity.tiles.length;grid.dataset.cols=n<=4?4:n<=10?5:n<=12?6:7;
       const heb=el('ul','ht-row he'),eng=el('ul','ht-row '+st.act);heb.setAttribute('aria-label','Words');eng.setAttribute('aria-label','Boxes');
-      for(const t of b.activity.tiles){const x=el('li',null,t.text);x.lang='he';x.dir='rtl';dress(x,b.activity.style);heb.append(x)}
+      for(const t of b.activity.tiles){const x=el('li',null,b.activity.style?.trop&&t.trop||t.text);x.lang='he';x.dir='rtl';dress(x,b.activity.style);heb.append(x)}
       for(const t of b.activity.boxes){const x=el('li',null,t.label);x.dir='auto';eng.append(x)}
       grid.append(heb,eng);return[row,grid];
     }
@@ -353,7 +372,10 @@
       footer({mine:'Open My Whiteboard',students:'Send to Students'+(open?'':'…'),list:'Add to Board List'}[st.dest],finish,['Back',()=>go('activity')]);
     }
     async function finish(){
-      if(st.dest==='list'){if(st.act==='text')add(current());else void run('add');return}
+      if(st.dest==='list'){
+        // The trop goes with a board on the list, so its 🎨 Style can show it later. Without the internet the board is added without it.
+        if(st.kind==='pasuk'){if(sending)return;sending=true;try{await Promise.race([loadTrop(),new Promise(done=>setTimeout(done,3000))])}catch(_){}finally{sending=false}}
+        if(st.act==='text')add(current());else void run('add');return}
       if(st.act==='text')await send(st.dest==='mine'?o.toTeacher:o.toStudents,current());else await run(st.dest==='mine'?'live':'send');
     }
     // An activity, made and handed on by the chooser. Says why when nothing came of it.

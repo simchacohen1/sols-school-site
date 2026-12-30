@@ -707,6 +707,8 @@
     // Font (David and Frank Ruehl for Hebrew, and others). Like bold, it applies to the whole text mark.
     fontSelect=el('select',null,'pdf-font-select');fontSelect.setAttribute('aria-label','Font');fontSelect.title='Font for the words';
     for(const [key,[label]] of Object.entries(C.FONTS)){const option=document.createElement('option');option.value=key;option.textContent=label;option.style.fontFamily=C.fontStack(key);fontSelect.append(option)}
+    // The name of the font of words with trop is shown when such words are picked. It is not offered for other words.
+    for(const [key,[label]] of Object.entries(C.TROP_FONTS||{})){const option=document.createElement('option');option.value=key;option.textContent=label;option.hidden=true;fontSelect.append(option)}
     fontSelect.addEventListener('change',()=>{setTextFont(fontSelect.value);focusEditor()});
     for(const type of ['pointerdown','mousedown','keydown','keyup','click'])fontSelect.addEventListener(type,event=>{if(type==='keydown'||type==='keyup'||type==='click')event.stopPropagation()});
     // Left / Center / Right for the text box.

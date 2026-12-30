@@ -39,6 +39,7 @@
    grow and shrink with the page like the page's own words. */
 (function(){
   if(window.FTTAnnotate)return;
+  const ownSrc=document.currentScript?.src||'';
   const PALETTE=[['#1f2937','Black'],['#c62828','Red'],['#1d4ed8','Blue'],['#2e7d32','Green'],['#ef6c00','Orange'],['#7b1fa2','Purple'],['#fff176','Yellow'],['#ffffff','White']];
   const SIZE_SETS={pen:[.003,.006,.012],highlight:[.012,.02,.03],shape:[.003,.006,.012],text:[.02,.03,.045]};
   // The teacher's Text tool: Small, Medium and Large, as letter heights in pixels at normal zoom. Medium is the size of a worksheet's own
@@ -120,8 +121,15 @@
     mono:['Typewriter','"Courier New", "Miriam Fixed", monospace'],
     comic:['Handwriting','"Comic Sans MS", "Chalkboard SE", "Comic Neue", cursive']
   };
+  // Words that show their trop. These are not in the font list: only words that came with trop have them. The fonts are Noto Serif
+  // Hebrew (fonts/OFL-NotoSerifHebrew.txt); in a colored one only the trop has that color. The page is told where they are, and the
+  // browser downloads one only when words on the page need it.
+  const TROP_FONTS={trop:['With trop','FTT Trop','Regular'],tropblack:['With trop · black','FTT Trop Black','TropBlack'],tropblue:['With trop · blue','FTT Trop Blue','TropBlue'],troppurple:['With trop · purple','FTT Trop Purple','TropPurple'],tropbrown:['With trop · brown','FTT Trop Brown','TropBrown']};
+  const known=(list,key)=>Object.prototype.hasOwnProperty.call(list,key);
+  const isTextFont=key=>known(TEXT_FONTS,key)||known(TROP_FONTS,key);
+  const familyOf=key=>known(TROP_FONTS,key)?'"'+TROP_FONTS[key][1]+'", "David Libre", "David", "Times New Roman", serif':(known(TEXT_FONTS,key)?TEXT_FONTS[key]:TEXT_FONTS.sans)[1];
   // plain: words a page made (a pasuk) in the regular weight, where nekudos are clearest. Bold on the strip still makes them bold.
-  const textFontCss=(mark,px)=>(mark&&mark.bold===true?'bold ':mark&&mark.plain===true?'400 ':'600 ')+px+'px '+(TEXT_FONTS[mark&&mark.font]||TEXT_FONTS.sans)[1];
+  const textFontCss=(mark,px)=>(mark&&mark.bold===true?'bold ':mark&&mark.plain===true?'400 ':'600 ')+px+'px '+familyOf(mark&&mark.font);
   // The letter height of a text mark on a surface w pixels wide.
   const wordsPx=(s,w)=>Number.isFinite(s.px)?s.px:Math.max(9,s.size*w);
   // at(p) turns a 0..1 point into canvas pixels; w is the surface width in pixels.
@@ -165,6 +173,9 @@
     ctx.restore();
   }
   const measurer=document.createElement('canvas').getContext('2d');
+  if(ownSrc&&typeof FontFace!=='undefined'&&document.fonts)for(const [,family,file] of Object.values(TROP_FONTS)){
+    try{document.fonts.add(new FontFace(family,'url('+new URL('fonts/NotoSerifHebrew-'+file+'.ttf',ownSrc).href+')',{weight:'400'}))}catch(_){}
+  }
   // Box around a mark, in pixels of a surface w×h.
   function boxOf(s,w,h){
     const pts=s.points.map(p=>[p.x*w,p.y*h]);
@@ -1203,11 +1214,11 @@
     finishEditor(true);
     const r=s.rect();if(!r)return;
     const format=!!s.textFormat,size=item?item.size:(format&&textFmt.size)||currentSize(s),color=item?item.color:st.color,at=item?item.points[0]:{x:p.x,y:p.y};
-    const bold=format&&(item?item.bold===true:textFmt.bold),font=format?(item?(TEXT_FONTS[item.font]?item.font:'sans'):textFmt.font):'sans';
+    const bold=format&&(item?item.bold===true:textFmt.bold),font=format?(item?(isTextFont(item.font)?item.font:'sans'):textFmt.font):'sans';
     const ta=document.createElement('textarea');ta.className='fa-editor';ta.maxLength=MAX_TEXT;ta.rows=1;ta.dir='auto';
     ta.setAttribute('aria-label','Type your text. Press Enter to finish, Shift+Enter for a new line.');
     const px=s.pagePixels?(item?wordsPx(item,r.width):textPx()*wordsZoom(s,at)):null,fs=px||Math.max(9,size*r.width);
-    Object.assign(ta.style,{left:(r.left+at.x*r.width-6)+'px',top:(r.top+at.y*r.height-4)+'px',fontSize:fs+'px',color,maxWidth:Math.max(140,r.left+r.width-(r.left+at.x*r.width))+'px',fontWeight:bold?'700':'600',fontFamily:(TEXT_FONTS[font]||TEXT_FONTS.sans)[1]});
+    Object.assign(ta.style,{left:(r.left+at.x*r.width-6)+'px',top:(r.top+at.y*r.height-4)+'px',fontSize:fs+'px',color,maxWidth:Math.max(140,r.left+r.width-(r.left+at.x*r.width))+'px',fontWeight:bold?'700':'600',fontFamily:familyOf(font)});
     ta.value=item?item.text:'';
     const align=s.arrange?(item?item.align||'left':textAlign):'left';ta.style.textAlign=align;
     const grow=()=>{ta.style.height='auto';ta.style.height=ta.scrollHeight+'px';ta.style.width='auto';ta.style.width=Math.max(120,Math.min(ta.scrollWidth+8,r.width))+'px'};
@@ -1263,6 +1274,7 @@
     tb.bold=button('B','Bold',()=>formatText({bold:!(textTarget()||{}).bold}),'fa-tb-bold');tb.bold.setAttribute('aria-pressed','false');
     tb.font=document.createElement('select');tb.font.className='fa-tb-font';tb.font.setAttribute('aria-label','Font');tb.font.title='Font for the words';
     for(const key of Object.keys(TEXT_FONTS)){const o=document.createElement('option');o.value=key;o.textContent=TEXT_FONTS[key][0];tb.font.append(o)}
+    for(const key of Object.keys(TROP_FONTS)){const o=document.createElement('option');o.value=key;o.textContent=TROP_FONTS[key][0];o.hidden=true;tb.font.append(o)}
     tb.font.addEventListener('change',()=>{formatText({font:tb.font.value});if(editor)try{editor.ta.focus({preventScroll:true})}catch{}});
     tb.colors=document.createElement('span');tb.colors.className='fa-tb-colors';tb.colors.setAttribute('role','group');tb.colors.setAttribute('aria-label','Word color');
     tb.aligns=ALIGNS.map(a=>button(a[0].toUpperCase()+a.slice(1),'Line the words up on the '+a,()=>formatText({align:a}),'fa-tb-align'));
@@ -1276,7 +1288,7 @@
     const s=surface();if(!s.textFormat||isDelegate(s))return null;
     if(editor&&editor.s===s)return{kind:'typing',size:editor.size,bold:!!editor.bold,font:editor.font||'sans',color:editor.color,align:editor.align||'left'};
     const item=st.tool==='select'&&selected?itemsOf(s).find(i=>i.id===selected&&i.tool==='text'):null;
-    return item?{kind:'picked',item,size:item.size,bold:item.bold===true,font:TEXT_FONTS[item.font]?item.font:'sans',color:item.color,align:item.align||'left'}:null;
+    return item?{kind:'picked',item,size:item.size,bold:item.bold===true,font:isTextFont(item.font)?item.font:'sans',color:item.color,align:item.align||'left'}:null;
   }
   function formatText(patch){
     const s=surface(),now=textTarget();if(!now)return;
@@ -1286,7 +1298,7 @@
       Object.assign(editor,patch);const ta=editor.ta,r=s.rect?.();
       if('size' in patch&&r)ta.style.fontSize=Math.max(9,patch.size*r.width)+'px';
       if('bold' in patch)ta.style.fontWeight=patch.bold?'700':'600';
-      if('font' in patch)ta.style.fontFamily=(TEXT_FONTS[patch.font]||TEXT_FONTS.sans)[1];
+      if('font' in patch)ta.style.fontFamily=familyOf(patch.font);
       if('color' in patch)ta.style.color=patch.color;
       if('align' in patch)ta.style.textAlign=patch.align;
       ta.dispatchEvent(new Event('input'));try{ta.focus({preventScroll:true})}catch{}
@@ -1577,7 +1589,7 @@
     // Move / resize helpers for marks, shared with the teacher's lesson (pdf-mode.js).
     geometry,
     // The CSS font of one text mark (bold and font included), for pages that draw the words themselves.
-    textFontCss,
+    textFontCss,isTextFont,
     // True for the toolbar, the pencil and the drawing layer (pages with an activity lock let these through).
     owns(node){return !root.hidden&&!!node&&root.contains(node)}
   };

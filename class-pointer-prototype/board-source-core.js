@@ -47,14 +47,16 @@
     if(!nums.length)return[];
     // The mark that ends a pasuk is drawn as a plain colon: fonts without it (Chromebooks) put it on top of the last letter.
     const shown=text=>text.replace(/\u05c3/g,':');
-    const item=n=>({n,mark:nums.length>1||together===false?hebNum(n):'',text:shown(phrase(pick.texts[n],nums.length===1?pick.part:null))});
+    // trop: the same words with their trop, when the pick has them. Shown only when the style of the board asks for it.
+    const cut=text=>shown(phrase(text,nums.length===1?pick.part:null)),trop=pick.trops||{};
+    const item=n=>({n,mark:nums.length>1||together===false?hebNum(n):'',text:cut(pick.texts[n]),...(trop[n]?{trop:cut(trop[n])}:{})});
     if(together!==false||nums.length===1)return[{title:refOf(pick,hebNum,nums),items:nums.map(item)}];
     return nums.map(n=>({title:refOf(pick,hebNum,[n]),items:[{...item(n),mark:''}]}));
   }
 
   // The pesukim for an activity: the whole text of each one, the phrase that was chosen (if any), and where it is from.
   function passagesOf(pick,hebNum){
-    return order(pick.nums).filter(n=>String(pick.texts[n]||'').trim()).map(n=>({text:phrase(pick.texts[n],null).replace(/\u05c3/g,':'),mark:hebNum(n),
+    return order(pick.nums).filter(n=>String(pick.texts[n]||'').trim()).map(n=>({text:phrase(pick.texts[n],null).replace(/\u05c3/g,':'),mark:hebNum(n),...(pick.trops?.[n]?{trop:phrase(pick.trops[n],null).replace(/\u05c3/g,':')}:{}),
       part:pick.nums.length===1&&isPart(pick.texts[n],pick.part)?[Math.min(...pick.part),Math.max(...pick.part)]:null,place:{book:pick.book,perek:pick.perek,pasuk:n}}));
   }
 
@@ -72,8 +74,12 @@
     if(raw.bold===true)out.bold=true;
     if(raw.space==='wide')out.space='wide';
     if(raw.place==='middle')out.place='middle';
+    if(raw.trop===true){out.trop=true;if(STYLE.colors.includes(raw.tropColor))out.tropColor=raw.tropColor}
     return Object.keys(out).length?out:null;
   }
+  // The font of words with trop. No color chosen = the trop has the color of the words. (The same names are in board-tiles-core.js.)
+  const TROP={'#1f2937':'tropblack','#1d4ed8':'tropblue','#7b1fa2':'troppurple','#795548':'tropbrown'};
+  const tropFont=style=>TROP[style?.tropColor]||'trop';
   const SIZES=[.058,.052,.046,.041,.037],PAGED=.041,TITLE=.021,LEFT=.05,RIGHT=.95,TOP=.035,BOTTOM=.965;
   function wrap(text,width,room){
     const out=[];let line='';
@@ -86,9 +92,12 @@
     return out;
   }
   function pagesOf(board,{width,aspect=16/9,max=20}){
-    const style=cleanStyle(board.style),wide=style?.space==='wide'?1.4:1,chosen=STYLE.sizes[style?.size];
+    let style=cleanStyle(board.style);
+    // Words with no trop of their own keep their usual look.
+    if(style?.trop&&!board.items.some(item=>item.trop))style=cleanStyle({...style,trop:false});
+    const wide=style?.space==='wide'?1.4:1,chosen=STYLE.sizes[style?.size];
     const step=size=>size*1.25*aspect*wide,room=RIGHT-LEFT,start=TOP+TITLE*1.25*aspect+.03,space=BOTTOM-start;
-    const text=item=>(item.mark?item.mark+'. ':'')+item.text;
+    const text=item=>(item.mark?item.mark+'. ':'')+(style?.trop&&item.trop||item.text);
     const laid=size=>board.items.map(item=>wrap(text(item),line=>width(line,style||{},true)*size,room));
     const tall=(blocks,size)=>blocks.reduce((sum,b)=>sum+b.length*step(size),0)+Math.max(0,blocks.length-1)*step(size)*.35;
     let size=(chosen?[chosen]:SIZES).find(s=>tall(laid(s),s)<=space),pages;
@@ -119,24 +128,24 @@
   // The teacher's own board: one mark for each line, the lines of a pasuk joined as one block of words (as if it was typed there).
   // The teacher's letters are drawn 2.4 times their mark size.
   function teacherMarks(page,{width,aspect,scale=2.4,hebNum,block}){
-    const look=page.style||{},font=look.font||FONT;
-    const line=(text,y,size,color,id,soft,bold)=>{const w=Math.min(RIGHT-LEFT,Math.max(.02,width(text,{font,bold})*size));return{tool:'text',color,size:size/scale,text,font,block:id,boxW:RIGHT-LEFT,...(soft?{soft:true}:{}),...(bold?{bold:true}:{}),
+    const look=page.style||{},usual=look.font||FONT,sung=look.trop?tropFont(look):usual;
+    const line=(text,y,size,color,id,soft,bold,font=sung)=>{const w=Math.min(RIGHT-LEFT,Math.max(.02,width(text,{font,bold})*size));return{tool:'text',color,size:size/scale,text,font,block:id,boxW:RIGHT-LEFT,...(soft?{soft:true}:{}),...(bold?{bold:true}:{}),
       points:[{x:RIGHT,y},{x:RIGHT-w,y:Math.min(1,y+Math.max(.02,size*1.25*aspect))}]}};
     const ids=new Map(),idOf=b=>{if(!ids.has(b))ids.set(b,block());return ids.get(b)};
-    return[line(titleOf(page,hebNum),TOP,TITLE,TITLE_INK,block(),false,true),...page.lines.map(l=>line(l.text,l.y,page.size,look.color||INK,idOf(l.block),l.soft,look.bold))];
+    return[line(titleOf(page,hebNum),TOP,TITLE,TITLE_INK,block(),false,true,usual),...page.lines.map(l=>line(l.text,l.y,page.size,look.color||INK,idOf(l.block),l.soft,look.bold))];
   }
   // A student's board: text pieces the student can highlight, draw on and move. A piece holds up to 8 lines and 200 letters.
   function boardMarks(page,{width,hebNum,id}){
-    const look=page.style||{},font=look.font||FONT;const out=[];let run=null;
-    const flush=()=>{if(run){const w=Math.max(...run.lines.map(t=>width(t,{font,bold:run.bold})*run.size));out.push({id:id(),tool:'text',color:run.color,size:run.size,font,...(run.bold?{bold:true}:{plain:true}),text:run.lines.join('\n'),points:[{x:Math.max(0,RIGHT-w),y:run.y}]})}run=null};
-    const add=(text,y,size,color,key,bold)=>{
+    const look=page.style||{},usual=look.font||FONT,sung=look.trop?tropFont(look):usual;const out=[];let run=null;
+    const flush=()=>{if(run){const w=Math.max(...run.lines.map(t=>width(t,{font:run.font,bold:run.bold})*run.size));out.push({id:id(),tool:'text',color:run.color,size:run.size,font:run.font,...(run.bold?{bold:true}:{plain:true}),text:run.lines.join('\n'),points:[{x:Math.max(0,RIGHT-w),y:run.y}]})}run=null};
+    const add=(text,y,size,color,key,bold,font=sung)=>{
       if(run&&(run.key!==key||run.lines.length>=8||run.lines.join('\n').length+1+text.length>200))flush();
-      if(!run)run={key,y,size,color,bold,lines:[]};run.lines.push(text);
+      if(!run)run={key,y,size,color,bold,font,lines:[]};run.lines.push(text);
     };
-    add(titleOf(page,hebNum),TOP,TITLE,TITLE_INK,'title',true);
+    add(titleOf(page,hebNum),TOP,TITLE,TITLE_INK,'title',true,usual);
     // Lines further apart than usual are pieces of their own (inside one piece the lines are always the usual distance apart).
     for(const l of page.lines){if(look.space)flush();add(l.text,l.y,page.size,look.color||INK,'b'+l.block,look.bold)}
     flush();return out;
   }
-  return{order,runs,tap,words,phrase,refOf,boardsOf,passagesOf,wrap,pagesOf,titleOf,teacherMarks,boardMarks,cleanStyle,STYLE,SIZES,PAGED,FONT};
+  return{order,runs,tap,words,phrase,refOf,boardsOf,passagesOf,wrap,pagesOf,titleOf,teacherMarks,boardMarks,cleanStyle,tropFont,STYLE,SIZES,PAGED,FONT};
 });

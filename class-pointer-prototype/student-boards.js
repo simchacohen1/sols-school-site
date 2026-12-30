@@ -49,6 +49,8 @@
   // Lines from the shared drawing toolbar (annotation-toolbar.js) may also be a highlight, a shape or a text box.
   const ITEM_TOOLS=['highlight','rect','ellipse','triangle','line','arrow','text'],ITEM_SIZES=SIZE_VALUES.concat([0.02,0.045]);
   const TEXT_FONT_KEYS=['sans','david','frank','miriam','serif','mono','comic'];
+  // Words that came with their trop (annotation-toolbar.js has the fonts). Never offered in the font list.
+  const TROP_FONT_KEYS=['trop','tropblack','tropblue','troppurple','tropbrown'];
   function cleanStroke(s){
     if(!s||typeof s.id!=='string'||!/^[a-z0-9-]{2,40}$/i.test(s.id)||!COLORS.includes(s.color)||!Array.isArray(s.points)||!s.points.length||s.points.length>MAX_POINTS||!s.points.every(validPoint))return null;
     const tool=s.tool==null||s.tool==='pen'?null:s.tool;
@@ -65,7 +67,8 @@
         // Bold and a font are the student's own choice on the text strip; the usual look is stored as nothing.
         if(s.bold===true)out.bold=true;
         if(s.plain===true)out.plain=true;
-        if(typeof s.font==='string'&&s.font!=='sans'&&TEXT_FONT_KEYS.includes(s.font))out.font=s.font}
+        if(typeof s.font==='string'&&s.font!=='sans'&&TEXT_FONT_KEYS.includes(s.font))out.font=s.font;
+        if(TROP_FONT_KEYS.includes(s.font))out.font=s.font}
       else if(tool!=='highlight'&&out.points.length!==2)return null;
       out.tool=tool;
       // A closed shape may be filled with its own color (a picture, which is also a rectangle, never is).
@@ -442,6 +445,8 @@
   // ---------- Drawing on a canvas ----------
   // Pasted pictures are decoded once and kept; pictureLoaded() repaints when one becomes ready.
   const pictures=new Map();let pictureLoaded=()=>{};
+  // The same for a font that came in after its words were drawn.
+  document.fonts?.addEventListener?.('loadingdone',()=>pictureLoaded());
   function pictureOf(data){
     let image=pictures.get(data);
     if(!image){
@@ -1774,7 +1779,7 @@
       const script=document.createElement('script');script.src=new URL('../'+file,here||location.href).href;
       script.onload=resolve;script.onerror=()=>reject(Error('Could not load '+file));document.head.append(script);
     });
-    posukParts=Promise.all([add('chazara-cycle/cycle-core.js?v=1'),add('chazara-cycle/pesukim-text.js?v=1'),add('shorashim/shoresh-bank.js?v=1'),add('shorashim/chumash-vocab.js?v=1'),add('class-pointer-prototype/board-word-list.js?v=20261229-words2')])
+    posukParts=Promise.all([add('chazara-cycle/cycle-core.js?v=1'),add('chazara-cycle/pesukim-text.js?v=20261230-trop1'),add('shorashim/shoresh-bank.js?v=1'),add('shorashim/chumash-vocab.js?v=1'),add('class-pointer-prototype/board-word-list.js?v=20261229-words2')])
       .then(()=>({cycle:window.ChazaraCycle,text:window.ChazaraPesukimText,find:Posuk.lookup(window.ShorashimBank,window.FTT_CHUMASH_VOCAB,window.ClassPointerWordList)}));
     posukParts.catch(()=>{posukParts=null});
     return posukParts;
@@ -1795,9 +1800,9 @@
     const rowsOf=kind=>{const rows=foundOf(kind),mine=fixed[kind];return mine&&mine.length===rows.length?rows.map((r,i)=>({...r,label:mine[i]})):rows};
     const foundOf=kind=>!find&&kind?[]:plain?Posuk.rows(kind,plain,find).map(r=>({...r,p:0})):Posuk.passageRows(kind,passages,find,Tiles.sourceWords);
     // The boards these rows make: {boards,skipped} or {error}.
-    function plan(kind,rows){
-      if(plain){const made=Posuk.make(kind,rows,Tiles.LIMITS);return made.error?made:{boards:[{...made,passages:[],piece:null}],skipped:[]}}
-      const got=Posuk.boardsFrom(kind,passages,rows,{limits:Tiles.LIMITS,together,fits:act=>Tiles.fitsBoard(look?styledMade({activity:act},look).activity:act)});
+    function plan(kind,rows,rand=Math.random){
+      if(plain){const made=Posuk.make(kind,rows,Tiles.LIMITS,rand);return made.error?made:{boards:[{...made,passages:[],piece:null}],skipped:[]}}
+      const got=Posuk.boardsFrom(kind,passages,rows,{limits:Tiles.LIMITS,together,rand,fits:act=>Tiles.fitsBoard(look?styledMade({activity:act},look).activity:act)});
       if(!got.boards.length)return{error:'At least two words are needed.',skipped:got.skipped,boards:[]};
       if(got.boards.length>Pages.MAX_PAGES)return{error:'That makes '+got.boards.length+' boards, and '+Pages.MAX_PAGES+' is the most at one time. Pick fewer pesukim.',skipped:got.skipped,boards:[]};
       return got;
@@ -1817,7 +1822,13 @@
     });
     // The three-step window shows the very boards that will be sent, so they are made once and kept until something about them changes.
     const made1={};
-    const kept=kind=>{const rows=rowsOf(kind),key=JSON.stringify([rows.map(r=>[r.word,r.label,r.p]),about,together,look||null]);if(made1[kind]?.key!==key)made1[kind]={key,got:plan(kind,rows)};return made1[kind].got};
+    // The same words keep the same mixed order when only their look changes (a color, or trop).
+    const sameMix=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+    const kept=kind=>{
+      const rows=rowsOf(kind),words=JSON.stringify([rows.map(r=>[r.word,r.label,r.p]),about,together]),key=words+JSON.stringify([look||null,passages.map(p=>!!p.trop)]),was=made1[kind];
+      if(was?.key!==key){const seed=was?.words===words?was.seed:Math.floor(Math.random()*4294967296);made1[kind]={key,words,seed,got:plan(kind,rows,sameMix(seed))}}
+      return made1[kind].got;
+    };
     function finish(kind,rows,to){
       const got=more.quiet?kept(kind):plan(kind,rows);
       if(got.error){note.textContent=got.error;return Promise.resolve(got.error)}
@@ -1883,7 +1894,7 @@
       // One activity with these words, to show how a style looks on tiles. null when there are not enough words we know.
       sample(){let made=null;for(const k of kinds){if(k.go.disabled)continue;finish(k.kind,rowsOf(k.kind),list=>{made=list[0]});if(made)return made}return null},
       // Pesukim that were picked: o = {together, title(ps) -> where these are from, name(ps) -> short, listing}.
-      usePassages(list,o={}){const now=JSON.stringify(list);if(now!==about){about=now;fixed={}}passages=list;plain=null;together=o.together!==false;titleOf=ps=>o.title?.(ps)||'';nameOf=o.name||null;reset(!!o.listing)},
+      usePassages(list,o={}){const now=JSON.stringify(list.map(({trop,...p})=>p));if(now!==about){about=now;fixed={}}passages=list;plain=null;together=o.together!==false;titleOf=ps=>o.title?.(ps)||'';nameOf=o.name||null;reset(!!o.listing)},
       // Words that were typed or pasted: the text goes on top. Words cut into parts by hand (parts:true) have no text to show.
       use(text,parts=null){fixed={};plain=parts;passages=!parts&&Posuk.words(text).length?[{text:text.replace(/\s+/g,' ').trim(),mark:'',part:null,place:null}]:[];together=true;titleOf=()=>'';nameOf=null;reset(false)}};
   }
@@ -1937,7 +1948,8 @@
     return page;
   }
   // ---------- 🎨 Style: how the words of a board look, chosen before it is sent ----------
-  // o: {style, text, tiles (which of the two it is for), title, items(style) -> [{marks}|{made}] to preview, note(style), done(style)}.
+  // trop: only for words that have it. It gets the trop ready and resolves '' or why it cannot be shown.
+  // o: {style, trop, text, tiles (which of the two it is for), title, items(style) -> [{marks}|{made}] to preview, note(style), done(style)}.
   // It takes the place of the window's other parts until Done, so nothing sits on top of anything.
   const STYLE_FONTS=[['david','David (usual)'],['frank','Frank Ruehl'],['miriam','Miriam'],['sans','Plain (Arial)']];
   function openStyle(o){
@@ -1954,6 +1966,8 @@
     };
     const font=el('select');font.setAttribute('aria-label','Font');
     for(const [value,label] of STYLE_FONTS){const x=el('option',null,label);x.value=value;font.append(x)}
+    // While trop shows, the box says which font the words really have. The teacher's own choice stays in style.font and is back at once.
+    const tropFont=el('option',null,'Noto Serif Hebrew (trop)');tropFont.value='trop';
     font.addEventListener('change',()=>set('font',font.value==='david'?undefined:font.value));
     const colors=el('div','boards-style-colors');colors.setAttribute('role','group');colors.setAttribute('aria-label','Color');
     Tiles.STYLE.colors.forEach(([value,label],i)=>{const b=button('',label,()=>set('color',i?value:undefined)),dot=el('i');dot.style.background=value;b.append(dot,label);b.dataset.key='color';b.dataset.value=i?value:'';colors.append(b)});
@@ -1961,6 +1975,25 @@
     controls.append(line('Font',font,bold),
       choice('Size','size',o.text?[[undefined,'Fit the board'],['small','Small'],['medium','Medium'],['large','Large'],['xlarge','Extra large']]:[[undefined,'Usual'],['large','Large']]),line('Color',colors));
     if(o.text)controls.append(choice('Lines','space',[[undefined,'Usual'],['wide','Far apart']]),choice('Place','place',[[undefined,'Top'],['middle','Middle']]));
+    // Off unless the teacher turns it on. The trop has the color of the words, or one of its own; letters and nekudos never change color.
+    let sing=null,tropColors=null;
+    if(o.trop){
+      sing=button('Show trop','Show the trop marks on the words',async()=>{
+        if(style.trop){set('trop',undefined);return}
+        sing.disabled=true;note.textContent='Loading the trop…';let why;
+        try{why=await o.trop()||(await Tiles.loadTrop({})?'':'The trop could not be loaded. Try again.')}catch(_){why='The trop could not be loaded. Try again.'}
+        sing.disabled=false;if(!view.isConnected)return;
+        if(why)note.textContent=why;else set('trop',true);
+        sing.focus();
+      },'boards-style-trop');
+      tropColors=el('div','boards-style-colors');tropColors.setAttribute('role','group');tropColors.setAttribute('aria-label','Trop color');
+      for(const [value,label] of [['','Same as text'],...Tiles.STYLE.colors]){
+        const b=button('','Trop: '+label,()=>set('tropColor',value||undefined));
+        if(value){const dot=el('i');dot.style.background=value;b.append(dot)}
+        b.append(label);b.dataset.key='tropColor';b.dataset.value=value;tropColors.append(b);
+      }
+      controls.append(line('Trop',sing,tropColors));
+    }
     const finish=save=>{watch.disconnect();panel.classList.remove('styling');view.remove();if(save)o.done(style);if(back?.isConnected)back.focus();else panel.querySelector('.boards-style-open')?.focus()};
     const buttons=el('div','boards-tiles-row');
     buttons.append(button('✓ Use this style','Go back with this look',()=>finish(true),'main'),button('↺ Usual look','Take every change away',()=>{style={};draw()}),button('Cancel','Go back and change nothing',()=>finish(false)));
@@ -1969,7 +2002,11 @@
     const repaint=scheduler(()=>{if(view.isConnected)for(const [canvas,board] of sets)paint(canvas,board,null)});
     const watch=new ResizeObserver(repaint);watch.observe(shows);
     function draw(){
-      font.value=style.font||'david';bold.setAttribute('aria-pressed',String(style.bold===true));
+      bold.setAttribute('aria-pressed',String(style.bold===true));
+      const sung=!!sing&&style.trop===true;if(sing){sing.setAttribute('aria-pressed',String(sung));sing.textContent=sung?'✓ Show trop':'Show trop';tropColors.hidden=!sung}
+      if(sung)font.append(tropFont);else tropFont.remove();
+      font.value=sung?'trop':style.font||'david';font.disabled=sung;
+      if(sung)void Tiles.loadTrop(style).then(repaint);
       for(const b of controls.querySelectorAll('[data-key]'))b.setAttribute('aria-pressed',String((style[b.dataset.key]||'')===b.dataset.value));
       sets=o.items(style).map(item=>{const canvas=el('canvas');canvas.setAttribute('role','img');canvas.setAttribute('aria-label',item.made?'How the tiles will look':'How the words will look');return[canvas,makeSet([localPage(item)])]});
       shows.replaceChildren(...sets.map(x=>x[0]));note.textContent=o.note?.(style)||'';repaint();
@@ -1993,6 +2030,8 @@
   async function workOnMine(pages,right){
     const Live=window.ClassPointerLiveTiles,most=(window.ClassPointerCore?.PICTURE_MAX_CHARS||150000)-2000;if(!Live)return'This is not available right now. Reload the page and try again.';
     await new Promise(done=>{let over=false;const end=()=>{if(!over){over=true;done()}};setTimeout(end,1500);Tiles.loadFont(end);if(document.fonts?.check?.('20px "David Libre"'))end()});
+    // A board is kept as a picture here, so the trop font has to be ready before it is drawn.
+    for(const page of pages)if(page.act?.style?.trop)await Tiles.loadTrop(page.act.style);
     const images=[];
     for(const [i,page] of pages.entries()){
       const image=page.act?Live.keep({act:page.act,tiles:page.tiles,result:page.result||null,answers:right[i]||null}):await pageJpeg(page,most);

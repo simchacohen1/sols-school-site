@@ -49,11 +49,19 @@ test('a perek in the Dictionary has exactly the words of that perek, in its orde
     const at = got.map(c => Math.min(...c.ids.map(id => want.indexOf(id)).filter(i => i >= 0))); assert.deepEqual(at, at.slice().sort((a, b) => a - b)); }
 });
 test('print: with flip on long edge every English is exactly behind its own Hebrew, also on a page that is not full', () => {
-  for (const n of [1, 7, 8, 11, 80]) { const p = WB.sheets(words.slice(0, n)); assert.equal(p.length, 2 * Math.ceil(n / 8));
+  for (const n of [1, 7, 8, 11, 80, 81, words.length]) { const p = WB.sheets(words.slice(0, n)); assert.equal(p.length, 2 * Math.ceil(n / 8));
     for (let i = 0; i < p.length; i += 2) for (let r = 0; r < 4; r++) for (let c = 0; c < 2; c++) assert.equal(p[i + 1].cards[r * 2 + (1 - c)], p[i].cards[r * 2 + c]); }
-  assert.equal(WB.sheets(words).length, 20, 'at most 80 cards at one time');
+  assert.ok(words.length > 80); assert.deepEqual(WB.sheets(words).filter(p => p.side === 'front').flatMap(p => p.cards).filter(Boolean), words, 'every card is printed once, in order: no limit (owner 2026-12-28)');
   // the English side once took the look of the site's round Back button (class "back"), so it was rounded and shifted
   assert.match(read('app.js'), /class="psheet side-' \+ p\.side/); assert.doesNotMatch(read('style.css'), /\.psheet\.back/);
+});
+test('print: a range takes both ends, and numbers that do not fit give nothing instead of a quiet guess', () => {
+  assert.deepEqual(WB.range(words, 1, 80), words.slice(0, 80)); assert.deepEqual(WB.range(words, '81', '160'), words.slice(80, 160)); assert.deepEqual(WB.range(words, 5, 5), [words[4]]); assert.deepEqual(WB.range(words, 1, words.length), words);
+  for (const [a, b] of [[0, 5], [9, 3], [1, words.length + 1], ['', 5], [1, ''], [1.5, 4], ['x', 4]]) assert.equal(WB.range(words, a, b), null, a + ' to ' + b);
+});
+test('print: the parts of a big pile are whole sheets and together are all of it', () => {
+  assert.deepEqual(WB.parts(80).length, 1); assert.deepEqual(WB.parts(0), []);
+  for (const n of [81, 160, 161, 745]) { const p = WB.parts(n); assert.equal(p[0].from, 1); assert.equal(p[p.length - 1].to, n); assert.equal(p[p.length - 1].sheets[1], Math.ceil(n / 8)); p.forEach((x, i) => { assert.equal((x.from - 1) % 8, 0); if (i) { assert.equal(x.from, p[i - 1].to + 1); assert.equal(x.sheets[0], p[i - 1].sheets[1] + 1); } }); }
 });
 test('the page: one Continue Learning button, no Booklet tab, a link to SOLS Shoroshim, and no week setting for the teacher', () => {
   const html = read('index.html'), app = read('app.js'), home = html.slice(html.indexOf('id="v-home"'), html.indexOf('id="v-more"'));
@@ -70,7 +78,7 @@ test('a picture whose file is gone leaves just the word in the Dictionary and on
   const app = read('app.js');
   assert.match(app, /const dropPic = img =>[^\n]*'\.ppic, \.dictrow \.wpic'[^\n]*classList\.add\('nopic'\)/);
   assert.match(app, /addEventListener\('error', ev => dropPic\(ev\.target\), true\)/);
-  assert.match(app, /i\.complete && !i\.naturalWidth\) dropPic\(i\)/, 'also swept just before printing');
+  assert.match(app, /if \(!x\.complete \|\| !x\.naturalWidth\) dropPic\(x\)/, 'also swept just before printing');
 });
 
 test('one question counts once: tapping a finished activity again gives no more points and skips nothing', () => {

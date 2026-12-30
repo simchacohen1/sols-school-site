@@ -6,7 +6,7 @@
   root.ShorashimWordbook = api;
 })(typeof window !== 'undefined' ? window : globalThis, function () {
   'use strict';
-  const PER_PAGE = 8, COLS = 2, MAX_CARDS = 80;
+  const PER_PAGE = 8, COLS = 2, PART_SHEETS = 10;   // a big pile can be printed in parts of 10 sheets (80 cards)
   const plain = s => String(s == null ? '' : s).normalize('NFC').replace(/[\u0591-\u05C7]/g, '').replace(/[^\u05D0-\u05EA]/g, '');   // letters only: no nekudos, no dots
   const FINAL = { 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' }, letters = s => plain(s).replace(/[ךםןףץ]/g, c => FINAL[c]);
   const english = s => String(s == null ? '' : s).toLowerCase().trim();
@@ -43,9 +43,9 @@
     return list.map((c, i) => ({ c, i, s: score(c) })).filter(x => x.s < 9).sort((a, b) => a.s - b.s || a.i - b.i).map(x => x.c);
   }
   /* The sheets to print: front, back, front, back... The back is turned left to right in every row, so that with "flip on long edge" each English
-     lands behind its own Hebrew. An empty place is null, and keeps its place on both sides. */
+     lands behind its own Hebrew. An empty place is null, and keeps its place on both sides. Every card he chose is there: there is no limit (owner 2026-12-28). */
   function sheets(cards) {
-    const out = [], list = (cards || []).slice(0, MAX_CARDS);
+    const out = [], list = cards || [];
     for (let i = 0; i < list.length; i += PER_PAGE) {
       const front = list.slice(i, i + PER_PAGE); while (front.length < PER_PAGE) front.push(null);
       const back = []; for (let r = 0; r < PER_PAGE; r += COLS) back.push(...front.slice(r, r + COLS).reverse());
@@ -53,5 +53,16 @@
     }
     return out;
   }
-  return { PER_PAGE, COLS, MAX_CARDS, plain, letters, book, find, sheets };
+  /* Cards from .. to of a list, both of them included (1 = the first). null when the numbers do not fit the list: nothing is quietly cut or guessed. */
+  function range(list, from, to) {
+    const a = Number(from), b = Number(to);
+    return Number.isInteger(a) && Number.isInteger(b) && a >= 1 && b >= a && b <= list.length ? list.slice(a - 1, b) : null;
+  }
+  /* The parts of a big pile: [{ n, from, to, sheets: [first, last] }], from / to counting cards. One sheet is never split. */
+  function parts(count) {
+    const out = [], size = PER_PAGE * PART_SHEETS;
+    for (let i = 0; i < count; i += size) { const to = Math.min(count, i + size); out.push({ n: out.length + 1, from: i + 1, to, sheets: [i / PER_PAGE + 1, Math.ceil(to / PER_PAGE)] }); }
+    return out;
+  }
+  return { PER_PAGE, COLS, PART_SHEETS, range, parts, plain, letters, book, find, sheets };
 });

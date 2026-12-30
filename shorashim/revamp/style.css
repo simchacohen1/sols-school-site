@@ -711,13 +711,15 @@ a.weeklink{text-decoration:none;margin-left:auto}
 /* Print cards: choose on the left, the real pages on the right */
 .printcard{display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;min-height:0;height:100%}
 .printcols{display:grid;grid-template-columns:minmax(250px,1fr) 1.7fr;gap:16px;min-height:0}
-.printpick{display:grid;grid-template-rows:auto auto auto minmax(0,1fr);gap:8px;min-height:0;min-width:0}
+.printpick{display:grid;grid-template-rows:auto auto auto auto minmax(0,1fr);gap:8px;min-height:0;min-width:0}
 .prlist{overflow:auto;min-height:0;display:grid;gap:5px;align-content:start;padding:3px}
-.prword{font:inherit;font-weight:800;display:grid;grid-template-columns:1fr 1.2fr;gap:8px;align-items:center;text-align:left;border:2px solid #d5e6fb;border-radius:10px;background:#fff;color:#13286b;padding:2px 10px;cursor:pointer}
+.prrange{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-weight:800}.prrange label{display:flex;align-items:center;gap:5px}.prrange input{width:74px;min-width:0;padding:6px 8px;font:inherit}
+.prnav{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:800}.prnav.hidden{display:none}#prPart{width:auto;max-width:290px;min-width:0}.prn{min-width:1.8em;font-size:13px;color:#4a6392;text-align:right}
+.prword{font:inherit;font-weight:800;display:grid;grid-template-columns:auto 1fr 1.2fr;gap:8px;align-items:center;text-align:left;border:2px solid #d5e6fb;border-radius:10px;background:#fff;color:#13286b;padding:2px 10px;cursor:pointer}
 .prword .he{font-size:21px;line-height:1.4;text-align:center}.prword.on{background:#fff0c2;border-color:#d28a00}
 .prword:focus-visible{outline:3px solid var(--primary)}
-.printside{display:grid;grid-template-rows:auto minmax(0,1fr);gap:6px;min-height:0;min-width:0}.printside p{margin:0}
-.prsheets{overflow:auto;min-height:0;display:grid;grid-template-columns:repeat(2,max-content);justify-content:center;gap:12px 20px;align-content:start;padding:4px}
+.printside{display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:6px;min-height:0;min-width:0}.printside p{margin:0}
+.prsheets{grid-row:3;overflow:auto;min-height:0;display:grid;grid-template-columns:repeat(2,max-content);justify-content:center;gap:12px 20px;align-content:start;padding:4px}
 .prsheets figure{margin:0;display:grid;gap:3px;justify-items:center}.prsheets figcaption{font-size:13px;font-weight:800}
 .pview{--k:.36;width:calc(816px*var(--k));height:calc(1056px*var(--k));overflow:hidden;border:1px solid #9bb4d8;background:#fff}.pview .psheet{transform:scale(var(--k));transform-origin:0 0}
 @media (max-width:1200px){.pview{--k:.28}}
@@ -727,7 +729,9 @@ a.weeklink{text-decoration:none;margin-left:auto}
 .pc{box-sizing:border-box;border:1px dashed #888;display:grid;grid-template-columns:1.5fr 1fr;gap:.1in;place-items:center;padding:.15in;min-width:0;overflow:hidden}
 .pc.empty{border-color:transparent}.pc.nopic,.psheet.side-back .pc{grid-template-columns:1fr}
 .phe{font-size:46px;line-height:1.35;font-weight:700;text-align:center;white-space:nowrap}
-.ppic{width:1.2in;height:1.2in;display:grid;place-items:center}.ppic img{width:100%;height:100%;object-fit:contain}.ppic .picemoji{font-size:76px}
+.ppic{width:1.2in;height:1.2in;display:grid;place-items:center}.ppic img{width:100%;height:100%;object-fit:contain}.ppic .picemoji{font-size:76px}.ppic.many .picemoji>span{font-size:.28em}
+/* a word with several forms goes over more lines; a picture of four signs (1000) is drawn smaller: nothing is cut off on paper */
+.phe.forms{white-space:normal;font-size:36px}
 .pen{font-size:30px;font-weight:800;text-align:center;line-height:1.2;overflow-wrap:anywhere}.pen.long{font-size:22px}
 #printArea{display:none}
 @page{size:letter portrait;margin:0}
@@ -735,7 +739,7 @@ a.weeklink{text-decoration:none;margin-left:auto}
   html,body,body.boy{height:auto!important;overflow:visible!important;background:#fff!important;display:block!important;margin:0!important;padding:0!important}
   body:has(>#printArea)>*:not(#printArea){display:none!important}
   body>#printArea{display:block!important}
-  #printArea .psheet:last-child{break-after:auto}
+  #printArea .pbatch:last-child .psheet:last-child{break-after:auto}
 }
 @container stage (max-height:460px){.home.simple .start{gap:8px;padding-top:10px;padding-bottom:10px}.tl{padding:2px 10px}.tl b{font-size:20px}.quick .act{min-height:34px;padding:4px 10px;font-size:14px}}
 @container stage (max-height:300px){.home.simple .start{gap:5px;padding-top:6px;padding-bottom:6px}.tl{display:flex;gap:6px;align-items:center}}

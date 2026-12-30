@@ -559,6 +559,8 @@ for (const size of [...SIZES, { width: 1093, height: 526 }, { width: 910, height
     await page.locator('#prWhat').selectOption('vocab1'); await page.locator('#prNone').click(); await expect(page.locator('#prGo')).toBeDisabled();
     for (let i = 0; i < 9; i++) await page.locator('#prList .prword').nth(i).click();
     await expect(page.locator('#prCount')).toHaveText('9 cards, 2 sheets of paper'); await expect(page.locator('#prSheets .psheet')).toHaveCount(4); await look('print');
+    const all = Number((await page.locator('#prTo').inputValue())); expect(all).toBe(bank.entries.length); await page.locator('#prFrom').fill('81'); await page.locator('#prTo').fill('170'); await page.locator('#prRange').click();
+    await expect(page.locator('#prCount')).toHaveText('90 cards, 12 sheets of paper'); await expect(page.locator('#prSheets .psheet'), 'only the sheets he sees are made').toHaveCount(4); expect(await page.locator('#prSheets .side-front .pc').first().getAttribute('data-id')).toBe(bank.entries[80].id); await expect(page.locator('#prPart')).toBeVisible(); await look('print-range');
     await page.locator('#prBack').click(); await openMore(page); await look('more');
     expect(await page.evaluate(() => JSON.stringify((window as any).__mem)), 'the Dictionary and Print cards save nothing').toBe(before);
     expect(errors).toEqual([]);

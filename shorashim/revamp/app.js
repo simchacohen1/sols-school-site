@@ -478,15 +478,15 @@
   }
 
   /* ---------- Print cards (owner 2026-12-26): US Letter, 8 cards on a page, Hebrew and picture in front, English behind it. No names on the pages. ---------- */
-  const PRINT_LIST = 120;
+  const PRINT_LIST = 120, PREVIEW = 2, num = n => n.toLocaleString('en-US');   // words listed at a time; sheets shown at a time. The pages themselves are made only when he presses Print
   const classWhere = () => (onPerek() ? 'p' + perekNo() : /^c-/.test(st.listKey) ? 'own' : st.listKey);
   async function openPrint() {
     const b = await loadBook(); if (st.round || st.mode === 'speed' || st.mode === 'review' || st.mode === 'place') return;
     const mine = st.demo ? '' : '<optgroup label="My words"><option value="my:learn">Words I am learning</option><option value="my:review">My review words</option></optgroup>';
     $('prWhat').innerHTML = mine + (st.demo ? '<optgroup label="Lists">' + whereOptions(b).replace('<optgroup label="Bereishis">', '</optgroup><optgroup label="Bereishis">') : '<option value="' + classWhere() + '">' + (onPerek() ? 'All the words of Perek ' + perekNo() : 'All my class words') + '</option>');   // a boy prints his own words or his class's, not any list he likes
     $('prWhat').value = onPerek() ? 'p' + perekNo() : st.demo ? '' : 'my:learn'; $('prFind').value = '';
-    st.printPick = new Set(printList().slice(0, onPerek() || !st.demo ? WB.MAX_CARDS : 0).map(c => c.id));
-    renderPrint(); show('v-print');
+    st.printPick = new Set(onPerek() || !st.demo ? printList().map(c => c.id) : []); st.prMax = PRINT_LIST;
+    choicesChanged(); show('v-print');
   }
   function printList() {
     const what = $('prWhat').value, q = $('prFind').value; if (!/^my:/.test(what)) return findIn(wordBook, q, what);
@@ -498,22 +498,51 @@
   const pageHTML = (p, i) => '<section class="psheet side-' + p.side + '" data-page="' + (i + 1) + '">' + p.cards.map(c => {
     if (!c) return '<div class="pc empty"></div>';
     if (p.side === 'back') return '<div class="pc" data-id="' + esc(c.id) + '"><span class="pen' + (c.en.length > 26 ? ' long' : '') + '">' + esc(c.en) + '</span></div>';
-    const pic = cardPic(c); return '<div class="pc' + (pic ? '' : ' nopic') + '" data-id="' + esc(c.id) + '"><span class="phe" dir="rtl" lang="he">' + esc(c.he) + '</span>' + (pic ? '<span class="ppic">' + Pics.html(pic, '').replace(' loading="lazy"', '') + '</span>' : '') + '</div>';
+    const pic = cardPic(c); return '<div class="pc' + (pic ? '' : ' nopic') + '" data-id="' + esc(c.id) + '"><span class="phe' + (c.he.includes('/') ? ' forms' : '') + '" dir="rtl" lang="he">' + esc(c.he).replace(/\//g, '/<wbr>') + '</span>' + (pic ? '<span class="ppic' + (Pics.count((Pics.parse(pic) || {}).emoji || '') > 3 ? ' many' : '') + '">' + Pics.html(pic, '').replace(' loading="lazy"', '') + '</span>' : '') + '</div>';
   }).join('') + '</section>';
+  /* other words, or another list: the numbers of the range fit the new list, the preview starts over, and pages made before are gone */
+  function choicesChanged() { st.prSheet = 0; st.prPart = 0; st.printing = null; const area = $('printArea'); if (area) area.innerHTML = ''; const n = printList().length; $('prFrom').value = n ? 1 : ''; $('prTo').value = n || ''; renderPrint(); }
   function renderPrint() {
-    const list = printList(), n = st.printPick.size, pages = WB.sheets(printCards());
-    $('prList').innerHTML = list.slice(0, PRINT_LIST).map(c => '<button type="button" class="prword' + (st.printPick.has(c.id) ? ' on' : '') + '" data-id="' + esc(c.id) + '" aria-pressed="' + st.printPick.has(c.id) + '"><span class="he" dir="rtl" lang="he">' + esc(c.he) + '</span><span>' + esc(c.en) + '</span></button>').join('') + (list.length > PRINT_LIST ? '<p class="rule">Type a word to see the other ' + (list.length - PRINT_LIST) + '.</p>' : list.length ? '' : '<p class="rule">No words here yet.</p>');
-    $('prCount').textContent = n + (n === 1 ? ' card' : ' cards') + (n ? ', ' + pages.length / 2 + (pages.length === 2 ? ' sheet' : ' sheets') + ' of paper' : '') + (n >= WB.MAX_CARDS ? ' (the most at one time)' : '');
-    $('prGo').disabled = !n;
-    $('prSheets').innerHTML = pages.map((p, i) => '<figure><figcaption>Sheet ' + (Math.floor(i / 2) + 1) + ', ' + p.side + '</figcaption><div class="pview">' + pageHTML(p, i) + '</div></figure>').join('') || '<p class="big-note">Choose words on the left.</p>';
+    const list = printList(), some = list.slice(0, st.prMax), cards = printCards(), n = cards.length, sheets = Math.ceil(n / WB.PER_PAGE), parts = WB.parts(n);
+    $('prList').innerHTML = some.map((c, i) => '<button type="button" class="prword' + (st.printPick.has(c.id) ? ' on' : '') + '" data-id="' + esc(c.id) + '" aria-pressed="' + st.printPick.has(c.id) + '"><span class="prn">' + (i + 1) + '</span><span class="he" dir="rtl" lang="he">' + esc(c.he) + '</span><span>' + esc(c.en) + '</span></button>').join('')
+      + (list.length > some.length ? '<button type="button" class="btn ghost small" id="prMore">Show more (' + num(list.length - some.length) + ')</button>' : list.length ? '' : '<p class="rule">No words here yet.</p>');
+    $('prAll').textContent = 'Choose all ' + num(list.length); ['prFrom', 'prTo'].forEach(id => { $(id).max = list.length; $(id).disabled = !list.length; }); $('prRange').disabled = $('prAll').disabled = !list.length;
+    $('prCount').textContent = num(n) + (n === 1 ? ' card' : ' cards') + (n ? ', ' + num(sheets) + (sheets === 1 ? ' sheet' : ' sheets') + ' of paper' : '');
+    if (st.prPart > parts.length) st.prPart = 0;
+    $('prPart').classList.toggle('hidden', parts.length < 2);
+    $('prPart').innerHTML = '<option value="0">All ' + num(sheets) + ' sheets together</option>' + parts.map(p => '<option value="' + p.n + '">Part ' + p.n + ' of ' + parts.length + ': sheets ' + p.sheets[0] + ' to ' + p.sheets[1] + '</option>').join(''); $('prPart').value = String(st.prPart);
+    $('prGo').textContent = st.prPart ? 'Print part ' + st.prPart : 'Print'; $('prGo').disabled = !n;
+    const last = Math.max(0, Math.ceil(sheets / PREVIEW) - 1), at = st.prSheet = Math.min(Math.max(0, st.prSheet), last), first = at * PREVIEW;   // only the sheets on screen are made
+    $('prNav').classList.toggle('hidden', !last); $('prPrev').disabled = !at; $('prNext').disabled = at === last; $('prAt').textContent = 'Sheets ' + num(first + 1) + ' to ' + num(Math.min(sheets, first + PREVIEW)) + ' of ' + num(sheets);
+    $('prSheets').innerHTML = WB.sheets(cards.slice(first * WB.PER_PAGE, (first + PREVIEW) * WB.PER_PAGE)).map((p, i) => { const sh = first + Math.floor(i / 2), a = sh * WB.PER_PAGE + 1; return '<figure><figcaption>Sheet ' + num(sh + 1) + ', ' + p.side + ' (cards ' + num(a) + ' to ' + num(Math.min(n, a + WB.PER_PAGE - 1)) + ')</figcaption><div class="pview">' + pageHTML(p, first * 2 + i) + '</div></figure>'; }).join('') || '<p class="big-note">Choose words on the left.</p>';
   }
-  function choosePrint(ids) { ids.forEach(id => { if (st.printPick.size < WB.MAX_CARDS) st.printPick.add(id); }); renderPrint(); }
+  function choosePrint(ids) { ids.forEach(id => st.printPick.add(id)); st.prSheet = 0; st.prPart = 0; renderPrint(); }
+  /* "Cards 81 to 160" of the list he is looking at (also after a search): only these are chosen */
+  function chooseRange() {
+    const list = printList(), some = WB.range(list, $('prFrom').value, $('prTo').value);
+    if (!some) return status('Type two numbers from 1 to ' + num(list.length) + ', the smaller one first.', true);
+    status(''); st.printPick = new Set(); choosePrint(some.map(c => c.id));
+  }
+  /* The pages are made here, 10 sheets at a time with the count on the button, so a big list does not freeze the screen. All the pictures are there before the page is printed. */
   async function printNow() {
-    if (!st.printPick.size) return;
+    if (!st.printPick.size || st.printing) return;
+    const job = st.printing = {}, all = printCards(), part = WB.parts(all.length)[st.prPart - 1], cards = part ? all.slice(part.from - 1, part.to) : all, pages = WB.sheets(cards), total = pages.length / 2, step = WB.PART_SHEETS * 2; let late = 0;
     let area = $('printArea'); if (!area) { area = document.createElement('div'); area.id = 'printArea'; area.setAttribute('aria-hidden', 'true'); document.body.appendChild(area); }
-    area.innerHTML = WB.sheets(printCards()).map(pageHTML).join('');
-    await Promise.race([Promise.all([...area.querySelectorAll('img')].map(i => (i.decode ? i.decode().catch(() => {}) : null))), new Promise(r => setTimeout(r, 6000))]); [...area.querySelectorAll('img')].forEach(i => { if (i.complete && !i.naturalWidth) dropPic(i); });   // the pictures are there before the page is printed
-    window.print();
+    area.innerHTML = ''; $('prGo').disabled = true;
+    try {
+      for (let i = 0; i < pages.length; i += step) {
+        $('prGo').textContent = 'Getting ready: ' + num(i / 2) + ' of ' + num(total);
+        const box = document.createElement('div'); box.className = 'pbatch'; box.innerHTML = pages.slice(i, i + step).map((p, k) => pageHTML(p, i + k)).join(''); area.appendChild(box);
+        const imgs = [...box.querySelectorAll('img')]; await Promise.race([Promise.all(imgs.map(x => (x.decode ? x.decode().catch(() => {}) : null))), new Promise(r => setTimeout(r, 15000))]);
+        if (st.printing !== job) return;   // he went back, or chose other words
+        imgs.forEach(x => { if (!x.complete) late++; if (!x.complete || !x.naturalWidth) dropPic(x); });
+        await new Promise(r => setTimeout(r));
+      }
+      if (st.printing !== job) return;
+      if (late) status(num(late) + (late === 1 ? ' picture' : ' pictures') + ' did not load. Those cards have only the word.', true);
+      window.print();
+      if (part) { st.prPart = Math.min(part.n + 1, WB.parts(all.length).length); st.prSheet = Math.floor((WB.parts(all.length)[st.prPart - 1].sheets[0] - 1) / PREVIEW); }   // the next part is ready to print
+    } finally { if (st.printing === job) { st.printing = null; renderPrint(); } }
   }
 
   function renderWall() {
@@ -1302,10 +1331,13 @@
     $('dictBtn').onclick = () => openDict().catch(cannot); $('dictBack').onclick = () => renderHome();
     $('dictFind').oninput = $('dictWhere').onchange = () => { st.dictMax = DICT_STEP; renderDict(); $('dictBox').scrollTop = 0; };
     $('dictBox').onclick = ev => { if (ev.target.closest('#dictMore')) { st.dictMax += DICT_STEP; renderDict(); } };
-    $('printBtn').onclick = () => openPrint().catch(cannot); $('prBack').onclick = () => renderHome(); $('prGo').onclick = () => printNow().catch(cannot);
-    $('prWhat').onchange = () => { $('prFind').value = ''; renderPrint(); $('prList').scrollTop = 0; }; $('prFind').oninput = () => renderPrint();
-    $('prAll').onclick = () => choosePrint(printList().map(c => c.id)); $('prNone').onclick = () => { st.printPick = new Set(); renderPrint(); };
-    $('prList').onclick = ev => { const b = ev.target.closest('.prword'); if (!b) return; const id = b.dataset.id; if (st.printPick.has(id)) st.printPick.delete(id); else if (st.printPick.size >= WB.MAX_CARDS) return status('That is the most at one time: ' + WB.MAX_CARDS + ' cards.', false, 4000); else st.printPick.add(id); renderPrint(); };
+    $('printBtn').onclick = () => openPrint().catch(cannot); $('prBack').onclick = () => { st.printPick = new Set(); choicesChanged(); renderHome(); }; $('prGo').onclick = () => printNow().catch(cannot);
+    $('prWhat').onchange = () => { $('prFind').value = ''; st.prMax = PRINT_LIST; choicesChanged(); $('prList').scrollTop = 0; }; $('prFind').oninput = () => { st.prMax = PRINT_LIST; choicesChanged(); };
+    $('prAll').onclick = () => { st.printing = null; choosePrint(printList().map(c => c.id)); }; $('prNone').onclick = () => { st.printPick = new Set(); choicesChanged(); };
+    $('prRange').onclick = () => { st.printing = null; chooseRange(); }; ['prFrom', 'prTo'].forEach(id => { $(id).onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); $('prRange').click(); } }; });
+    $('prPrev').onclick = () => { st.prSheet--; renderPrint(); }; $('prNext').onclick = () => { st.prSheet++; renderPrint(); };
+    $('prPart').onchange = () => { st.prPart = Number($('prPart').value) || 0; const p = WB.parts(st.printPick.size)[st.prPart - 1]; st.prSheet = p ? Math.floor((p.sheets[0] - 1) / PREVIEW) : 0; renderPrint(); };
+    $('prList').onclick = ev => { if (ev.target.closest('#prMore')) { st.prMax += PRINT_LIST; return renderPrint(); } const b = ev.target.closest('.prword'); if (!b) return; const id = b.dataset.id; st.printing = null; if (st.printPick.has(id)) st.printPick.delete(id); else st.printPick.add(id); renderPrint(); };
     $('oldBtn').onclick = () => openOld().catch(cannot); $('oldBack').onclick = () => openMore(); $('oldGo').onclick = () => practiceOld();
     $('oldWeeks').onclick = ev => { const b = ev.target.closest('[data-week]'); if (b) { st.oldWeek = Number(b.dataset.week); renderOld(); } };
     $('knowBack').onclick = () => renderHome();

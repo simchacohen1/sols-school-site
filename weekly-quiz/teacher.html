@@ -727,6 +727,7 @@
         <div class="wq-bar-buttons">
           <button id="scoreReleaseBtn" class="primary" onclick="toggleScoreRelease()">Score & review: hidden</button>
           <button class="secondary" onclick="openMakeupDialog()">&#9998; Make-up…</button>
+          <button class="secondary" id="nigriPending" type="button" onclick="openPendingAnswers(activeLaunchId)" hidden></button>
           <button class="good" id="nigriMarksBtn" onclick="sendQuizMarksToNigri()" hidden>Send marks to Nigri</button>
           <button class="danger" onclick="stopLaunch()">&#9873; End quiz</button>
         </div>
@@ -1051,6 +1052,7 @@
           <!-- Nigri, for this quiz (ended or older too): send, when it was last sent, and marks that changed since -->
           <div class="results-nigri-row" id="resultsNigriRow">
             <button type="button" class="good" id="resultsNigriBtn" onclick="sendQuizMarksToNigri(resultsLaunchId,'resultsNigriStatus')" hidden>Send marks to Nigri</button>
+            <button type="button" class="secondary" id="resultsNigriPending" onclick="openPendingAnswers(resultsLaunchId)" hidden></button>
             <span id="resultsNigriInfo" class="small nigri-last-sent" hidden></span>
             <span id="resultsNigriStatus" class="small nigri-status" role="status"></span>
             <button type="button" class="secondary" id="resultsNigriPdfFix" onclick="addMissingNigriPdfs(resultsLaunchId,'resultsNigriStatus')" hidden></button>
@@ -1951,12 +1953,15 @@ function renderStudentResults(studentId){
   if(all.length>quizzes.length)html+='<tr><td colspan="'+(4+maxQ)+'"><button class="secondary" onclick="resultsStudentShowAll=true;renderResults()">Show all '+all.length+' quizzes</button></td></tr>';
   table.innerHTML=html+'</tbody>';
 }
-// Typed (free text) answers still waiting for the teacher in the quiz shown on Results. The quiz cannot go to Nigri until none are left.
+// Typed (free text) answers still waiting for the teacher: the very answers that stop the send to Nigri, wherever they are (this quiz,
+// a make-up or a retake), so the number here is always the number on the Nigri button. Waiting answers of a try that no longer counts are said apart.
 function renderMarkLeftBanner(){
   const box=document.getElementById('markLeftBanner');if(!box)return;
-  const l=allLaunches[resultsLaunchId],n=l?WQMarks.pendingCount(launchQuestions(l).length,allResponses[resultsLaunchId]||{}):0;
-  box.classList.toggle('hidden',!n);
-  box.innerHTML=n?'<span><b>&#9998; '+esc(WQMarks.pendingText(n))+'.</b> Click a question at the top (Q1, Q2…) to mark every boy, or a cell marked <b>&hellip;</b> for one. This quiz cannot be sent to Nigri until every typed answer is marked.</span>':'';
+  const l=allLaunches[resultsLaunchId],list=l&&window.nigriPendingAnswers?window.nigriPendingAnswers(resultsLaunchId):[],n=list.length,there=new Set(list.filter(x=>x.launchId!==resultsLaunchId).map(x=>x.attempt.toLowerCase()));
+  const by=allResponses[resultsLaunchId]||{},here=l?WQMarks.pendingCount(launchQuestions(l).length,Object.fromEntries(launchStudentRows(l).filter(st=>by[st.id]).map(st=>[st.id,by[st.id]]))):0,old=Math.max(0,here-list.filter(x=>x.launchId===resultsLaunchId).length);
+  box.classList.toggle('hidden',!n&&!old);
+  box.innerHTML=n?'<span><b>&#9998; '+esc(WQMarks.pendingText(n))+'.</b> '+(there.size?'Some are in another try of this quiz ('+esc([...there].join(', '))+'). ':'Click a question at the top (Q1, Q2…) to mark every boy, or a cell marked <b>&hellip;</b> for one. ')+'This quiz cannot be sent to Nigri until every typed answer is marked.</span><button type="button" class="primary" onclick="openPendingAnswers(resultsLaunchId)">Show me</button>'
+    :old?'<span><b>&#9998; '+esc(WQMarks.pendingText(old))+' in this try.</b> Another try of this quiz counts for '+(old===1?'that boy':'those boys')+', so this does not stop the marks from going to Nigri.</span>':'';
 }
 function renderResults(){
   populateResultsStudents();const studentId=document.getElementById('resultsStudentFilter')?.value||'';document.getElementById('notTakenBanner')?.classList.add('hidden');renderMarkLeftBanner();
@@ -2150,7 +2155,7 @@ populateProgressStudents();
 <script src="../sync-to-nigri/nigri-name-match.js?v=20261129-match"></script><script src="../sync-to-nigri/nigri-ids-core.js?v=20261206-ids"></script><script src="../sync-to-nigri/nigri-ids-setup.js?v=20261228-newtab"></script>
 <script src="nigri-topic-memory.js?v=20261206-topic"></script><script src="nigri-sync.js?v=20261224-failed"></script>
 <script src="../record_pesukim/weekly-nigri-roster.js?v=20261223-b3names"></script>
-<script src="nigri-quiz-marks.js?v=20261228-newtab"></script>
+<script src="nigri-quiz-marks.js?v=20261230-find"></script>
 <script src="teacher-simple.js?v=20261210-qc1"></script>
 </body>
 </html>

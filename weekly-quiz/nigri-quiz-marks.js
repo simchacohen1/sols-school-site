@@ -222,7 +222,51 @@
     if (!c) return 0;
     return rosterRowsForLaunch(c.root).reduce((n, st) => { const i = markInfo(c, st.id); return n + (i ? i.pending : 0); }, 0);
   }
-  const unmarkedMsg = n => 'Nothing was sent. ' + WQMarks.pendingText(n) + '. Click a cell marked … in the grid, mark each typed answer, then send the marks.';
+  const unmarkedMsg = n => 'Nothing was sent. ' + WQMarks.pendingText(n) + '. Press “' + pendingBtnText(n) + '”, mark each one, then send the marks.';
+  const pendingBtnText = n => n === 1 ? 'Show the typed answer to mark' : 'Show the ' + n + ' typed answers to mark';
+  // Exactly those answers, one by one: whose, in which try (they may be in a make-up or a retake, not in the quiz on the screen) and which question.
+  function pendingList(c) {
+    if (!c) return [];
+    return rosterRowsForLaunch(c.root).flatMap(st => {
+      const info = markInfo(c, st.id); if (!info || !info.pending) return [];
+      const mine = responsesOf(info.from)[st.id] || {}, out = [];
+      for (let i = 0; i < info.total; i++) if (WQMarks.isPending(mine[i] || mine[String(i)])) out.push({ studentId: st.id, name: st.name, launchId: info.from, i, attempt: attemptLabel(launchOf(info.from)) });
+      return out;
+    });
+  }
+  window.nigriPendingAnswers = launchId => pendingList(ctxFor(launchId));
+  // The list of those answers. "Mark it" opens that answer in the usual Review answer window; the list stays under it and updates itself.
+  let pendingBox = null;
+  function closePending() { if (!pendingBox) return; const b = pendingBox; pendingBox = null; document.removeEventListener('keydown', b.onKey, true); b.over.remove(); try { b.back && b.back.focus && b.back.focus(); } catch (e) {} }
+  function drawPending() {
+    if (!pendingBox) return;
+    const list = window.nigriPendingAnswers(pendingBox.launchId), key = JSON.stringify(list); if (key === pendingBox.key) return;
+    pendingBox.key = key;
+    pendingBox.title.textContent = list.length ? WQMarks.pendingText(list.length) : 'Every typed answer is marked';
+    pendingBox.note.textContent = list.length ? 'The marks cannot go to Nigri until these are marked. For each boy, only the try that counts is listed.' : 'The marks can be sent to Nigri now.';
+    pendingBox.rows.textContent = '';
+    pendingBox.rows.append(...list.map(x => {
+      const row = document.createElement('div'); row.className = 'pending-answer'; row.style.cssText = 'display:flex;gap:12px;align-items:center;justify-content:space-between;padding:8px 2px;border-top:1px solid #e3ebf3';
+      const who = document.createElement('div'), b = document.createElement('b'), where = document.createElement('div'); b.textContent = x.name; where.className = 'small'; where.textContent = x.attempt + ' · Question ' + (x.i + 1); who.append(b, where);
+      const go = document.createElement('button'); go.type = 'button'; go.className = 'primary'; go.textContent = 'Mark it'; go.setAttribute('aria-label', 'Mark ' + x.name + ', ' + x.attempt + ', question ' + (x.i + 1));
+      go.onclick = () => openAnswerModal(x.studentId, x.i, 'results', x.launchId);
+      row.append(who, go); return row;
+    }));
+  }
+  window.openPendingAnswers = launchId => {
+    if (!ctxFor(launchId)) return;
+    closePending();
+    const over = document.createElement('div'), box = document.createElement('div'), title = document.createElement('h2'), note = document.createElement('div'), rows = document.createElement('div'), close = document.createElement('button');
+    over.id = 'fttPendingAnswers'; over.className = 'modal-overlay'; over.style.cssText = 'z-index:98;padding:80px 16px 16px';   // below the class bar, under the Review answer window
+    [['role', 'dialog'], ['aria-modal', 'true'], ['aria-label', 'Typed answers to mark'], ['data-overlap-ok', 'a dialog opened on purpose from the typed answers button']].forEach(a => over.setAttribute(a[0], a[1]));
+    box.className = 'modal-box'; box.style.cssText = 'max-width:480px;max-height:100%;display:flex;flex-direction:column;box-sizing:border-box';
+    title.style.cssText = 'margin:0 0 4px'; note.className = 'small'; note.style.cssText = 'margin:0 0 10px'; rows.style.cssText = 'overflow:auto;min-height:0';
+    close.type = 'button'; close.className = 'secondary'; close.textContent = 'Close'; close.style.cssText = 'margin-top:12px;align-self:flex-end'; close.onclick = closePending;
+    const onKey = e => { const m = byId('answerModal'); if (e.key === 'Escape' && !(m && m.classList && !m.classList.contains('hidden'))) { e.stopPropagation(); closePending(); } };
+    box.append(title, note, rows, close); over.append(box);
+    pendingBox = { launchId, over, title, note, rows, key: '', onKey, back: document.activeElement };
+    drawPending(); document.addEventListener('keydown', onKey, true); document.body.appendChild(over); close.focus();
+  };
 
   // "Last sent to Nigri: Fri, Dec 18, 2:41 PM (mark #123)". '' = never sent.
   const fmtWhen = t => { const n = Number(t); return n ? new Date(n).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; };
@@ -243,11 +287,12 @@
 
   // The places that send: the quiz that is out (bottom bar, More menu) and the quiz open in Results (top, More menu, bottom of the page).
   const PLACES = [
-    { buttons: ['nigriMarksBtn', 'nigriMarksMoreBtn'], status: 'nigriMarksStatus', info: 'nigriLastSent', changes: '', launch: () => activeLaunchId },
-    { buttons: ['resultsNigriBtn', 'resultsNigriMoreBtn', 'resultsNigriTopBtn'], status: 'resultsNigriStatus', info: 'resultsNigriInfo', changes: 'resultsNigriChanges', pdfFix: 'resultsNigriPdfFix', launch: () => (typeof resultsLaunchId !== 'undefined' ? resultsLaunchId : '') }
+    { buttons: ['nigriMarksBtn', 'nigriMarksMoreBtn'], status: 'nigriMarksStatus', info: 'nigriLastSent', pending: 'nigriPending', changes: '', launch: () => activeLaunchId },
+    { buttons: ['resultsNigriBtn', 'resultsNigriMoreBtn', 'resultsNigriTopBtn'], status: 'resultsNigriStatus', info: 'resultsNigriInfo', pending: 'resultsNigriPending', changes: 'resultsNigriChanges', pdfFix: 'resultsNigriPdfFix', launch: () => (typeof resultsLaunchId !== 'undefined' ? resultsLaunchId : '') }
   ];
   let gateAllowed = false;
   function refreshButton() {
+    drawPending();
     PLACES.forEach(place => {
       const c = ctxFor(place.launch()), p = c ? plan(c) : { toSend: [], already: [], notDone: [], changed: [], unlisted: [] }, left = unmarkedLeft(c);
       const title = !c ? '' : left ? WQMarks.pendingText(left) + ': mark them first.'
@@ -260,6 +305,8 @@
         b.title = title;
         if (gateAllowed !== null) b.hidden = !gateAllowed;
       });
+      const find = byId(place.pending);
+      if (find) { find.hidden = !(left && gateAllowed); find.textContent = left ? pendingBtnText(left) : ''; }
       const info = place.info && byId(place.info);
       if (info) { info.textContent = c && gateAllowed ? lastSentText(c) : ''; info.hidden = !(c && gateAllowed); }
       const chBox = place.changes && byId(place.changes);
@@ -413,7 +460,7 @@
     const place = PLACES.find(x => x.status === statusId) || (c.id === activeLaunchId || c.rootId === rootOf(activeLaunchId || '') ? PLACES[0] : PLACES[1]);
     const status = byId(statusId || place.status), say = (t, cls) => { if (status) { status.textContent = t; status.className = 'small nigri-status ' + (cls || ''); } };
     const left = unmarkedLeft(c);
-    if (left > 0) { const m = unmarkedMsg(left); say(m, 'err'); alert(m); return; }
+    if (left > 0) { const m = unmarkedMsg(left); say(m, 'err'); alert(m); window.openPendingAnswers(c.id); return; }
     const p = plan(c);
     const changedLine = p.changed.length ? '\n\nChanged since sending (Nigri cannot be changed from here, fix in Nigri by hand): ' + p.changed.map(x => x.name + ' ' + x.was + '% → ' + x.now + '%').join(', ') : '';
     if (!p.toSend.length && p.unlisted.length) { const m = 'Nothing was sent. Not on the Nigri list for this class: ' + p.unlisted.map(x => x.name).join(', ') + '. To fix it: ask the owner to add them to the Nigri list.'; say(m, 'err'); alert(m); return; }

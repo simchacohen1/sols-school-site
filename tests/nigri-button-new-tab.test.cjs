@@ -3,8 +3,8 @@
 // out for a moment, until the saved sign-in is put back. The school check answered "signed-out" once and nobody listened to its later answer.
 // These tests run the real files together: nigri-school-gate.js, school-scope.js, nigri-connect.js and nigri-quiz-marks.js. Only the
 // sign-in, the database and the network are stand-ins. All names are fictional.
-// The stand-in database has NO access rules: it lets a teacher read his own school record. The real rules did not on 28 Dec 2026, so these
-// tests do not prove that a real teacher sees the button; e2e-staging/quiz-nigri-button-real-gate.spec.ts checks that.
+// The stand-in database has NO access rules. Who may read the school setting is tested in nigri-own-school-rules-emulator.test.cjs, and the
+// whole page with real sign-ins in e2e-staging/quiz-nigri-button-real-gate.spec.ts.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -30,12 +30,12 @@ const records = (over = {}) => ({
 const tick = (ms = 5) => new Promise(r => setTimeout(r, ms));
 
 // One Quiz Center page. signIn(user) is what Firebase reports; hold() keeps the database from answering until release().
-async function page({ data = records(), host = 'sols.tools', classId = 'testing', label = 'Testing', failReads = 0 } = {}) {
+async function page({ data = records(), host = 'sols.tools', classId = 'testing', label = 'Testing', failReads = 0, failOn = /teacherInvites/ } = {}) {
   const els = {}, byId = id => (els[id] = els[id] || { hidden: true, textContent: '', className: '' });
   const calls = [], alerts = [], timers = [];
   let onAuth, held = null, fails = failReads, current = null;
   const db = { ref: p => ({
-    once: async () => { if (held) await held.promise; if (fails > 0 && /teacherInvites/.test(p)) { fails--; throw new Error('offline'); } return { val: () => (p in data ? data[p] : null) }; },
+    once: async () => { if (held) await held.promise; if (fails > 0 && failOn.test(p)) { fails--; throw new Error('offline'); } const flag = /^(.*\/schools\/[^/]+)\/syncsToNigri$/.exec(p); return { val: () => (flag ? data[flag[1]]?.syncsToNigri ?? null : p in data ? data[p] : null) }; },
     child: () => ({ transaction: async fn => ({ committed: fn(null) !== undefined }), remove: async () => {} }), update: async () => {}
   }) };
   const auth = { onAuthStateChanged: fn => { onAuth = fn; } };
@@ -130,7 +130,7 @@ test('a read that failed is asked again a few times; it never counts as a yes', 
   assert.deepEqual(p.hidden(), []);
   const q = await page({ failReads: 99 });
   await q.signIn(TEACHER);
-  for (let i = 0; i < 6; i++) await q.runTimers();
+  for (let i = 0; i < 12; i++) await q.runTimers();
   assert.deepEqual(q.hidden(), FIVE);
 });
 
@@ -141,4 +141,20 @@ test('live site, a class with no Nigri class ("Testing"): the button shows, and 
   await p.box.sendQuizMarksToNigri();
   assert.match(p.alerts[0], /Nothing was sent\..*not linked to a Nigri class yet/);
   assert.deepEqual(p.calls, []);
+});
+
+test('a teacher\'s very first sign-in: the rules refuse until his invitation is linked, then the buttons show without a refresh', async () => {
+  const p = await page({ failReads: 1, failOn: /syncsToNigri$/ });
+  await p.signIn(TEACHER);
+  assert.equal(p.box.B3NigriGate.result.reason, 'check-failed'); assert.deepEqual(p.hidden(), FIVE);
+  await p.runTimers();
+  assert.deepEqual(p.hidden(), []);
+});
+
+test('a slow first sign-in: the invitation is linked only after the first 5 tries, and the buttons still show without a refresh', async () => {
+  const p = await page({ failReads: 5, failOn: /syncsToNigri$/ });
+  await p.signIn(TEACHER);
+  for (let i = 0; i < 4; i++) { await p.runTimers(); assert.deepEqual(p.hidden(), FIVE); }
+  await p.runTimers();
+  assert.deepEqual(p.hidden(), []);
 });

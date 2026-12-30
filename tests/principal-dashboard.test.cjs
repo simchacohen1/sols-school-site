@@ -187,7 +187,7 @@ test('Principal Center shows the owner\'s real name, not "Me", in its teacher li
   assert.match(js, /name: teacherName\(id, access\.supervisedTeachers\[id\]\.name\), n:/, 'teacher list');
   const home = fs.readFileSync(path.join(__dirname, '..', 'teacher-home.html'), 'utf8');
   assert.match(home, /B3SchoolScope\.teacherDisplayName\(id,t&&t\.name\)/, 'Supervised teachers line on Principal Home');
-  assert.match(home, /school-scope\.js\?v=20261211-ownername/, 'Teacher Home loads the school-scope.js that has the owner\'s name');
+  assert.match(home, /school-scope\.js\?v=20261228-flag2/, 'Teacher Home loads the school-scope.js that has the owner\'s name');
   const S = require('../school-scope.js');
   assert.equal(S.teacherDisplayName('x', 'Me'), S.OWNER_NAME);
 });

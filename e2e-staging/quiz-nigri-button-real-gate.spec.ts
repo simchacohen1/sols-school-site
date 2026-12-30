@@ -136,8 +136,28 @@ test('1. owner, tab he signed in on, B3 ET', ({ browser }) => seesTheButtons(bro
 test('2. owner, tab he signed in on, test class with no Nigri class', ({ browser }) => seesTheButtons(browser, owner!, 'same', 'custom', '2-owner-same-tab-test-class'));
 test('3. owner, new tab, B3 ET', ({ browser }) => seesTheButtons(browser, owner!, 'new', 'legacy', '3-owner-new-tab-b3'));
 test('4. owner, new tab, test class with no Nigri class', ({ browser }) => seesTheButtons(browser, owner!, 'new', 'custom', '4-owner-new-tab-test-class'));
-// Tests 5-7 (a teacher of a Nigri school sees the button and sends once) need a database rule that lets a teacher read his own school's
-// "Syncs to Nigri" setting. They come with that separate change.
+test('5. teacher of a Nigri school, tab he signed in on', ({ browser }) => seesTheButtons(browser, teacher!, 'same', 'custom', '5-teacher-same-tab'));
+test('6. teacher of a Nigri school, new tab', ({ browser }) => seesTheButtons(browser, teacher!, 'new', 'custom', '6-teacher-new-tab'));
+
+test('7. teacher in a new tab sends once; pressing again never sends a second mark (stand-in Nigri)', async ({ browser }) => {
+  const s = await session(browser, teacher!);
+  try {
+    const page = await openQuizCenter(s, 'new', 'custom');
+    await showLive(page);
+    await expect(page.locator('#nigriMarksBtn')).toHaveText('Send marks to Nigri (1)', { timeout: 15000 });
+    await page.locator('#nigriMarksBtn').click({ timeout: 12000 });
+    await expect(page.locator('#nigriLastSent')).toContainText('9001', { timeout: 60000 });
+    expect(s.posts).toHaveLength(1);
+    expect(s.posts[0].students).toHaveLength(1); expect(Number(s.posts[0].students[0].mark)).toBe(100);
+    await page.locator('#nigriMarksBtn').click();
+    await expect.poll(() => s.said.some(t => /already in Nigri, so nothing new was sent/.test(t)), { timeout: 15000 }).toBe(true);
+    expect(s.posts, 'no second mark').toHaveLength(1);
+    await page.screenshot({ path: path.join(SHOTS, '7-teacher-sent-once.png') });
+  } finally {
+    await s.ctx.close();
+    await rest('PATCH', ROOTS.custom.root + '/launches/' + LIVE, { nigriMarks: null, nigriMarksEntry: null, nigriSending: null });   // a retry starts clean
+  }
+});
 
 test('8. still hidden: a teacher whose school does not sync to Nigri, in a new tab; and after signing out', async ({ browser }) => {
   await rest('PUT', invitePath, 'test_school');

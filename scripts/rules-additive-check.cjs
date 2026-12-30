@@ -8,6 +8,8 @@ const fs = require('node:fs');
 
 // Paths (inside "rules") where a NEW node may appear that did not exist in the live rules.
 const ALLOWED_NEW = [
+  // 28 Dec 2026 (PENDING OWNER REVIEW, not deployed): a teacher reads only his OWN school's "Syncs to Nigri" setting. Read only.
+  ['b3Games', 'workspaces', '$workspaceId', 'schools', '$schoolId'],
   // 2026-11-27 (owner approved): students could not read their own class contributions or file refund requests
   // because the live rules never had these two nodes. Own-record read, and pending-only refund writes.
   ['studentRewards', 'classRewardContributionsByStudent'],

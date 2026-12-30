@@ -139,8 +139,14 @@
     // The invitation must really be this person's.
     if (!invite || String(invite.email || '').trim().toLowerCase() !== email) return { allowed: false, reason: 'no-invite', schoolId: '', schoolName: '' };
     const schoolId = typeof invite.schoolId === 'string' ? invite.schoolId : '';
-    const schools = schoolId && ID_RE.test(schoolId) ? { [schoolId]: await read(ws + '/schools/' + schoolId) } : {};
-    return nigriAccess({ isOwner: false, invite, schools });
+    // Only the one setting: the database lets a teacher read his own school's "Syncs to Nigri" and nothing else about a school, not even its name.
+    if (invite.active !== false && principal(invite)) return { allowed: false, reason: 'principal', schoolId, schoolName: '' };
+    const flag = schoolId && ID_RE.test(schoolId) ? await read(ws + '/schools/' + schoolId + '/syncsToNigri') : null;
+    // Refused is not "off". On a teacher's very first sign-in the page asks before the sign-in server has linked his invitation, so the
+    // rules refuse for a moment; the pages ask again after a "check-failed" (nigri-school-gate.js).
+    if (flag === undefined && invite.active !== false) return { allowed: false, reason: 'check-failed', schoolId, schoolName: '' };
+    const schools = typeof flag === 'boolean' ? { [schoolId]: { name: schoolId, syncsToNigri: flag } } : {};
+    return Object.assign(nigriAccess({ isOwner: false, invite, schools }), { schoolName: '' });
   }
 
   const MESSAGES = {

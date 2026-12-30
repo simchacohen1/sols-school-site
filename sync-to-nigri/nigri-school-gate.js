@@ -13,7 +13,7 @@
   const script = document.currentScript;
   const base = new URL('../', script && script.src || location.href); // site root
   const panelOnly = !!(script && script.dataset.mode === 'panel');
-  // data-owner-only="1": older pages that still sync with the service's own account; teachers use School Marks instead.
+  // data-owner-only="1": the separate Sync to Nigri pages. Regular teachers send marks from the Quiz Center only (owner, 29 Dec 2026).
   const ownerOnly = !!(script && script.dataset.ownerOnly === '1');
   let settle;
   const ready = new Promise(resolve => { settle = resolve; });
@@ -85,7 +85,7 @@
     await ensure(() => !!window.firebase.auth, 'firebase-auth-compat.js');
     await ensure(() => !!window.firebase.database, 'firebase-database-compat.js');
     if (!window.firebase.apps.length && !window.B3_FIREBASE_CONFIG) await add(new URL('firebase-config.js', base).href);
-    if (!window.B3SchoolScope) await add(new URL('school-scope.js?v=20261107', base).href);
+    if (!window.B3SchoolScope) await add(new URL('school-scope.js?v=20261228-flag2', base).href);
     return window.firebase.apps.length ? window.firebase.app() : window.firebase.initializeApp(window.B3_FIREBASE_CONFIG);
   }
 
@@ -95,7 +95,8 @@
     const db = app.database();
     const workspaceId = (window.B3_APP_CONTEXT && window.B3_APP_CONTEXT.workspaceId) || 'b3-2026';
     let turn = 0;
-    async function check(user, triesLeft) {
+    const WAITS = [3, 3, 3, 6, 12, 30];   // seconds
+    async function check(user, tried) {
       const mine = ++turn;
       if (!user) {
         cover(window.B3SchoolScope.message('signed-out'), true);
@@ -106,12 +107,13 @@
       if (mine !== turn) return; // someone else signed in, or he signed out, while this was being checked
       if (ownerOnly && result.allowed && result.reason !== 'owner') result = Object.assign({}, result, { allowed: false, reason: 'owner-only' });
       if (result.allowed) unlock();
-      else cover(result.reason === 'owner-only' ? 'This older page is for the owner. Use School Marks → Nigri to sync your marks.' : window.B3SchoolScope.message(result.reason), false);
+      else cover(result.reason === 'owner-only' ? 'This page is for the owner. Teachers send marks to Nigri from the Quiz Center.' : window.B3SchoolScope.message(result.reason), false);
       publish(result);
-      // A read that failed (weak Wi-Fi) is not an answer: ask again a few times. Every other "no" stays.
-      if (result.reason === 'check-failed' && triesLeft > 0) setTimeout(() => { if (mine === turn) check(user, triesLeft - 1); }, 3000);
+      // A read that failed (weak Wi-Fi, or a first sign-in whose invitation is still being linked) is not an answer: ask again for about a
+      // minute, less and less often. Every other "no" stays.
+      if (result.reason === 'check-failed' && tried < WAITS.length) setTimeout(() => { if (mine === turn) check(user, tried + 1); }, WAITS[tried] * 1000);
     }
-    auth.onAuthStateChanged(user => check(user, 3));
+    auth.onAuthStateChanged(user => check(user, 0));
   }
   start().catch(error => {
     console.warn('Nigri school check unavailable:', error);

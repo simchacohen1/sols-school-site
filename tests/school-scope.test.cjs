@@ -84,7 +84,12 @@ test('counting teachers per school', () => {
 });
 
 function fakeDb(data) {
-  return { ref: path => ({ once: async () => ({ val: () => (path in data ? data[path] : null) }) }) };
+  // Like the real rules: one setting of a school can be read, the school's whole record cannot.
+  return { ref: path => ({ once: async () => {
+    if (/\/schools(\/[^/]+)?$/.test(path)) throw new Error('PERMISSION_DENIED');
+    const flag = /^(.*\/schools\/[^/]+)\/syncsToNigri$/.exec(path);
+    return { val: () => (flag ? data[flag[1]]?.syncsToNigri ?? null : path in data ? data[path] : null) };
+  } }) };
 }
 const WS = 'b3Games/workspaces/b3-2026';
 
@@ -132,4 +137,15 @@ test('teacher names: the owner\'s own "Me" invitation shows his real name; other
   assert.equal(S.teacherDisplayName(ownerId, 'Rabbi S. Cohen'), 'Rabbi S. Cohen', 'a real name the owner saved is kept');
   assert.equal(S.teacherDisplayName('akiva_x', 'Rabbi Akiva Hall'), 'Rabbi Akiva Hall');
   assert.equal(S.teacherDisplayName('t1', 'Mendel'), 'Mendel', 'names that only start with "Me" are untouched');
+});
+
+test('checkNigri: a refused school setting is "check-failed" (asked again), never a final no; a principal is told so without that read', async () => {
+  const user = { uid: 'u1', email: 't@example.com', emailVerified: true };
+  const make = (invite, answer) => { const asked = []; return { asked, db: { ref: p => ({ once: async () => { asked.push(p); if (/syncsToNigri$/.test(p)) { if (answer === 'refused') throw new Error('PERMISSION_DENIED'); return { val: () => answer }; } return { val: () => (/teacherInvites/.test(p) ? invite : null) }; } }) } }; };
+  const at = teacher({ schoolId: 'negri_shluchim' });
+  for (const [invite, answer, want] of [[at, 'refused', 'check-failed'], [at, true, 'ok'], [at, false, 'school-off'], [at, null, 'unknown-school'], [teacher(), 'refused', 'no-school'], [{ ...at, active: false }, 'refused', 'no-invite']]) {
+    const r = await S.checkNigri({ db: make(invite, answer).db, user }); assert.deepEqual([r.reason, r.allowed], [want, want === 'ok']);
+  }
+  const p = make({ ...at, accountType: 'principal' }, 'refused'), r = await S.checkNigri({ db: p.db, user });
+  assert.deepEqual([r.reason, r.allowed, r.schoolId], ['principal', false, 'negri_shluchim']); assert.ok(!p.asked.some(x => /schools/.test(x)));
 });

@@ -62,8 +62,10 @@ test('gate fails closed: page content is hidden until the check passes', () => {
   assert.match(js, /start\(\)\.catch\(/);
 });
 
-test('old password-locked pages that sync with the service account are owner-only', () => {
-  for (const page of ['weekly-quiz/B3SchoolMarksBridge.html', 'weekly-quiz/chossid-lamdan.html']) {
+// Owner, 29 Dec 2026: regular teachers have no separate Sync to Nigri tool, only the Quiz Center. A school with Nigri on must not open these.
+test('every standalone Nigri page is owner-only; the Quiz Center is not', () => {
+  assert.doesNotMatch(read('weekly-quiz/teacher.html'), /nigri-school-gate\.js[^>]*data-owner-only/);
+  for (const page of GATED_PAGES) {
     assert.match(read(page), /nigri-school-gate\.js\?v=\d+" data-owner-only="1"><\/script>/, page);
   }
   assert.match(read('sync-to-nigri/nigri-school-gate.js'), /if \(ownerOnly && result\.allowed && result\.reason !== 'owner'\)/);
@@ -106,7 +108,7 @@ test('NigriConnect: teachers never send the shared key; password field is cleare
 
 test('Owner Admin: schools section, required school for new teachers and principals, owner-only move', () => {
   const html = read('owner-admin.html');
-  assert.match(html, /<script src="school-scope\.js\?v=\d+"><\/script>/);
+  assert.match(html, /<script src="school-scope\.js\?v=[\w-]+"><\/script>/);
   for (const id of ['schoolsCard', 'schoolMove', 'schoolName', 'addSchool', 'schools']) assert.match(html, new RegExp('id="' + id + '"'));
   // The school is the one that is open (issue #722): the add forms have no school dropdown.
   for (const id of ['teacherSchool', 'principalSchool', 'classSchool']) assert.doesNotMatch(html, new RegExp('id="' + id + '"'));

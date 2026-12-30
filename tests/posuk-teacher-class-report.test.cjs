@@ -116,10 +116,11 @@ test('Marking tab: Waiting to mark and Earlier recordings are Class Report cards
 test('opening tab: Marking when recordings wait (and the badge shows the number), Class Report when none, Marking for the Approval Center link', async () => {
   const a = html.indexOf('async function refreshWaitingBadge'), b = html.indexOf('/* ---------- More (under the Class Report)');
   assert.ok(a > 0 && b > a);
-  async function run({ pending, linked, fail }) {
+  async function run({ pending, linked, fail, principal }) {
     const badge = { textContent: '' }, opened = [];
     const ctx = {
       markingViewRequested: linked, setTab: t => opened.push(t), console: { warn() {} },
+      principalView: { on: () => !!principal, open: () => opened.push('where he was') },
       markingScopeClassIds: async () => ['x'],
       scopedRosterSnapshot: async () => ({ val: () => ({ a: {}, b: {} }) }),
       scopedStudentData: async () => { if (fail) throw new Error('offline'); return { val: () => ({ a: Object.fromEntries(Array.from({ length: pending }, (_, i) => ['k' + i, { id: 'k' + i, status: 'pending' }])), b: { z: { id: 'z', status: 'gold' } } }) }; },
@@ -132,6 +133,7 @@ test('opening tab: Marking when recordings wait (and the badge shows the number)
   }
   assert.deepEqual(await run({ pending: 3 }), { opened: 'grade', badge: '3' });
   assert.deepEqual(await run({ pending: 0 }), { opened: 'overview', badge: '' });
+  assert.deepEqual(await run({ pending: 3, principal: true }), { opened: 'where he was', badge: '3' }, 'a principal opens on the tab he left (the Class Report the first time), not on Marking');
   assert.deepEqual(await run({ pending: 0, linked: true }), { opened: 'grade', badge: '' });
   assert.deepEqual(await run({ pending: 0, fail: true }), { opened: 'grade', badge: '' }, 'if the count cannot be read it opens Marking, as before');
 });

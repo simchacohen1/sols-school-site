@@ -21,6 +21,7 @@ function load(now) {
     B3SubmissionOpenCore: {isPosukOpen: () => true},
     studentsMap: {}, teacherAccess: {role: "teacher"}, POSUK_GOLD_POINTS: 10,
     document: {getElementById: el, querySelectorAll: () => [], addEventListener() {}},
+    principalView: { where: () => "" },   // a teacher
     escapeHtml: s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]),
     formatDuration: s => Math.round(s) + "s", gradeRefLabel: s => "Perek " + s.perek + " · Posuk " + s.startPosuk,
     gradeScoreOf: s => s.status === "pending" ? null : s.score,

@@ -101,6 +101,10 @@
   function create(page){
     const esc = page.esc, PLAY_WAIT_MS = 10000;
     const st = { range:null, sefer:'', subs:{}, newest:{}, columns:[], tally:null, pickedBoy:'', run:0 };
+    // A principal who changes the class keeps the pesukim he chose, as long as they are in this sefer (teacher.html, principalView).
+    const start = page.startRange ? page.startRange() : null, perekOk = n => page.perakim().includes(n);
+    if(start && start.sefer === page.sefer() && ((start.mode === 'perek' && perekOk(start.perek)) || (start.mode === 'custom' && start.from && start.to && perekOk(start.from.perek) && perekOk(start.to.perek)) ||
+      (start.mode === 'parsha' && Array.isArray(start.names) && start.names.length && start.names.every(n => page.seferOfParsha(n) === start.sefer)))){ const { sefer, ...range } = start; st.range = range; st.sefer = sefer; }
     let host = null, playing = null;   // playing: { sid, key, audio }
 
     /* ----- which pesukim ----- */
@@ -320,6 +324,7 @@
     }
     async function setRange(range){
       stop(); st.range = range; st.sefer = page.sefer();
+      if(page.keepRange) page.keepRange(range, st.sefer);
       if(await recount()) await draw();
     }
     async function open(el, force){

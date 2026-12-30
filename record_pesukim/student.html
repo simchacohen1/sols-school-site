@@ -426,6 +426,14 @@
     100%{ box-shadow: 0 4px 0 #6e1f28, 0 0 0 0 rgba(140,47,57,0); }
   }
   audio{ flex:1; min-width:180px; height:38px; }
+  /* The teacher's example recording: Play, Stop, where we are (drag or tap), time and speed on one line; on a phone the line goes on below. */
+  .teacher-help-player{ margin:6px 0; text-align:left; direction:ltr; display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; flex:1 1 100%; min-width:0; max-width:760px; }
+  .teacher-help-player .teacher-help-seek{ flex:1 1 150px; width:150px; min-width:110px; height:32px; margin:0; padding:0; accent-color:#1f3d73; cursor:pointer; touch-action:pan-y; }
+  .teacher-help-player .teacher-help-seek:disabled{ opacity:.45; cursor:default; }
+  .teacher-help-player .teacher-help-seek:focus-visible, .teacher-help-player .teacher-help-rate:focus-visible{ outline:3px solid #1f3d73; outline-offset:2px; border-radius:8px; }
+  .teacher-help-player .teacher-help-time{ flex:0 0 auto; min-width:84px; font-weight:700; font-size:.9rem; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .teacher-help-player .teacher-help-rate{ direction:ltr; flex:0 0 auto; width:auto; min-width:0; margin:0; padding:5px 6px; font-size:.9rem; font-weight:700; border:2px solid #1f3d73; border-radius:10px; background:#fff; color:#1f3d73; }
+  .teacher-help-player .teacher-help-problem{ flex:1 1 100%; font-weight:700; color:#8c2f39; }
   .teacher-audio-locked{ opacity:.4; filter:grayscale(1); cursor:not-allowed; }
   .teacher-audio-hint{ font-size:.85rem; color:#6b5a3a; font-weight:600; }
   .status-tag{
@@ -3852,7 +3860,9 @@ function discardActiveRecordings(){
   return discarded;
 }
 function stopTeacherHelpAudio(){
-  if(teacherHelpAudio){ try{ teacherHelpAudio.pause(); }catch(_e){} teacherHelpAudio = null; }
+  const a = teacherHelpAudio;
+  teacherHelpAudio = null;
+  if(a){ try{ a.pause(); a.currentTime = 0; }catch(_e){} }
   setTeacherHelpState('idle');
 }
 function setTeacherHelpState(state){
@@ -3875,45 +3885,104 @@ async function studentClassIdForHelp(){
   }catch(_e){ teacherHelpClassId = ''; }
   return teacherHelpClassId;
 }
+const TEACHER_HELP_RATES = [0.5, 0.75, 1, 1.25, 1.5];
+let teacherHelpRate = 1;   // one speed for every example on the page, until he leaves it
+function teacherHelpClock(sec){ const n = Math.max(0, Math.floor(Number(sec) || 0)); return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'); }
+// Recordings made in a browser often do not say how long they are. A second, silent copy is asked for its end, so the one he hears is never moved.
+function measureTeacherHelp(url, done){
+  const probe = new Audio(); let asked = false, over = false;
+  const stop = sec => { if(over) return; over = true; clearTimeout(timer); probe.onloadedmetadata = probe.ondurationchange = probe.onseeked = probe.onerror = null; done(sec); };
+  const look = () => {
+    if(Number.isFinite(probe.duration) && probe.duration > 0) stop(probe.duration);
+    else if(!asked){ asked = true; try{ probe.currentTime = 1e7; }catch(_e){ stop(0); } }
+  };
+  const timer = setTimeout(() => stop(0), 20000);
+  probe.preload = 'metadata'; probe.muted = true;
+  probe.onloadedmetadata = probe.ondurationchange = look;
+  probe.onseeked = () => stop(Number.isFinite(probe.duration) ? probe.duration : probe.currentTime);
+  probe.onerror = () => stop(0);
+  probe.src = url;
+}
+// His own recording starts playing: the teacher's audio waits (never two at once). The teacher's audio itself is not in the page, so it never gets here.
+document.addEventListener('play', () => { if(teacherHelpState === 'playing' && teacherHelpAudio) teacherHelpAudio.pause(); }, true);
 function addTeacherHelpButton(host, audioUrl){
   const wrap = document.createElement('div');
-  wrap.className = 'teacher-help-wrap';
-  wrap.style.cssText = 'margin:6px 0;text-align:left;direction:ltr;display:flex;flex-wrap:wrap;gap:6px;align-items:center;';
+  wrap.className = 'teacher-help-wrap teacher-help-player';
+  wrap.setAttribute('role', 'group'); wrap.setAttribute('aria-label', 'Your teacher’s example');
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'btn small teacher-help-btn';
   const stopBtn = document.createElement('button');
   stopBtn.type = 'button'; stopBtn.className = 'btn small teacher-help-stop';
   stopBtn.textContent = '⏹ Stop'; stopBtn.hidden = true;
+  const seek = document.createElement('input');
+  seek.type = 'range'; seek.className = 'teacher-help-seek'; seek.min = '0'; seek.max = '1'; seek.step = 'any'; seek.value = '0'; seek.disabled = true;
+  seek.setAttribute('aria-label', 'Place in your teacher’s example');
+  const time = document.createElement('span'); time.className = 'teacher-help-time';
+  const rate = document.createElement('select');
+  rate.className = 'teacher-help-rate'; rate.setAttribute('aria-label', 'Speed'); rate.title = 'Speed';
+  TEACHER_HELP_RATES.forEach(v => { const o = document.createElement('option'); o.value = String(v); o.textContent = v + '×'; rate.appendChild(o); });
+  const problem = document.createElement('span'); problem.className = 'teacher-help-problem'; problem.setAttribute('role', 'status'); problem.hidden = true;
   const idle = '🎧 Need help? Hear it';
+  const a = new Audio(); let length = 0, failed = false;
+  a.preload = 'metadata';
+  const mine = () => teacherHelpAudio === a;
+  const drawPlace = () => {
+    const at = Math.min(a.currentTime || 0, length || Infinity);
+    seek.disabled = !length || failed;
+    seek.max = String(length || 1); seek.value = String(length ? at : 0);
+    time.textContent = teacherHelpClock(at) + ' / ' + (length ? teacherHelpClock(length) : '–:––');
+    seek.setAttribute('aria-valuetext', teacherHelpClock(at) + (length ? ' of ' + teacherHelpClock(length) : ''));
+  };
+  const setLength = sec => { if(sec > 0 && Number.isFinite(sec)){ length = sec; drawPlace(); } };
   // The play button doubles as Pause / Play (resume); Stop always goes back to the start.
   wrap._sync = () => {
-    const mine = !!teacherHelpAudio && teacherHelpAudio._wrap === wrap;
-    const st = mine ? teacherHelpState : 'idle';
+    const st = mine() ? teacherHelpState : 'idle';
     btn.textContent = st === 'playing' ? '⏸ Pause' : st === 'paused' ? '▶ Play' : idle;
     stopBtn.hidden = st === 'idle';
+    rate.value = String(teacherHelpRate);
+    a.defaultPlaybackRate = a.playbackRate = teacherHelpRate;
+    drawPlace();
   };
-  const finish = a => { if(teacherHelpAudio === a){ teacherHelpAudio = null; setTeacherHelpState('idle'); } else wrap._sync(); };
+  const fail = () => {
+    failed = true;
+    if(mine()) stopTeacherHelpAudio();
+    problem.textContent = 'Your teacher’s recording could not play. Tap “Hear it” to try again.'; problem.hidden = false;
+    drawPlace();
+  };
+  ['preservesPitch', 'webkitPreservesPitch', 'mozPreservesPitch'].forEach(k => { if(k in a) a[k] = true; });   // slower, but not a deeper voice
+  a.onloadedmetadata = a.ondurationchange = () => setLength(a.duration);
+  a.ontimeupdate = a.onseeked = drawPlace;
+  a.onended = () => { if(!length) setLength(a.currentTime); if(mine()) stopTeacherHelpAudio(); };
+  a.onerror = fail;
+  // Paused or started by something else (a headset button): the record buttons always follow what is really heard.
+  a.onpause = () => { if(mine() && teacherHelpState === 'playing' && a.paused && !a.ended) setTeacherHelpState('paused'); };
+  a.onplay = () => { if(!mine() || teacherHelpState !== 'playing') a.pause(); };
+  a.src = audioUrl;
+  measureTeacherHelp(audioUrl, setLength);
   btn.onclick = () => {
-    const mine = teacherHelpAudio && teacherHelpAudio._wrap === wrap;
-    if(mine && teacherHelpState === 'playing'){ teacherHelpAudio.pause(); setTeacherHelpState('paused'); return; }
-    if(mine && teacherHelpState === 'paused'){
-      discardActiveRecordings();
-      setTeacherHelpState('playing');
-      teacherHelpAudio.play().catch(() => finish(teacherHelpAudio));
-      return;
-    }
-    // Starting the teacher's audio cancels a recording in progress (the partial take is not kept).
+    if(mine() && teacherHelpState === 'playing'){ a.pause(); setTeacherHelpState('paused'); return; }
+    // Starting the teacher's audio cancels a recording in progress (the partial take is not kept). Finished recordings are not touched.
     discardActiveRecordings();
-    stopTeacherHelpAudio();
-    const a = new Audio(audioUrl); a._wrap = wrap; teacherHelpAudio = a;
-    a.onended = () => finish(a);
-    a.onerror = () => finish(a);
+    if(!mine()) stopTeacherHelpAudio();
+    document.querySelectorAll('audio').forEach(x => { if(!x.paused) x.pause(); });
+    if(failed){ failed = false; problem.hidden = true; a.load(); }
+    teacherHelpAudio = a;
     setTeacherHelpState('playing');
-    a.play().catch(() => finish(a));
+    a.play().catch(err => { if(!err || err.name !== 'AbortError') fail(); });   // AbortError: he tapped Pause at once
   };
   stopBtn.onclick = () => { stopTeacherHelpAudio(); };
-  wrap.appendChild(btn); wrap.appendChild(stopBtn);
+  // Choosing a place or a speed only does that: it never starts the audio and never touches his recordings.
+  const goTo = sec => { if(!length || failed) return; a.currentTime = Math.min(Math.max(0, sec), Math.max(0, length - 0.2)); drawPlace(); };
+  seek.oninput = () => goTo(Number(seek.value));
+  seek.onkeydown = e => {
+    const by = { ArrowLeft:-5, ArrowDown:-5, ArrowRight:5, ArrowUp:5, PageDown:-15, PageUp:15 }[e.key];
+    if(by) goTo(a.currentTime + by); else if(e.key === 'Home') goTo(0); else if(e.key === 'End') goTo(length); else return;
+    e.preventDefault(); e.stopPropagation();
+  };
+  rate.onchange = () => { teacherHelpRate = Number(rate.value) || 1; document.querySelectorAll('.teacher-help-wrap').forEach(w => { if(typeof w._sync === 'function') w._sync(); }); };
+  wrap.append(btn, stopBtn, seek, time, rate, problem);
   wrap._sync();
+  host.style.flexWrap = 'wrap';   // several pesukim: the player goes on its own line under its posuk
   host.appendChild(wrap);
   applyTeacherAudioLock();
 }

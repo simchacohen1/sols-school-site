@@ -90,7 +90,7 @@ async function trackAudio(page: Page) {
     (window as any).Audio.prototype = Real.prototype;
   });
 }
-const audioState = (page: Page) => page.evaluate(() => { const l = (window as any).__audios; const a = l[l.length - 1]; return a ? { t: a.currentTime, paused: a.paused, count: l.length } : null; });
+const audioState = (page: Page) => page.evaluate(() => { const l = (window as any).__audios.filter((a: any) => !a.muted); const a = l[l.length - 1]; return a ? { t: a.currentTime, paused: a.paused, count: l.length } : null; });
 
 async function openPosuk(page: Page, at: { perek: number; posuk: number } = { perek: 1, posuk: 1 }) {
   await page.goto(SITE + '/record_pesukim/student.html?sefer=Bereishis&perek=' + at.perek + '&posuk=' + at.posuk, { waitUntil: 'domcontentloaded' });
@@ -145,7 +145,7 @@ test('Pause keeps the place, Play resumes, Stop goes back to the start; the mic 
   await expect(mic).not.toHaveClass(/teacher-audio-locked/);
   await help.click();
   const again = await audioState(page);
-  expect(again!.count).toBe(paused!.count + 1);
+  expect(again!.count).toBe(paused!.count);   // the same audio, from its start
   expect(again!.t).toBeLessThan(paused!.t);
   await shot(page, 'stop-then-play-restarts-from-the-start');
   await page.context().close();

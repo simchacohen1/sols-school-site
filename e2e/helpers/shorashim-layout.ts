@@ -8,7 +8,7 @@ export const problems = (page: Page) => page.evaluate(() => {
   const shown = (e: Element) => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 2 && r.height > 2 && cs.visibility !== 'hidden' && cs.display !== 'none' && !e.closest('.hidden') && !e.closest('[data-overlap-ok]'); };
   const sel = 'button, .choice, .say, .target, .tab, .feedback, .progress, .hud, .qsub, .qtext, .gprompt, .prompt, .racetrack, .lane, .racer, .tracewrap, .trword, .arena, .mgrid, .tfpair, .tfmsg, .fcard, .decobar, .picspot, .side, .sidecard, .tiles, .match .col';
   // a long list scrolls inside its own box: only the part of a row that is really on screen counts, and the box itself must be on screen
-  const LISTS = '.knowbox, .allbox, .prlist, .prsheets', listOf = (e: Element) => { const l = e.closest(LISTS); return l === e ? null : l; };
+  const LISTS = '.knowbox, .allbox, .prlist, .prchips, .prsheets', listOf = (e: Element) => { const l = e.closest(LISTS); return l === e ? null : l; };
   const seen = (e: Element) => { const r = e.getBoundingClientRect(), l = listOf(e); if (!l) return r; const q = l.getBoundingClientRect(), left = Math.max(r.left, q.left), top = Math.max(r.top, q.top); return new DOMRect(left, top, Math.max(0, Math.min(r.right, q.right) - left), Math.max(0, Math.min(r.bottom, q.bottom) - top)); };
   const els = (Array.from(document.querySelectorAll(sel + ', ' + LISTS)).filter(shown) as HTMLElement[]).filter(e => { const r = seen(e); return r.width > 2 && r.height > 2; });
   for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {

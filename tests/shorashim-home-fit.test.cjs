@@ -40,6 +40,6 @@ test('the top tabs wrap to a second row instead of being cut off', () => {
 });
 
 test('the new CSS is loaded (cache bust)', () => {
-  assert.ok(/style\.css\?v=2026122\d-/.test(html));
-  assert.ok(/look\.css\?v=2026122\d-/.test(html));
+  assert.ok(/style\.css\?v=(202612[23]\d|202[7-9]\d{4})-/.test(html));
+  assert.ok(/look\.css\?v=(202612[23]\d|202[7-9]\d{4})-/.test(html));
 });

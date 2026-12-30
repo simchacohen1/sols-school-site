@@ -29,7 +29,7 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
 <script src="../../game-gate.js?v=20261222-demo1" data-game-id="shorashim"></script>
 <title>Shorashim | SOLS Tools</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gveret+Levin&family=Nunito:wght@700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=20261228-print2">
+<link rel="stylesheet" href="style.css?v=20261230-perek4">
 <link rel="stylesheet" href="look.css?v=20261226-guided7">
 <script src="../../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
 <script src="../../vendor/firebase/12.15.0/firebase-auth-compat.js"></script>
@@ -137,11 +137,14 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
     <div class="card printcard">
       <div class="rwhead"><h2>🖨️ Print cards</h2><span class="knowcount" id="prCount" role="status"></span><select id="prPart" class="hidden" aria-label="Print all of it or one part"></select><button class="btn primary" id="prGo" type="button">Print</button><button class="btn ghost" id="prBack" type="button">&larr; Back</button></div>
       <div class="printcols">
-        <div class="printpick">
+        <div class="printpick" id="prPick" data-bug-avoid>
           <select id="prWhat" aria-label="Which words to print"></select>
+          <div class="prperek hidden" id="prPerek"><button class="btn ghost small" id="prPesukim" type="button" aria-expanded="false" aria-controls="prPanel"></button><button class="btn ghost small" id="prSkip" type="button" aria-expanded="false" aria-controls="prPanel"></button></div>
+          <div class="prpanel hidden" id="prPanel" role="group" aria-labelledby="prPanelTitle"><h3 id="prPanelTitle"></h3><div class="prrange"><label>From <select id="prA"></select></label><label>to <select id="prB"></select></label><button class="btn ghost small" id="prAB" type="button">Choose only these</button></div><label class="prroots hidden" id="prRoots"><input type="checkbox" id="prRootsOn" checked> Also leave out other words from the same root</label><div class="prchips" id="prChips" dir="rtl"></div><div class="prrange"><button class="btn ghost small" id="prChipAll" type="button">All</button><button class="btn ghost small" id="prChipNone" type="button">None</button><button class="btn primary small" id="prDone" type="button">Done</button></div></div>
+          <div class="prsum hidden" id="prSum" role="status"><b id="prSumText"></b><button class="btn ghost small" id="prSame" type="button" aria-pressed="false"></button><button class="btn ghost small" id="prLeft" type="button" aria-pressed="false"></button><button class="btn ghost small" id="prNoCard" type="button" aria-pressed="false"></button></div>
           <input id="prFind" type="search" placeholder="Search in Hebrew or English" aria-label="Search the words" autocomplete="off" dir="auto">
           <div class="prrange"><label>Cards <input id="prFrom" type="number" inputmode="numeric" min="1"></label><label>to <input id="prTo" type="number" inputmode="numeric" min="1"></label><button class="btn ghost small" id="prRange" type="button">Choose only these</button></div>
-          <div class="row left"><button class="btn ghost small" id="prAll" type="button">Choose all shown</button><button class="btn ghost small" id="prNone" type="button">Clear</button></div>
+          <div class="row left prbtns"><button class="btn ghost small" id="prAll" type="button">Choose all shown</button><button class="btn ghost small" id="prNone" type="button">Clear</button></div>
           <div class="prlist" id="prList" role="group" aria-label="Words"></div>
         </div>
         <div class="printside"><p class="rule" id="prNote">Print on both sides and choose <b>Flip on long edge</b>. Then cut on the lines.</p><div class="prnav hidden" id="prNav"><button class="btn ghost small" id="prPrev" type="button" aria-label="Earlier sheets">&larr;</button><span id="prAt" role="status"></span><button class="btn ghost small" id="prNext" type="button" aria-label="Later sheets">&rarr;</button></div><div class="prsheets" id="prSheets" tabindex="0" aria-label="How the pages will look"></div></div>
@@ -382,7 +385,7 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
 <script src="pics.js?v=20261220-choicepics"></script>
 <script src="source.js?v=20261228-start1"></script>
 <script src="lists.js?v=20261228-source1"></script>
-<script src="wordbook.js?v=20261228-print1"></script>
+<script src="wordbook.js?v=20261230-perek4"></script>
 <script src="cards.js?v=20261227-race4"></script>
 <script src="rounds.js?v=20261227-race4"></script>
 <script src="rewards.js?v=20261228-source1"></script>
@@ -392,7 +395,7 @@ try { if (window.B3Guest && window.B3Guest.isGuest()) location.replace('../index
 <script src="active-time.js?v=20261216-active1"></script>
 <script src="../../shared/natural-voice.js?v=20261223-voice1"></script>
 <script src="match.js?v=20261224-match1"></script>
-<script src="app.js?v=20261228-print2ss"></script>
+<script src="app.js?v=20261230-perek4ss"></script>
 <script src="../../assignment-center/homework-mode.js?v=20261108-hw649"></script>
 <script src="homework.js?v=20261214-boys1"></script>
 <script defer src="../../student-lock.js?v=20261220-ol6" data-feature="shorashim"></script>

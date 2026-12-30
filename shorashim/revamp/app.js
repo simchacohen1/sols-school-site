@@ -76,6 +76,8 @@
   let builtinLists = null;
   const loadBuiltin = async () => builtinLists || (builtinLists = ((await (await fetch('lists.json?v=20261215-vocab3')).json()).lists || []));
   let perakimData = null;
+  let pesukimData = null;   // every pasuk of each card, only for printing chosen pesukim
+  const loadPesukim = async () => { if (!pesukimData) { const r = await fetch('pesukim.json?v=20261230-pesukim3'); if (!r.ok) throw new Error('pesukim.json ' + r.status); pesukimData = await r.json(); } return pesukimData; };
   const loadPerakim = async () => { if (!perakimData) { const r = await fetch('perakim.json?v=20261221-perakim'); if (!r.ok) throw new Error('perakim.json ' + r.status); perakimData = await r.json(); } return perakimData; };
   const RANK = { mastered: 3, learning: 2, needs: 1 }, rank = w => RANK[E.statusOf(w)] || 0;
   /* View all words (owner 2026-12-21): every word of the perek he is on, in one list: Hebrew, English, picture, and mastered / learning / new.
@@ -457,8 +459,8 @@
     const own = /^c-/.test(st.listKey || '') && !Src.perekOf(st.listKey) ? st.main.full : [];
     return (wordBook = { words: WB.book({ vocab: st.vocab, lists: lists.filter(l => l.entries), perakim: data, own }), lists, data, own });
   }
-  const whereOptions = b => '<option value="">All words</option><option value="vocab1">Vocab 1 to 3</option>' + (b.own.length ? '<option value="own">My class list</option>' : '') + b.lists.filter(l => l.entries && !/^perek/.test(l.key)).map(l => '<option value="' + esc(l.key) + '">' + esc(l.name) + '</option>').join('')
-    + '<optgroup label="Bereishis">' + Object.keys(b.data.perakim).map(n => '<option value="p' + n + '">Perek ' + n + '</option>').join('') + '</optgroup>';
+  const whereOptions = (b, heb) => '<option value="">All words</option><option value="vocab1">Vocab 1 to 3</option>' + (b.own.length ? '<option value="own">My class list</option>' : '') + b.lists.filter(l => l.entries && !/^perek/.test(l.key)).map(l => '<option value="' + esc(l.key) + '">' + esc(l.name) + '</option>').join('')
+    + '<optgroup label="Bereishis">' + Object.keys(b.data.perakim).map(n => '<option value="p' + n + '">Perek ' + (heb ? WB.heNum(n) + '\u200E (' + n + ')' : n) + '</option>').join('') + '</optgroup>';
   const findIn = (b, q, where) => WB.find(b.words, { q, where, order: /^p\d+$/.test(where) ? b.data.perakim[where.slice(1)] : null });
   const cardPic = c => c.ids.map(pictureOf).find(Boolean) || '';   // only an approved picture, never a stand-in
   const placeText = c => { const p = c.perakim; return p.length ? 'Perek ' + p.slice(0, 4).join(', ') + (p.length > 4 ? ' +' + (p.length - 4) : '') : c.sources.includes('booklet') ? 'Booklet' : c.sources.includes('vocab1') ? 'Vocab' : ''; };
@@ -483,29 +485,62 @@
   async function openPrint() {
     const b = await loadBook(); if (st.round || st.mode === 'speed' || st.mode === 'review' || st.mode === 'place') return;
     const mine = st.demo ? '' : '<optgroup label="My words"><option value="my:learn">Words I am learning</option><option value="my:review">My review words</option></optgroup>';
-    $('prWhat').innerHTML = mine + (st.demo ? '<optgroup label="Lists">' + whereOptions(b).replace('<optgroup label="Bereishis">', '</optgroup><optgroup label="Bereishis">') : '<option value="' + classWhere() + '">' + (onPerek() ? 'All the words of Perek ' + perekNo() : 'All my class words') + '</option>');   // a boy prints his own words or his class's, not any list he likes
+    $('prWhat').innerHTML = mine + (st.demo ? '<optgroup label="Lists">' + whereOptions(b, true).replace('<optgroup label="Bereishis">', '</optgroup><optgroup label="Bereishis">') : '<option value="' + classWhere() + '">' + (onPerek() ? 'All the words of Perek ' + perekNo() : 'All my class words') + '</option>');   // a boy prints his own words or his class's, not any list he likes
     $('prWhat').value = onPerek() ? 'p' + perekNo() : st.demo ? '' : 'my:learn'; $('prFind').value = '';
     st.printPick = new Set(onPerek() || !st.demo ? printList().map(c => c.id) : []); st.prMax = PRINT_LIST;
-    choicesChanged(); show('v-print');
+    st.prPk = null; choicesChanged(); show('v-print');
+    if (st.demo && !pesukimData) loadPesukim().then(() => { if (!$('v-print').classList.contains('hidden')) renderPrint(); }, () => {});   // without it everything else still prints
   }
+  /* The teacher's two choices inside a perek (owner 2026-12-30, issue 1608): which pesukim, and which perakim's words the boys already had. Only for printing: no list, setting or progress is changed. */
+  function perekPick() {
+    const m = st.demo && /^p(\d+)$/.exec($('prWhat').value); if (!m) return null;
+    const n = Number(m[1]), s = st.prPk && st.prPk.n === n ? st.prPk : (st.prPk = { n, pesukim: null, skip: new Set(), open: '', view: '', cardsOnly: false }), index = (pesukimData && pesukimData.perakim[n]) || null;
+    return { s, index, r: WB.perekCards(findIn(wordBook, '', 'p' + n), { index, pesukim: s.pesukim, skip: s.skip, cardsOnly: s.cardsOnly, words: wordBook.words }) };
+  }
+  const pkOn = s => !!(s.pesukim || s.skip.size);
+  function pkChanged() { const k = perekPick(); k.s.view = ''; $('prFind').value = ''; st.prMax = PRINT_LIST; st.printPick = new Set(k.r.cards.map(c => c.id)); choicesChanged(); }   // exactly the cards that fit are chosen; he can still tap any word on or off
+  function renderPerekPick(k) {
+    $('prPerek').classList.toggle('hidden', !k); $('prPick').classList.toggle('picking', !!(k && k.s.open)); $('prPick').classList.toggle('perek', !!(k && k.index)); $('prPick').classList.toggle('viewing', !!(k && k.s.view)); $('prPanel').classList.toggle('hidden', !(k && k.s.open)); if (!k) return;
+    const s = k.s, total = k.index ? k.index.pesukim : 0, some = s.pesukim ? [...s.pesukim] : [];
+    $('prPesukim').disabled = !k.index; $('prPesukim').innerHTML = '<b>Pesukim:</b> ' + (!k.index ? 'all' : !s.pesukim ? 'all ' + total : some.length ? '<bdi>' + WB.heList(some) + '</bdi> (' + some.length + ')' : 'none');
+    $('prPesukim').title = k.index ? '' : 'Choosing pesukim is ready for Perek ' + Object.keys((pesukimData || { perakim: {} }).perakim).map(WB.heNum).join(', ') + ' only.';
+    $('prSkip').disabled = s.n < 2; $('prSkip').innerHTML = '<b>Skip words from:</b> ' + (s.skip.size ? '<bdi>' + WB.heList([...s.skip]) + '</bdi>' : 'none');
+    [['prPesukim', 'pesukim'], ['prSkip', 'skip']].forEach(([id, o]) => { $(id).setAttribute('aria-expanded', String(s.open === o)); $(id).classList.toggle('on', s.open === o); });
+    $('prSum').classList.toggle('hidden', !pkOn(s) && !k.index); const roots = k.index && !s.cardsOnly, also = k.r.left.filter(x => x.same.length).length; $('prSumText').textContent = num(k.r.cards.length) + ' existing vocabulary ' + (k.r.cards.length === 1 ? 'card' : 'cards') + (s.skip.size ? ', ' + num(k.r.left.length) + ' left out' : '') + (s.skip.size && !roots ? ' (only the same cards; roots not compared)' : '');
+    $('prSame').classList.toggle('hidden', !also); $('prSame').textContent = s.view === 'same' ? 'Back to the cards' : num(also) + ' from old roots'; $('prSame').setAttribute('aria-pressed', String(s.view === 'same'));
+    $('prLeft').classList.toggle('hidden', !k.r.left.length); $('prLeft').textContent = s.view === 'left' ? 'Back to the cards' : 'All ' + num(k.r.left.length) + ' left out'; $('prLeft').setAttribute('aria-pressed', String(s.view === 'left'));
+    const none = k.r.missing.length; $('prNoCard').classList.toggle('hidden', !none); $('prNoCard').textContent = s.view === 'none' ? 'Back to the cards' : num(none) + ' without a card'; $('prNoCard').setAttribute('aria-pressed', String(s.view === 'none'));
+    $('prRoots').classList.toggle('hidden', s.open !== 'skip' || !k.index); $('prRootsOn').checked = !s.cardsOnly;
+    if (!s.open) return;
+    const pes = s.open === 'pesukim', top = pes ? total : s.n - 1, on = i => (pes ? !s.pesukim || s.pesukim.has(i) : s.skip.has(i)), opt = at => Array.from({ length: top }, (_, i) => '<option value="' + (i + 1) + '"' + (i + 1 === at ? ' selected' : '') + '>' + WB.heNum(i + 1) + '</option>').join('');
+    const nums = (pes ? some : [...s.skip]).sort((a, b) => a - b), key = s.n + s.open;
+    $('prPanelTitle').textContent = pes ? 'Which pesukim of Perek ' + WB.heNum(s.n) + '?' : 'Words from which perakim do the boys already have?';
+    if ($('prPanel').dataset.key !== key) { $('prPanel').dataset.key = key; $('prA').innerHTML = opt(nums[0] || 1); $('prB').innerHTML = opt(nums[nums.length - 1] || top); }   // the two boxes keep what he is choosing
+    $('prChipAll').textContent = pes ? 'All' : 'All before'; $('prChipNone').textContent = 'None';
+    $('prChips').innerHTML = Array.from({ length: top }, (_, i) => '<button type="button" class="prchip' + (on(i + 1) ? ' on' : '') + '" data-n="' + (i + 1) + '" aria-pressed="' + on(i + 1) + '" aria-label="' + (pes ? 'Pasuk ' : 'Perek ') + (i + 1) + '">' + WB.heNum(i + 1) + '</button>').join('');
+  }
+  function setPick(nums) { const k = perekPick(), all = k.s.open === 'pesukim' && nums.length === k.index.pesukim; if (k.s.open === 'pesukim') k.s.pesukim = all ? null : new Set(nums); else k.s.skip = new Set(nums); pkChanged(); }
   function printList() {
-    const what = $('prWhat').value, q = $('prFind').value; if (!/^my:/.test(what)) return findIn(wordBook, q, what);
+    const what = $('prWhat').value, q = $('prFind').value, k = perekPick(); if (k && k.s.view === 'none') return []; if (k && pkOn(k.s)) return WB.find(k.s.view === 'left' ? k.r.left.map(x => x.c) : k.s.view === 'same' ? k.r.left.filter(x => x.same.length).map(x => x.c) : k.r.cards, { q });
+    if (!/^my:/.test(what)) return findIn(wordBook, q, what);
     const all = Object.assign({}, st.allWords, st.words), kind = id => { const w = all[id], s = E.statusOf(w); return !w ? '' : s === 'mastered' || E.isKnown(w) ? 'review' : 'learn'; };
     return findIn(wordBook, q, '').filter(c => { const k = c.ids.map(kind).filter(Boolean); return what === 'my:review' ? k.includes('review') : k.includes('learn') && !k.includes('review'); });
   }
   /* the words he chose, in the order of the list he is looking at (a perek: the order of the perek), then the others */
-  const printCards = () => { const w = $('prWhat').value, here = /^my:/.test(w) ? [] : findIn(wordBook, '', w); return [...new Set(here.concat(wordBook.words))].filter(c => st.printPick.has(c.id)); };
+  const printCards = () => { const w = $('prWhat').value, k = perekPick(), here = /^my:/.test(w) ? [] : k && pkOn(k.s) ? k.r.all : findIn(wordBook, '', w); return [...new Set(here.concat(wordBook.words))].filter(c => st.printPick.has(c.id)); };
   const pageHTML = (p, i) => '<section class="psheet side-' + p.side + '" data-page="' + (i + 1) + '">' + p.cards.map(c => {
     if (!c) return '<div class="pc empty"></div>';
-    if (p.side === 'back') return '<div class="pc" data-id="' + esc(c.id) + '"><span class="pen' + (c.en.length > 26 ? ' long' : '') + '">' + esc(c.en) + '</span></div>';
+    if (p.side === 'back') return '<div class="pc" data-id="' + esc(c.id) + '"><span class="pen' + (c.en.length > 26 ? ' long' : '') + '">' + esc(c.en).replace(/\//g, '/<wbr>') + '</span></div>';
     const pic = cardPic(c); return '<div class="pc' + (pic ? '' : ' nopic') + '" data-id="' + esc(c.id) + '"><span class="phe' + (c.he.includes('/') ? ' forms' : '') + '" dir="rtl" lang="he">' + esc(c.he).replace(/\//g, '/<wbr>') + '</span>' + (pic ? '<span class="ppic' + (Pics.count((Pics.parse(pic) || {}).emoji || '') > 3 ? ' many' : '') + '">' + Pics.html(pic, '').replace(' loading="lazy"', '') + '</span>' : '') + '</div>';
   }).join('') + '</section>';
   /* other words, or another list: the numbers of the range fit the new list, the preview starts over, and pages made before are gone */
   function choicesChanged() { st.prSheet = 0; st.prPart = 0; st.printing = null; const area = $('printArea'); if (area) area.innerHTML = ''; const n = printList().length; $('prFrom').value = n ? 1 : ''; $('prTo').value = n || ''; renderPrint(); }
   function renderPrint() {
-    const list = printList(), some = list.slice(0, st.prMax), cards = printCards(), n = cards.length, sheets = Math.ceil(n / WB.PER_PAGE), parts = WB.parts(n);
-    $('prList').innerHTML = some.map((c, i) => '<button type="button" class="prword' + (st.printPick.has(c.id) ? ' on' : '') + '" data-id="' + esc(c.id) + '" aria-pressed="' + st.printPick.has(c.id) + '"><span class="prn">' + (i + 1) + '</span><span class="he" dir="rtl" lang="he">' + esc(c.he) + '</span><span>' + esc(c.en) + '</span></button>').join('')
-      + (list.length > some.length ? '<button type="button" class="btn ghost small" id="prMore">Show more (' + num(list.length - some.length) + ')</button>' : list.length ? '' : '<p class="rule">No words here yet.</p>');
+    const k = perekPick(), from = new Map(k ? k.r.left.map(x => [x.c.id, x]) : []), note = c => (k && /left|same/.test(k.s.view) && from.has(c.id) ? (from.get(c.id).same.length ? 'Same root as ' + from.get(c.id).same.map(w => w.he + ' (' + w.en + ')').join(', ') + ', in Perek ' : 'In Perek ') + WB.heList(from.get(c.id).from) : (k && k.r.notes[c.id]) || ''); renderPerekPick(k);
+    const list = printList(), some = list.slice(0, st.prMax), cards = printCards(); $('prPick').classList.toggle('short', !!(k && pkOn(k.s) && !$('prFind').value && list.length <= 24));   // a short list needs no search and no "cards 1 to 9": more room for the words
+    const n = cards.length, sheets = Math.ceil(n / WB.PER_PAGE), parts = WB.parts(n);
+    $('prList').innerHTML = some.map((c, i) => '<button type="button" class="prword' + (st.printPick.has(c.id) ? ' on' : '') + '" data-id="' + esc(c.id) + '" aria-pressed="' + st.printPick.has(c.id) + '"><span class="prn">' + (i + 1) + '</span><span class="he" dir="rtl" lang="he">' + esc(c.he) + '</span><span>' + esc(c.en) + (k && k.r.roots[c.id] ? '<small class="prroot">Root <bdi>' + esc(k.r.roots[c.id]) + '</bdi></small>' : k && k.index ? '<small class="prroot">No root listed</small>' : '') + '</span>' + (note(c) ? '<small class="prnote"><bdi>' + esc(note(c)) + '</bdi></small>' : '') + '</button>').join('')
+      + (list.length > some.length ? '<button type="button" class="btn ghost small" id="prMore">Show more (' + num(list.length - some.length) + ')</button>' : list.length ? '' : k && k.s.view === 'none' ? '<p class="rule">For you to review. These words are in the pesukim, but we have no card for them, so they are not printed:</p>' + k.r.missing.map(m => '<div class="prword nocard"><span dir="rtl" lang="he">' + m.at.map(([p, w]) => esc(w) + ' (' + WB.heNum(p) + ')').join(', ') + '</span></div>').join('') : '<p class="rule">No words here yet.</p>');
     $('prAll').textContent = 'Choose all ' + num(list.length); ['prFrom', 'prTo'].forEach(id => { $(id).max = list.length; $(id).disabled = !list.length; }); $('prRange').disabled = $('prAll').disabled = !list.length;
     $('prCount').textContent = num(n) + (n === 1 ? ' card' : ' cards') + (n ? ', ' + num(sheets) + (sheets === 1 ? ' sheet' : ' sheets') + ' of paper' : '');
     if (st.prPart > parts.length) st.prPart = 0;
@@ -1335,6 +1370,11 @@
     $('prWhat').onchange = () => { $('prFind').value = ''; st.prMax = PRINT_LIST; choicesChanged(); $('prList').scrollTop = 0; }; $('prFind').oninput = () => { st.prMax = PRINT_LIST; choicesChanged(); };
     $('prAll').onclick = () => { st.printing = null; choosePrint(printList().map(c => c.id)); }; $('prNone').onclick = () => { st.printPick = new Set(); choicesChanged(); };
     $('prRange').onclick = () => { st.printing = null; chooseRange(); }; ['prFrom', 'prTo'].forEach(id => { $(id).onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); $('prRange').click(); } }; });
+    [['prPesukim', 'pesukim'], ['prSkip', 'skip']].forEach(([id, o]) => { $(id).onclick = () => { const k = perekPick(); k.s.open = k.s.open === o ? '' : o; $('prPanel').dataset.key = ''; renderPrint(); }; });
+    $('prDone').onclick = () => { const k = perekPick(), id = k.s.open === 'skip' ? 'prSkip' : 'prPesukim'; k.s.open = ''; renderPrint(); $(id).focus(); }; $('prRootsOn').onchange = () => { perekPick().s.cardsOnly = !$('prRootsOn').checked; pkChanged(); }; [['prSame', 'same'], ['prLeft', 'left'], ['prNoCard', 'none']].forEach(([id, v]) => { $(id).onclick = () => { const k = perekPick(); k.s.view = k.s.view === v ? '' : v; st.printing = null; st.prMax = PRINT_LIST; $('prFind').value = ''; const n = printList().length; $('prFrom').value = n ? 1 : ''; $('prTo').value = n || ''; renderPrint(); $('prList').scrollTop = 0; }; });
+    $('prAB').onclick = () => { const a = Number($('prA').value), b = Number($('prB').value); setPick(Array.from({ length: Math.abs(b - a) + 1 }, (_, i) => Math.min(a, b) + i)); };
+    $('prChipAll').onclick = () => setPick([...$('prChips').children].map(x => Number(x.dataset.n))); $('prChipNone').onclick = () => setPick([]);
+    $('prChips').onclick = ev => { const b = ev.target.closest('.prchip'); if (!b) return; const n = Number(b.dataset.n); setPick([...$('prChips').children].filter(x => (Number(x.dataset.n) === n) !== x.classList.contains('on')).map(x => Number(x.dataset.n))); const again = $('prChips').querySelector('[data-n="' + n + '"]'); if (again) again.focus(); };
     $('prPrev').onclick = () => { st.prSheet--; renderPrint(); }; $('prNext').onclick = () => { st.prSheet++; renderPrint(); };
     $('prPart').onchange = () => { st.prPart = Number($('prPart').value) || 0; const p = WB.parts(st.printPick.size)[st.prPart - 1]; st.prSheet = p ? Math.floor((p.sheets[0] - 1) / PREVIEW) : 0; renderPrint(); };
     $('prList').onclick = ev => { if (ev.target.closest('#prMore')) { st.prMax += PRINT_LIST; return renderPrint(); } const b = ev.target.closest('.prword'); if (!b) return; const id = b.dataset.id; st.printing = null; if (st.printPick.has(id)) st.printPick.delete(id); else st.printPick.add(id); renderPrint(); };

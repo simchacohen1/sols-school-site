@@ -1759,7 +1759,7 @@
       const sampleOf=()=>{const r=text.value.trim()?build():null;return r&&!r.error?r.activity:null};
       const looks=button('🎨 Style','Font, size and color of the words on the tiles',()=>{
         const activity=sampleOf();if(!activity){note.style.color='#b91c1c';note.textContent='Type or paste the Hebrew words first.';return}
-        openStyle({style:pasteLook,tiles:true,items:style=>[{made:styledMade({activity},style)}],done:style=>{pasteLook=style;ownChooser.setStyle(style);markStyle(looks,style)}});
+        openStyle({style:pasteLook,nekudos:!!window.ClassPointerSource?.hasNekudos(text.value),tiles:true,items:style=>[{made:styledMade({activity},style)}],done:style=>{pasteLook=style;ownChooser.setStyle(style);markStyle(looks,style)}});
       },'boards-style-open');row.insertBefore(looks,cancel);
       paste.append(ready);panel.append(head,pick,paste);
       tilesDialog.replaceChildren(panel);show(picker?'pasuk':'paste');
@@ -1949,7 +1949,8 @@
   }
   // ---------- 🎨 Style: how the words of a board look, chosen before it is sent ----------
   // trop: only for words that have it. It gets the trop ready and resolves '' or why it cannot be shown.
-  // o: {style, trop, text, tiles (which of the two it is for), title, items(style) -> [{marks}|{made}] to preview, note(style), done(style)}.
+  // nekudos: these words have nekudos, so they can be hidden. usual: what ↺ Usual look goes back to.
+  // o: {style, trop, nekudos, usual, text, tiles (which of the two it is for), title, items(style) -> [{marks}|{made}] to preview, note(style), done(style)}.
   // It takes the place of the window's other parts until Done, so nothing sits on top of anything.
   const STYLE_FONTS=[['david','David (usual)'],['frank','Frank Ruehl'],['miriam','Miriam'],['sans','Plain (Arial)']];
   function openStyle(o){
@@ -1992,17 +1993,19 @@
         if(value){const dot=el('i');dot.style.background=value;b.append(dot)}
         b.append(label);b.dataset.key='tropColor';b.dataset.value=value;tropColors.append(b);
       }
-      controls.append(line('Trop',sing,tropColors));
     }
+    const points=o.nekudos?button('','Show the nekudos of the words',()=>set('nekudos',style.nekudos===false?undefined:false),'boards-style-trop'):null;
+    if(sing||points)controls.append(line('Show',...[points,sing,tropColors].filter(Boolean)));
     const finish=save=>{watch.disconnect();panel.classList.remove('styling');view.remove();if(save)o.done(style);if(back?.isConnected)back.focus();else panel.querySelector('.boards-style-open')?.focus()};
     const buttons=el('div','boards-tiles-row');
-    buttons.append(button('✓ Use this style','Go back with this look',()=>finish(true),'main'),button('↺ Usual look','Take every change away',()=>{style={};draw()}),button('Cancel','Go back and change nothing',()=>finish(false)));
+    buttons.append(button('✓ Use this style','Go back with this look',()=>finish(true),'main'),button('↺ Usual look','Take every change away',()=>{style={...(o.usual||{})};draw()}),button('Cancel','Go back and change nothing',()=>finish(false)));
     controls.append(note,buttons);
     let sets=[];
     const repaint=scheduler(()=>{if(view.isConnected)for(const [canvas,board] of sets)paint(canvas,board,null)});
     const watch=new ResizeObserver(repaint);watch.observe(shows);
     function draw(){
       bold.setAttribute('aria-pressed',String(style.bold===true));
+      if(points){const on=style.nekudos!==false;points.setAttribute('aria-pressed',String(on));points.textContent=(on?'✓ ':'')+'Show nekudos'}
       const sung=!!sing&&style.trop===true;if(sing){sing.setAttribute('aria-pressed',String(sung));sing.textContent=sung?'✓ Show trop':'Show trop';tropColors.hidden=!sung}
       if(sung)font.append(tropFont);else tropFont.remove();
       font.value=sung?'trop':style.font||'david';font.disabled=sung;

@@ -65,7 +65,7 @@ async function dots(reader: Page, target: { screenshot: () => Promise<Buffer> },
   }, { data, color });
 }
 
-test('Show trop: off is the plain board, every color, zoom and full screen, two boys with their own copies, and a saved board opened again', async ({ browser: plain }) => {
+test('Show nekudos and Show trop: both on at first, off is the plain board, every color, zoom and full screen, two boys with their own copies, and a saved board opened again', async ({ browser: plain }) => {
   const browser = await branchBuild(plain, SITE) as Browser;
   const mk = async (w = 1366, h = 768) => { const ctx = await browser.newContext({ viewport: { width: w, height: h } }); contexts.push(ctx);
     // A preview address is not in the staging bucket's CORS list: only the headers are added.
@@ -77,7 +77,7 @@ test('Show trop: off is the plain board, every color, zoom and full screen, two 
     const p = await ctx.newPage(); p.on('dialog', d => d.accept().catch(() => undefined)); return p; };
   const fontsOf = (p: Page) => { const got: string[] = []; p.on('request', r => { if (/NotoSerifHebrew/.test(r.url())) got.push(r.url()); }); return got; };
   const reader = await (await plain.newContext()).newPage(); contexts.push(reader.context());
-  const t = await mk(), tFonts = fontsOf(t); let source = 'the real pesukim';
+  const t = await mk(); let source = 'the real pesukim';
   await t.route(/www\.sefaria\.org\/api\/texts\//, async route => {
     try { const r = await route.fetch({ timeout: 15000 }); const body = await r.json(); if (Array.isArray(body.he) && body.he.length) { await route.fulfill({ response: r, json: body }); return; } } catch (_) { /* refused */ }
     source = 'the test file'; await route.fulfill({ json: { he: TEXT }, headers: { 'access-control-allow-origin': '*' } });
@@ -106,11 +106,15 @@ test('Show trop: off is the plain board, every color, zoom and full screen, two 
   const bare = (s: string) => s.normalize('NFD').replace(/[\u0591-\u05af\u05bd\u05c0]/g, '').normalize('NFC');
   await t.evaluate(() => { const w = window as any, P = w.ClassPointerPosuk; if (!P) return; const make = P.make; w.__made = []; P.make = (...a: any[]) => { const m = make(...a); w.__made.push(m); return m; }; });
 
-  // ---- Off, as it opens: no trop, and its font is not even fetched ----
+  // ---- As it opens: nekudos and trop, both with a check. Then trop off (tilesWindow takes the check away) ----
+  const fresh = tilesWindow(t, { trop: true }), NEKUDA = /[\u05b0-\u05bc\u05c1\u05c2\u05c7]/;
+  if (!await dialog.isVisible()) { if (await entry.isVisible()) { await expect(entry).toBeEnabled({ timeout: 60000 }); await entry.click(); } else await W.open(); }
+  await fresh.perek(24); await fresh.tap(1); await expect(W.showNekudos).toBeChecked(); await expect(W.showTrop).toBeChecked(); await expect.poll(above, { timeout: 30000 }).toMatch(MARK); expect(await above()).toMatch(NEKUDA);
+  expect(await W.clean()).toEqual([]); await shot(t, 'teacher-first-look-both-on');
   await open(1); await W.activity('meaning');
   await t.evaluate(() => { const w = window as any; if (w.__made) return; const P = w.ClassPointerPosuk, make = P.make; w.__made = []; P.make = (...a: any[]) => { const m = make(...a); w.__made.push(m); return m; }; });
   const off = await W.preview(), offAbove = await above();
-  expect(off.words.join('') + offAbove).not.toMatch(MARK); expect(tFonts).toEqual([]); expect(await W.clean()).toEqual([]);
+  expect(off.words.join('') + offAbove).not.toMatch(MARK); expect(await W.clean()).toEqual([]);
   await shot(t, 'teacher-trop-off');
 
   // ---- Every color in Style, then the preview: the same words, boxes and order ----
@@ -241,5 +245,22 @@ test('Show trop: off is the plain board, every color, zoom and full screen, two 
   await A.locator('dialog[aria-label="Please confirm"]').getByRole('button', { name: 'Open', exact: true }).click(); await expect(A.locator('dialog.ftt-saved-dialog')).toHaveCount(0, { timeout: 45000 });
   await expect.poll(same, { timeout: 45000, message: 'the same when opened from My files' }).toBe(want);
   await expect.poll(() => dots(reader, canvas(A), COLORS.Purple), { timeout: 20000 }).toBeGreaterThan(20); await shot(A, 'boy-A-saved-board-opened-again');
+
+  // ---- All four ways of the two checkboxes, sent: both boys get it, the words stay whole, and checking is the same ----
+  const letters = (s: string) => s.normalize('NFD').replace(/[\u0591-\u05bd\u05bf-\u05c2\u05c7]/g, '');
+  for (const [nekudos, trop] of [[false, false], [false, true], [true, false], [true, true]]) {
+    const what = `${nekudos ? 'nekudos' : 'no-nekudos'}-${trop ? 'trop' : 'no-trop'}`;
+    await open(1); await W.showNekudos.setChecked(nekudos); await W.showTrop.setChecked(trop); await W.activity('meaning');
+    if (trop) await expect.poll(above, { timeout: 30000 }).toMatch(MARK);
+    const words = (await W.preview()).words; expect(MARK.test(words.join('')), what).toBe(trop); expect(NEKUDA.test(words.join('')), what).toBe(nekudos);
+    expect(words.map(letters).sort(), what).toEqual(off.words.map(letters).sort()); expect(await W.clean(), what).toEqual([]); await shot(t, 'teacher-' + what);
+    await W.to('students'); await W.next.click(); await expect(dialog).toBeHidden({ timeout: 60000 }); await arrived(trop);
+    for (const p of [A, B]) {
+      await expect.poll(async () => (await state(p)).act.style?.nekudos !== false, { timeout: 45000 }).toBe(nekudos);
+      const act = (await state(p)).act; expect(act.tiles.map((x: any) => x.text).join(''), 'the words keep their nekudos').toMatch(NEKUDA);
+    }
+    await shot(A, 'boy-A-' + what); await shot(B, 'boy-B-' + what);
+    await put(A, right(await madeWith(t, facesOf((await state(A)).act)) as Made)); await check(A).click(); await expect(note(A)).toHaveText(/All \d+ right/, { timeout: 15000 });
+  }
   test.info().annotations.push({ type: 'pesukim', description: source }); console.log('Pesukim came from: ' + source);
 });

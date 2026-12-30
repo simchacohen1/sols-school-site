@@ -16,11 +16,14 @@ export async function madeWith(t: Page, faces: Faces) {
   expect(made, 'the teacher’s page made this very board').toBeTruthy(); return made;
 }
 
-export function tilesWindow(t: Page) {
+// trop: the window shows trop by itself. Most tests read the plain words, so picking pesukim here takes the ✓ off Show trop, as a teacher
+// can; trop:true leaves the window as it is.
+export function tilesWindow(t: Page, { trop = false } = {}) {
   const dialog = t.getByRole('dialog', { name: 'Hebrew word tiles' }), picker = dialog.locator('.boards-tiles-pick');
   const nums = picker.getByRole('group', { name: 'Posuk', exact: true }), next = picker.locator('.ht-next'), side = picker.locator('.ht-right');
   const step = (n: number) => picker.locator('.ht-steps li').nth(n - 1).locator('button');
   const w = {
+    showNekudos: side.getByLabel('Show nekudos', { exact: true }), showTrop: side.getByLabel('Show trop', { exact: true }),
     dialog, picker, nums, next, side, chips: picker.locator('.boards-src-chip'), editor: picker.locator('.boards-tiles-editor'), shelf: dialog.locator('.ht-shelf'),
     words: picker.locator('.ht-row.he li'), boxes: picker.locator('.ht-row:not(.he) li'), tabs: picker.locator('.ht-tabs button'), count: picker.locator('.ht-count'),
     async open() { if (!await dialog.isVisible()) await t.getByRole('button', { name: /Hebrew tiles/ }).click(); await expect(dialog).toBeVisible(); },
@@ -40,6 +43,7 @@ export function tilesWindow(t: Page) {
       await expect(nums).toBeVisible({ timeout: 30000 });
       const clear = picker.getByRole('button', { name: 'Clear', exact: true }); if (await clear.isEnabled()) await clear.click();
       for (const n of want) await nums.getByLabel('Posuk ' + n, { exact: true }).click();
+      if (!trop && want.length && await w.showTrop.isVisible() && await w.showTrop.isChecked()) await w.showTrop.click();
     },
     async activity(kind: Activity) {
       if (!await picker.getByRole('radiogroup', { name: 'Activity' }).isVisible()) { if (await step(2).isEnabled().catch(() => false)) await step(2).click(); else await next.click(); }

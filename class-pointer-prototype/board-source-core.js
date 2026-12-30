@@ -63,7 +63,7 @@
   // ---------- Laying the words out ----------
   // width(line) = how wide a line is, as a share of the board's width, in letters as high as the whole board's width (so width*size).
   // width(line, style) may be given the look of the words, so it can measure in that font.
-  // A board may carry a style: {font, size, color, bold, space:'wide', place:'middle'}. Only what is not the usual look is kept.
+  // A board may carry a style: {font, size, color, bold, space:'wide', place:'middle', trop:true, nekudos:false}. Only what is not the usual look is kept.
   const STYLE={fonts:['david','frank','miriam','sans'],sizes:{small:.041,medium:.052,large:.066,xlarge:.08},colors:['#1f2937','#1d4ed8','#7b1fa2','#795548']};
   function cleanStyle(raw){
     if(!raw||typeof raw!=='object')return null;
@@ -75,7 +75,17 @@
     if(raw.space==='wide')out.space='wide';
     if(raw.place==='middle')out.place='middle';
     if(raw.trop===true){out.trop=true;if(STYLE.colors.includes(raw.tropColor))out.tropColor=raw.tropColor}
+    if(raw.nekudos===false)out.nekudos=false;
     return Object.keys(out).length?out:null;
+  }
+  // What is shown of a word: {text, trop}. Only the look changes: the words themselves always keep every mark, so looking up meanings
+  // and checking answers never depend on it. Without nekudos the letters stand as in a sefer Torah: no vowels, no dagesh and no
+  // shin or sin dot. Trop stays when it is on. (The same rule is in board-tiles-core.js.)
+  const NEKUDOS=/[\u05b0-\u05bc\u05bf\u05c1\u05c2\u05c7]/g,JOINED=/[\ufb1d-\ufb4e]/g;
+  const hasNekudos=text=>/[\u05b0-\u05bc\u05c1\u05c2\u05c7\ufb1d-\ufb4e]/.test(String(text||''));
+  function shownOf(word,style){
+    const sung=style?.trop===true&&word.trop||'',text=sung||word.text||'';if(style?.nekudos!==false)return text;
+    const bare=text.replace(JOINED,x=>x.normalize('NFD')).replace(NEKUDOS,'');return(sung?bare:bare.replace(/\u05bd/g,''))||text;
   }
   // The font of words with trop. No color chosen = the trop has the color of the words. (The same names are in board-tiles-core.js.)
   const TROP={'#1f2937':'tropblack','#1d4ed8':'tropblue','#7b1fa2':'troppurple','#795548':'tropbrown'};
@@ -97,7 +107,7 @@
     if(style?.trop&&!board.items.some(item=>item.trop))style=cleanStyle({...style,trop:false});
     const wide=style?.space==='wide'?1.4:1,chosen=STYLE.sizes[style?.size];
     const step=size=>size*1.25*aspect*wide,room=RIGHT-LEFT,start=TOP+TITLE*1.25*aspect+.03,space=BOTTOM-start;
-    const text=item=>(item.mark?item.mark+'. ':'')+(style?.trop&&item.trop||item.text);
+    const text=item=>(item.mark?item.mark+'. ':'')+shownOf(item,style);
     const laid=size=>board.items.map(item=>wrap(text(item),line=>width(line,style||{},true)*size,room));
     const tall=(blocks,size)=>blocks.reduce((sum,b)=>sum+b.length*step(size),0)+Math.max(0,blocks.length-1)*step(size)*.35;
     let size=(chosen?[chosen]:SIZES).find(s=>tall(laid(s),s)<=space),pages;
@@ -147,5 +157,5 @@
     for(const l of page.lines){if(look.space)flush();add(l.text,l.y,page.size,look.color||INK,'b'+l.block,look.bold)}
     flush();return out;
   }
-  return{order,runs,tap,words,phrase,refOf,boardsOf,passagesOf,wrap,pagesOf,titleOf,teacherMarks,boardMarks,cleanStyle,tropFont,STYLE,SIZES,PAGED,FONT};
+  return{order,runs,tap,words,phrase,refOf,boardsOf,passagesOf,wrap,pagesOf,titleOf,teacherMarks,boardMarks,cleanStyle,tropFont,shownOf,hasNekudos,STYLE,SIZES,PAGED,FONT};
 });

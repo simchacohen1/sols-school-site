@@ -34,6 +34,8 @@
     if(raw.color!==STYLE.colors[0][0]&&STYLE.colors.some(c=>c[0]===raw.color))out.color=raw.color;
     if(raw.bold===true)out.bold=true;
     if(raw.trop===true){out.trop=true;if(STYLE.colors.some(c=>c[0]===raw.tropColor))out.tropColor=raw.tropColor}
+    // Left out = the nekudos show, so every board that was made before looks the same.
+    if(raw.nekudos===false)out.nekudos=false;
     return Object.keys(out).length?out:null;
   }
   // The font of words with trop: Noto Serif Hebrew, which has a place for every trop mark (annotation-toolbar.js names the files).
@@ -305,7 +307,12 @@
   // What is drawn for a word (a tile, or a word of the pesukim), and in which look: with its trop when the board shows trop and the
   // word has it, otherwise exactly as always.
   const sungOf=(activity,word)=>activity.style?.trop&&word.trop||'';
-  const drawnOf=(activity,word)=>sungOf(activity,word)||word.text;
+  // Without nekudos only what is drawn changes: the letters as in a sefer Torah (no vowels, no dagesh, no shin or sin dot), with the
+  // trop when it is on. The words on the board keep every mark. (The same rule is in board-source-core.js.)
+  const NEKUDOS=cls('g',[0x5b0,0x5bc],[0x5bf,0x5bf],[0x5c1,0x5c2],[0x5c7,0x5c7]),METEG=cls('g',[0x5bd,0x5bd]),JOINED=cls('g',[0xfb1d,0xfb4e]);
+  const bareOf=(text,sung)=>{const bare=text.replace(JOINED,x=>x.normalize('NFD')).replace(NEKUDOS,'');return(sung?bare:bare.replace(METEG,''))||text};
+  const drawnOf=(activity,word)=>{const sung=sungOf(activity,word),text=sung||word.text||'';return activity.style?.nekudos===false?bareOf(text,!!sung):text};
+  const labelOf=(activity,box)=>activity.style?.nekudos===false?bareOf(box.label,false):box.label;
   const lookOf=(activity,word)=>sungOf(activity,word)?{...activity.style,sung:true}:activity.style;
   function measure(text,fontPx,ctx,style){
     let c=ctx;
@@ -406,13 +413,13 @@
       if(box.label&&!occupied.has(box.id)){
         const size=Math.max(9,plan?Math.min(bh*.3,h*.036):bh*.26);
         ctx.fillStyle='#64748b';ctx.font='600 '+size+'px '+FONT;ctx.direction=HEBREW.test(box.label)?'rtl':'ltr';
-        const lines=labelLines(box.label,text=>ctx.measureText(text).width,bw*.9);
+        const lines=labelLines(labelOf(activity,box),text=>ctx.measureText(text).width,bw*.9);
         lines.forEach((line,i)=>ctx.fillText(line,box.x*w,box.y*h+(i-(lines.length-1)/2)*size*1.1,bw*.9));
         ctx.direction='rtl';
       }else if(box.label&&under){
         const size=Math.min(under.size*h,w*.0135);
         ctx.fillStyle='#475569';ctx.font='600 '+size+'px '+FONT;ctx.direction=HEBREW.test(box.label)?'rtl':'ltr';
-        ctx.fillText(box.label,box.x*w,(box.y+under.at)*h,bw);
+        ctx.fillText(labelOf(activity,box),box.x*w,(box.y+under.at)*h,bw);
         ctx.direction='rtl';
       }
     }
@@ -498,5 +505,5 @@
     };
   }
 
-  return{LIMITS,FONT,STYLE,fitsBoard,planOf,sourceWords,cleanStyle,cleanTrop,tropFamily,loadTrop,growOf,parse,cleanActivity,defaultState,labelRoom,cleanState,cleanTile,move,isFull,cleanResult,unmark,boxLayout,tileSize,tileAt,boxFor,drop,labelLines,paint,loadFont,dragger,estimateWidth,letterCount};
+  return{LIMITS,FONT,STYLE,fitsBoard,planOf,sourceWords,cleanStyle,cleanTrop,tropFamily,loadTrop,drawnOf,labelOf,growOf,parse,cleanActivity,defaultState,labelRoom,cleanState,cleanTile,move,isFull,cleanResult,unmark,boxLayout,tileSize,tileAt,boxFor,drop,labelLines,paint,loadFont,dragger,estimateWidth,letterCount};
 });

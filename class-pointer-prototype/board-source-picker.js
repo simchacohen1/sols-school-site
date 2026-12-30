@@ -45,6 +45,9 @@
   const ACTS={text:'Show Text',meaning:'Match the Meaning',shoresh:'Find the Shoresh'};
   // The Board List stays while this page is open, also when the window is closed. It is only on the teacher's page.
   const shelf=[];
+  // Show nekudos and Show trop: both on at first. What the teacher chose stays while this page is open, for the next pesukim too.
+  const shows={trop:true,nekudos:true,tropColor:undefined};
+  const freshLook=()=>({trop:shows.trop,...(shows.tropColor?{tropColor:shows.tropColor}:{}),...(shows.nekudos?{}:{nekudos:false})});
 
   // Three steps: pesukim → activity → where it goes. The choices are on the left; on the right is always what they make: the whole
   // pesukim, and the very tiles that will be sent. Nothing is sent before the last button.
@@ -54,7 +57,7 @@
   // make(aspect) gives the pages for that board. Both senders resolve '' when done or the reason nothing was sent.
   function mount(o){
     const {el,button}=o,say=text=>{note.textContent=text||''};
-    const st={kind:'pasuk',book:null,perek:0,nums:[],texts:{},total:0,ranging:false,from:0,part:null,partFrom:-1,together:true,list:shelf,style:{},
+    const st={kind:'pasuk',book:null,perek:0,nums:[],texts:{},total:0,ranging:false,from:0,part:null,partFrom:-1,together:true,list:shelf,style:freshLook(),
       view:'pesukim',level:'books',act:'text',dest:'mine',board:0};
     let hebNum=String,turn=0,sending=false;
     const track=el('ol','ht-steps'),main=el('div','ht-main'),body=el('section','ht-left'),side=el('section','ht-right'),sum=el('div','ht-sum'),note=el('p','boards-tiles-note ht-note'),foot=el('div','ht-foot');
@@ -67,24 +70,55 @@
     const pick=()=>({kind:st.kind,book:st.book.id,bookHebrew:st.book.hebrew,perek:st.perek,nums:st.nums,texts:st.texts,trops:trops(),part:st.nums.length===1?st.part:null});
     // The words of this perek with their trop, fetched only when they are asked for. A pasuk is used only when it is word for word the
     // plain text. Resolves '' or why there is no trop to show.
-    let sung=null;const NO_TROP='There is no trop to show for these words.';
+    let sung=null,job=null,failed='';const NO_TROP='There is no trop to show for these words.';
     const tropKey=()=>st.kind==='pasuk'&&st.book&&st.perek?st.book.id+' '+st.perek:'',trops=()=>sung&&sung.key===tropKey()?sung.texts:{};
     const showsTrop=()=>st.style.trop===true&&st.nums.some(n=>trops()[n]);
     async function loadTrop(){
-      const key=tropKey(),book=st.book,perek=st.perek;if(!key)return NO_TROP;
-      if(sung?.key!==key){
-        const parts=await o.parts(),list=await parts.text.loadPerekTrop(book.id,perek,{sefariaName:book.sefaria}),texts={};
-        list.forEach((t,i)=>{if(t&&parts.text.dropTrop(t)===parts.text.dropTrop(st.texts[i+1]))texts[i+1]=t});
-        if(tropKey()!==key)return NO_TROP;
-        sung={key,texts};
-      }
-      if(at())tell();
+      const key=tropKey();if(!key)return NO_TROP;
+      if(sung?.key!==key){if(job?.key!==key)job={key,done:fetchTrop(key)};const mine=job;try{await mine.done}finally{if(job===mine)job=null}}
+      if(tropKey()!==key)return NO_TROP;
+      failed='';if(at()&&st.view!=='words')tell();
       return st.nums.some(n=>trops()[n])?'':NO_TROP;
     }
+    async function fetchTrop(key){
+      const book=st.book,perek=st.perek,parts=await o.parts(),list=await parts.text.loadPerekTrop(book.id,perek,{sefariaName:book.sefaria}),texts={};
+      // Its font first: lines are measured in it, and without it the words are better shown as always.
+      const font=window.ClassPointerTiles?.loadTrop;if(font&&!await font(st.style))throw Error('The trop could not be loaded.');
+      if(tropKey()!==key)return;
+      list.forEach((t,i)=>{if(t&&parts.text.dropTrop(t)===parts.text.dropTrop(st.texts[i+1]))texts[i+1]=t});sung={key,texts};
+    }
+    // Gets the trop in the background. Nothing waits for it, and without it the words show as always.
+    function wantTrop(){
+      const key=tropKey();if(!key||st.style.trop!==true)return;
+      loadTrop().catch(()=>{if(tropKey()===key)failed=key}).then(()=>{if(tropKey()===key)lookAgain()});
+    }
+    const noTrop=()=>!!tropKey()&&(failed===tropKey()||sung?.key===tropKey()&&!st.nums.some(n=>trops()[n]));
+    // Only the preview is drawn again, and what had the focus keeps it.
+    function lookAgain(){
+      if(side.hidden||st.view==='words'||st.view==='list')return;
+      const now=document.activeElement,mark=side.contains(now)?now.dataset.mark:'',word=[...side.querySelectorAll('.boards-src-word')].indexOf(now);
+      if(at())tell();drawSide();
+      if(mark)side.querySelector('[data-mark="'+mark+'"]')?.focus();else if(word>=0)side.querySelectorAll('.boards-src-word')[word]?.focus();
+    }
+    // The two checkboxes beside the preview. They change what is seen, never the words. Trop is for a pasuk only; nekudos for any words that have them.
+    function markBoxes(){
+      const row=el('div','ht-marks');row.setAttribute('role','group');row.setAttribute('aria-label','Show on the words');
+      const box=(mark,label,on,change)=>{const wrap=el('label'),input=el('input');input.type='checkbox';input.checked=on;input.dataset.mark=mark;input.addEventListener('change',()=>{change(input.checked);remind();lookAgain()});wrap.append(input,' '+label);row.append(wrap)};
+      if(st.nums.some(n=>S.hasNekudos(st.texts[n])))box('nekudos','Show nekudos',st.style.nekudos!==false,on=>{const {nekudos:_was,...rest}=st.style;st.style=on?rest:{...rest,nekudos:false}});
+      if(st.kind==='pasuk'){
+        const none=noTrop();
+        box('trop','Show trop',st.style.trop===true&&!none,on=>{st.style={...st.style,trop:on};if(on){failed='';wantTrop()}});
+        if(none&&st.style.trop===true){const why=el('span','ht-marks-note',failed?'Trop could not be loaded':'No trop for these words');why.setAttribute('role','status');row.append(why)}
+      }
+      return row.childNodes.length?row:null;
+    }
+    const remind=()=>{shows.trop=st.style.trop===true;shows.nekudos=st.style.nekudos!==false;shows.tropColor=st.style.tropColor};
+    // What was chosen in 🎨 Style. The two checkboxes say for themselves what they do.
+    const restyled=style=>{const {trop:_trop,...rest}=S.cleanStyle(style)||{};return Object.keys(rest).length>0};
     const one=()=>st.kind==='mishnah'?'mishnah':'pasuk',many=()=>st.kind==='mishnah'?'mishnayos':'pesukim';
     const counted=()=>st.nums.length+' '+(st.nums.length===1?one():many());
     const clearPick=()=>{st.nums=[];st.from=0;st.ranging=false;st.part=null;st.partFrom=-1};
-    const dressed=(board,style)=>{const {style:_old,...rest}=board,look=S.cleanStyle(style);return look?{...rest,style:look}:rest};
+    const dressed=(board,style)=>{const {style:_old,...rest}=board,look=S.cleanStyle({...style,trop:style?.trop===true&&board.items.some(x=>x.trop)});return look?{...rest,style:look}:rest};
     const current=()=>st.nums.length?S.boardsOf(pick(),hebNum,st.together).map(b=>dressed(b,st.style)):[];
     let made=0;const marksOf=page=>S.boardMarks(page,{width:measure,hebNum,id:()=>'t'+Date.now().toString(36)+'-'+(++made).toString(36)});
     const pagesOf=board=>S.pagesOf(board,{width:measure,aspect:16/9})||[];
@@ -94,13 +128,14 @@
     function styleNow(){
       let boards=current(),sample=st.kind==='pasuk'?o.chooser.sample():null;if(!boards.length)return;
       const trop=st.kind==='pasuk'?async()=>{const why=await loadTrop();boards=current();sample=sample&&o.chooser.sample();return why}:null;
-      o.style({style:st.style,trop,text:true,tiles:!!sample,items:style=>[{marks:marksOf(pagesOf(dressed(boards[0],style))[0])},...(sample?[{made:o.styledMade(sample,style)}]:[])],
+      const had=showsTrop(),wanted=st.style.trop===true;
+      o.style({style:{...st.style,trop:had||undefined},usual:had?{trop:true}:{},trop,nekudos:st.nums.some(n=>S.hasNekudos(st.texts[n])),text:true,tiles:!!sample,items:style=>[{marks:marksOf(pagesOf(dressed(boards[0],style))[0])},...(sample?[{made:o.styledMade(sample,style)}]:[])],
         note:style=>[pagesNote(dressed(boards[0],style)),sample&&/large/.test(style.size||'')?'On tiles, Large is as large as the boxes have room for.':'',...(style.trop?[TROP]:[sample&&CHECKS,LATER])].filter(Boolean).join(' '),
-        done:style=>{st.style=style;draw()}});
+        done:style=>{st.style={...style,trop:style.trop===true||wanted&&!had};remind();draw()}});
     }
     function styleOne(i){
-      const b=st.list[i],tiles=!!b.made,has=tiles?b.made.activity.source?.some(s=>s.trop):b.items.some(x=>x.trop);
-      o.style({trop:has?async()=>'':null,style:tiles?b.made.activity.style:b.style,text:!tiles,tiles,title:b.title,items:style=>[tiles?{made:o.styledMade(b.made,style)}:{marks:marksOf(pagesOf(dressed(b,style))[0])}],
+      const b=st.list[i],tiles=!!b.made,has=tiles?b.made.activity.source?.some(s=>s.trop):b.items.some(x=>x.trop),pointed=(tiles?b.made.activity.tiles:b.items).some(x=>S.hasNekudos(x.text));
+      o.style({trop:has?async()=>'':null,nekudos:pointed,usual:has?{trop:true}:{},style:tiles?b.made.activity.style:b.style,text:!tiles,tiles,title:b.title,items:style=>[tiles?{made:o.styledMade(b.made,style)}:{marks:marksOf(pagesOf(dressed(b,style))[0])}],
         note:style=>[tiles?style.size&&'Large is as large as the boxes have room for.':pagesNote(dressed(b,style)),...(style.trop?[TROP]:[tiles&&CHECKS,!tiles&&LATER])].filter(Boolean).join(' '),
         done:style=>{st.list[i]=tiles?{...b,made:o.styledMade(b.made,style)}:dressed(b,style);draw()}});
     }
@@ -202,8 +237,7 @@
         },mine);
         if(!texts||mine!==turn)return;
         texts.forEach((t,i)=>{st.texts[i+1]=t});st.total=texts.length;remember();body.querySelector('.ht-field bdi').textContent=placeName();
-        // Another perek while trop is on: its trop too. Without it the words show as always.
-        if(st.style.trop){try{await loadTrop()}catch(_){}if(mine!==turn)return}
+        wantTrop();
       }
       const name=st.kind==='mishnah'?'Mishnah':'Posuk',hebrew=st.kind==='mishnah'?'משנה ':'פסוק ';
       box.replaceChildren(grid('nums',name,Array.from({length:st.total},(_,i)=>{
@@ -259,7 +293,7 @@
       const card=(act,sub)=>choice('activity',act,{art:act,name:ACTS[act],sub,picked:st.act===act,pick:()=>{st.act=act;st.board=0}});
       const cards=[card('text','Display the selected '+many()+' as text on the board.')];
       if(st.kind==='pasuk')cards.push(card('meaning','Students match Hebrew words to their English meaning.'),card('shoresh','Identify the shoresh (root) of the words.'));
-      const tools=el('div','ht-tools'),styled=Object.keys(st.style).length>0;
+      const tools=el('div','ht-tools'),styled=restyled(st.style);
       if(st.nums.length>1){
         const how=el('select');how.setAttribute('aria-label','How many boards');
         for(const [value,label] of [['together',st.together&&boardsNow().length>1?'As few boards as fit ('+boardsNow().length+')':'All on one board'],['each','One board per '+one()]]){const x=el('option',null,label);x.value=value;how.append(x)}
@@ -282,7 +316,7 @@
         const tabs=el('div','ht-tabs');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Boards');
         boards.forEach((x,i)=>{const t=button('','See this board',()=>{st.board=i;drawSide();side.querySelectorAll('.ht-tabs button')[i]?.focus()});t.append(el('bdi',null,x.label));t.setAttribute('aria-pressed',String(i===st.board));tabs.append(t)});parts.push(tabs);
       }
-      const text=words(b);parts.push(text);
+      const boxes=markBoxes(),text=words(b);if(boxes)parts[0].querySelector('h3').after(boxes);parts.push(text);
       if(at()&&st.act!=='text')parts.push(...tiles(b));
       side.replaceChildren(...parts);shownNow={text,grid:side.querySelector('.ht-tiles')};fitSide();
     }
@@ -291,7 +325,7 @@
     const shownText=text=>String(text||'').replace(/\u05c3/g,':');
     // With one pasuk the words are buttons: tap the first and the last word to use only a phrase.
     function words(b){
-      const text=el('div','boards-src-text'),sings=!!at()&&showsTrop(),look={...(at()&&st.act==='text'?st.style:{trop:st.style.trop,tropColor:st.style.tropColor}),...(sings?{}:{trop:false})},say=p=>shownText(sings&&p.trop||p.text);text.lang='he';text.dir='rtl';text.tabIndex=0;text.setAttribute('role','group');text.setAttribute('aria-label','The words');dress(text,look);
+      const text=el('div','boards-src-text'),sings=showsTrop(),look={...(at()&&st.act==='text'?st.style:{trop:st.style.trop,tropColor:st.style.tropColor,nekudos:st.style.nekudos}),...(sings?{}:{trop:false})},say=p=>shownText(S.shownOf(p,look));text.lang='he';text.dir='rtl';text.tabIndex=0;text.setAttribute('role','group');text.setAttribute('aria-label','The words');dress(text,look);
       if(st.nums.length===1&&st.view!=='destination'){
         const list=S.words(say({text:st.texts[st.nums[0]],trop:trops()[st.nums[0]]})),ends=st.part?[Math.min(...st.part),Math.max(...st.part)]:[0,list.length-1];text.tabIndex=-1;
         list.forEach((w,i)=>{
@@ -326,8 +360,8 @@
       if(!b.activity){grid.append(el('p','ht-empty',info.waiting?info.text:'At least two words are needed. Fill in more with Check words, or pick another '+one()+'.'));return[row,grid]}
       const n=b.activity.tiles.length;grid.dataset.cols=n<=4?4:n<=10?5:n<=12?6:7;
       const heb=el('ul','ht-row he'),eng=el('ul','ht-row '+st.act);heb.setAttribute('aria-label','Words');eng.setAttribute('aria-label','Boxes');
-      for(const t of b.activity.tiles){const x=el('li',null,b.activity.style?.trop&&t.trop||t.text);x.lang='he';x.dir='rtl';dress(x,b.activity.style);heb.append(x)}
-      for(const t of b.activity.boxes){const x=el('li',null,t.label);x.dir='auto';eng.append(x)}
+      for(const t of b.activity.tiles){const x=el('li',null,S.shownOf(t,b.activity.style));x.lang='he';x.dir='rtl';dress(x,b.activity.style);heb.append(x)}
+      for(const t of b.activity.boxes){const x=el('li',null,S.shownOf({text:t.label},b.activity.style));x.dir='auto';eng.append(x)}
       grid.append(heb,eng);return[row,grid];
     }
     // As large as there is room for: the whole text and all the tiles are seen together. Only when even small letters do not fit does a box scroll.
@@ -372,9 +406,10 @@
       footer({mine:'Open My Whiteboard',students:'Send to Students'+(open?'':'…'),list:'Add to Board List'}[st.dest],finish,['Back',()=>go('activity')]);
     }
     async function finish(){
+      // The board gets the trop it should show. It also goes with a board on the list, so its 🎨 Style can show it later. Without the
+      // internet the board is made without it.
+      if(st.kind==='pasuk'&&(st.dest==='list'||st.style.trop===true&&!noTrop())){if(sending)return;sending=true;try{await Promise.race([loadTrop(),new Promise(done=>setTimeout(done,3000))])}catch(_){}finally{sending=false}}
       if(st.dest==='list'){
-        // The trop goes with a board on the list, so its 🎨 Style can show it later. Without the internet the board is added without it.
-        if(st.kind==='pasuk'){if(sending)return;sending=true;try{await Promise.race([loadTrop(),new Promise(done=>setTimeout(done,3000))])}catch(_){}finally{sending=false}}
         if(st.act==='text')add(current());else void run('add');return}
       if(st.act==='text')await send(st.dest==='mine'?o.toTeacher:o.toStudents,current());else await run(st.dest==='mine'?'live':'send');
     }
@@ -401,7 +436,7 @@
         const chip=el('li','boards-src-chip'),name=el('bdi',null,(i+1)+'. '+b.title);
         const move=(to,label,text)=>{const m=button(label,text,()=>{const [x]=st.list.splice(i,1);st.list.splice(to,0,x);draw()});m.disabled=to<0||to>=st.list.length;m.setAttribute('aria-label',text+': board '+(i+1));return m};
         const gone=button('✕','Take this board off the list',()=>{st.list.splice(i,1);draw()});gone.setAttribute('aria-label','✕ Take board '+(i+1)+' off the list');
-        const look=button('🎨','How the words of this board look',()=>styleOne(i));look.setAttribute('aria-label','Style of board '+(i+1));look.classList.toggle('changed',!!(b.style||b.made?.activity.style));
+        const look=button('🎨','How the words of this board look',()=>styleOne(i));look.setAttribute('aria-label','Style of board '+(i+1));look.classList.toggle('changed',restyled(b.style||b.made?.activity.style));
         chip.append(name,look,move(i-1,'▲','Earlier'),move(i+1,'▼','Later'),gone);rows.append(chip);
       });
       // Activities open on the teacher's practice board; words go on the teacher's own whiteboard.

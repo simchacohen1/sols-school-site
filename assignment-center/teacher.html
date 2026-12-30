@@ -345,6 +345,12 @@ button.link:hover{background:none;color:var(--navy)}
 .asg-head .spacer{flex:1}
 .asg-head .sort-box select{padding:6px 8px;font-size:13px;width:auto}
 .asg-tabs{display:flex;gap:6px}
+.report-range{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.report-range[hidden],#rangeBasisWrap[hidden]{display:none}
+.report-range input[type=date]{width:auto;padding:5px 6px;font-size:13px;margin:0}
+.report-range .sort-box select{padding:6px 8px;font-size:13px;width:auto}
+.detail-range{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 0}
+.detail-range button{margin:0}
 .asg-tabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 .badge.waiting-big{font-size:14px;padding:5px 12px}
 .asg-layout{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px;height:540px;min-height:340px}
@@ -485,6 +491,7 @@ button.send-back-go:hover{background:#a04a00}
       <div class="view-switch" role="group" aria-label="View by"><button class="sec on" id="viewAssignments" aria-pressed="true">By assignment</button><button class="sec" id="viewStudents" aria-pressed="false">By boy</button></div>
       <div class="asg-tabs" id="asgTabs" role="group" aria-label="Which assignments"></div>
       <label class="sort-box" id="sortWrap"><select id="reportSort" aria-label="Sort assignments"><option value="newest">Newest first</option><option value="due">Due date (soonest first)</option><option value="fewest">Fewest handed in</option><option value="most">Most handed in</option></select></label>
+      <div class="report-range" id="rangeBox" role="group" aria-label="Which days"><label class="sort-box"><span aria-hidden="true">📅</span><select id="rangeTime" aria-label="Which days"></select></label><span class="report-range" id="rangeDays" hidden><input type="date" id="rangeFrom" aria-label="First day"><span aria-hidden="true">–</span><input type="date" id="rangeTo" aria-label="Last day"></span><label class="sort-box" id="rangeBasisWrap" hidden><select id="rangeBasis" aria-label="Which date of an assignment counts"></select></label></div>
       <button id="asgCreate" class="primary-action">＋ Create</button></div>
     <div id="listNotice" class="msg good" role="status" aria-live="polite" hidden></div>
     <div class="asg-layout" id="asgLayout">
@@ -510,6 +517,8 @@ button.send-back-go:hover{background:#a04a00}
 <script src="homework-files.js?v=2fd442f3"></script>
 <script src="homework-workbook.js?v=40984ffd"></script>
 <script src="boy-progress.js?v=1145b50e"></script>
+<script src="../class-reports/core.js?v=20261228-range"></script>
+<script src="report-range.js?v=0867296a"></script>
 <script>
 (function(){'use strict';
 var H=window.HomeworkCommon,el=H.el,$=function(i){return document.getElementById(i)};
@@ -517,7 +526,7 @@ var WS=(window.B3_APP_CONTEXT&&window.B3_APP_CONTEXT.workspaceId)||'b3-2026';
 if(!H.isAllowedRuntime()){$('signinMsg').textContent='Homework is not available on this site.';$('go').disabled=true;return}
 if(!firebase.apps.length)firebase.initializeApp(window.B3_FIREBASE_CONFIG);
 var auth=firebase.auth();
-var state={sel:null,listTab:'current',markNotes:{},sendBack:{},classId:'',data:null,editing:null,editingPublication:null,createStep:1,reportView:'assignments',reportSort:'newest',detailSort:'name',openAssignmentId:null,openStudentId:null,openNotes:null,reviewDrafts:{}};
+var state={sel:null,listTab:'current',markNotes:{},sendBack:{},classId:'',data:null,editing:null,editingPublication:null,createStep:1,reportView:'assignments',reportSort:'newest',detailSort:'name',openAssignmentId:null,openStudentId:null,openNotes:null,reviewDrafts:{},range:{time:'all',from:'',to:'',basis:'open'},detailAll:false,backToStudent:null};
 // Recorded instructions (#629): one optional voice message per assignment. Only the teacher who created
 // the assignment can add, replace or remove it; the server checks this too.
 var voice={pending:null,remove:false,existing:false,owned:true,assignmentId:null,recorder:null};
@@ -573,7 +582,7 @@ var Msgs=window.HomeworkMessages.create({role:'teacher',flat:true,call:function(
   who:function(c){return {classId:c.classId,studentId:c.id}},
   onUnread:function(n){dmUnread=n;drawMessagesCount()},
   onJump:async function(id,c){
-    if(c&&c.classId&&c.classId!==state.classId&&Array.prototype.some.call($('cls').options,function(o){return o.value===c.classId})){$('cls').value=c.classId;state.classId=c.classId;resetForm();await load()}
+    if(c&&c.classId&&c.classId!==state.classId&&Array.prototype.some.call($('cls').options,function(o){return o.value===c.classId})){$('cls').value=c.classId;state.classId=c.classId;resetForm();classChanged();await load()}
     openAssignment(id)}});
 $('dmBox').append(Msgs.root);
 $('dmEveryClass').hidden=!dmOnly.length;
@@ -629,7 +638,7 @@ auth.onAuthStateChanged(async function(u){
     state.classId=$('cls').value;$('app').style.display='';load().then(openAskedView);Msgs.refreshUnread();
   }catch(e){$('signin').style.display='';$('app').style.display='none';say($('signinMsg'),e.message)}
 });
-$('cls').onchange=function(){state.classId=$('cls').value;document.querySelectorAll('.className').forEach(function(n){n.textContent=$('cls').selectedOptions[0].textContent});setHomeClass($('cls').selectedOptions[0].textContent);resetForm();load()};
+$('cls').onchange=function(){state.classId=$('cls').value;document.querySelectorAll('.className').forEach(function(n){n.textContent=$('cls').selectedOptions[0].textContent});setHomeClass($('cls').selectedOptions[0].textContent);resetForm();classChanged();load()};
 document.querySelectorAll('input[name=aud]').forEach(function(r){r.onchange=function(){$('studentPick').style.display=r.value==='some'&&r.checked?'':'none'}});
 
 // Coming back to this tab picks up new hand-ins and notes, unless the teacher is typing or making an assignment.
@@ -644,9 +653,12 @@ var loadedAt=0;
 async function load(){
   var classId=state.classId,data;
   try{data=await api({action:'teacherList'})}
-  catch(e){notice('Could not load your class: '+(e.message||'please try again.'),false);return}
+  catch(e){notice('Could not load your class: '+(e.message||'please try again.'),false);
+    // Only a class that is still being opened (nothing of it shown yet) shows the error in place of the report, with Try again.
+    if(classId===state.classId&&state.dataClassId!==classId){state.loadError=e.message||'Please try again.';try{renderOpenScreens()}catch(x){console.error(x)}}
+    return}
   if(classId!==state.classId)return; // the teacher switched class while this was loading
-  state.data=data;loadedAt=Date.now();
+  state.data=data;state.dataClassId=classId;state.loadError='';loadedAt=Date.now();
   // Each part is drawn on its own: one part that fails can never leave the waiting count or list out of date.
   [drawWaitingCount,buildPick,itemsBox.refresh,function(){var o=$('cls').selectedOptions[0],t=o?o.textContent:'';document.querySelectorAll('.className').forEach(function(n){n.textContent=t});setHomeClass(t)},renderOpenScreens,renderMessages,renderNotesCount].forEach(function(f){try{f()}catch(e){console.error('Homework teacher page:',e)}});
   if($('pageNotice').classList.contains('err'))notice('')
@@ -714,7 +726,7 @@ function assignmentCounts(a){var c={total:0,handedIn:0,approved:0,waiting:0,past
 function dateLine(a){var p=pubOf(a);if(p==='draft')return 'Created '+H.when(a.createdAt)+' · '+(a.dueAt!=null?'Due '+H.when(a.dueAt):'No due date');return 'Given '+H.when(givenAt(a))+' · '+(a.dueAt!=null?'Due '+H.when(a.dueAt):'No due date')}
 // Every boy's work that is handed in and waiting for a check, in every assignment the boys can see, oldest first.
 // Drafts are skipped (boys cannot see them). This one list feeds the home badge, the header badge and the strip.
-function waitingList(){var out=[];((state.data&&state.data.assignments)||[]).forEach(function(a){if(pubOf(a)==='draft')return;Object.keys(a.students||{}).forEach(function(id){var s=a.students[id];if(isWaiting(a,s))out.push({a:a,id:id,s:s})})});
+function waitingList(){var out=[];if(state.data&&state.dataClassId!==state.classId)return out;((state.data&&state.data.assignments)||[]).forEach(function(a){if(pubOf(a)==='draft')return;Object.keys(a.students||{}).forEach(function(id){var s=a.students[id];if(isWaiting(a,s))out.push({a:a,id:id,s:s})})});
   return out.sort(function(x,y){return sentAt(x.s)-sentAt(y.s)||String(x.s.name).localeCompare(String(y.s.name))})}
 function drawWaitingCount(){var n=waitingList().length;$('reviewCount').textContent=String(n);$('reviewCount').title=plural(n,'boy')+' waiting for your check';$('waitBadge').textContent=n+' waiting';$('waitBadge').hidden=!n;return n}
 function sortedAssignments(list){list=list.slice();var k=state.reportSort;
@@ -743,7 +755,8 @@ window.addEventListener('resize',fitLayout);
 if(window.ResizeObserver)new ResizeObserver(function(){requestAnimationFrame(fitLayout)}).observe(document.body);
 function renderReports(){var d=state.data,box=$('list');if(!d)return;
   var keepList=box.scrollTop,keepSide=$('sidePanel').scrollTop,keepSel=JSON.stringify(state.sel);
-  drawWaitingCount();
+  drawWaitingCount();drawRange();
+  if(classLoading()){renderClassLoading();return}
   var byStudents=state.reportView==='students';$('viewAssignments').classList.toggle('on',!byStudents);$('viewStudents').classList.toggle('on',byStudents);$('viewAssignments').setAttribute('aria-pressed',String(!byStudents));$('viewStudents').setAttribute('aria-pressed',String(byStudents));$('sortWrap').hidden=byStudents;$('asgTabs').hidden=byStudents;$('reportSort').value=state.reportSort;
   try{renderWaitingStrip()}catch(e){console.error('waiting strip',e)}
   box.replaceChildren();
@@ -764,7 +777,7 @@ function renderWaitingStrip(){var w=waitingList(),strip=$('waitingStrip');strip.
     b.title=x.s.name+' · '+x.a.title+(at?' · sent '+H.when(at):'')+(files?' · '+plural(files,'file'):'')+(fresh?' · '+fresh+' new note'+(fresh>1?'s':''):'');
     b.setAttribute('aria-label','Check '+x.s.name+'’s work on '+x.a.title);b.onclick=function(){if(tabOf(x.a)!==state.listTab)state.listTab=tabOf(x.a);selectBoy(x.a.id,x.id)};return b}
   function draw(compact){strip.replaceChildren();strip.classList.toggle('compact',compact);
-    var h=el('h2');h.append(document.createTextNode('Waiting for your check '),el('span',String(w.length),'badge wait'));if(compact)h.append(el('small','· pick an assignment to see its boys','muted'));strip.append(h);
+    var h=el('h2');h.append(document.createTextNode('Waiting for your check '),el('span',String(w.length),'badge wait'));if(rangeText()){var all=el('small','· all dates, not only the days chosen','muted');all.id='waitingAllDates';h.append(all)}if(compact)h.append(el('small','· pick an assignment to see its boys','muted'));strip.append(h);
     var box=el('div',null,'waiting-groups'),row=null;
     groups.forEach(function(g){var openG=compact&&state.waitOpenGroup===g.a.id,t=el(compact?'button':'span',null,'waiting-group-title'+(openG?' open':''));t.dataset.waitingGroup=g.a.id;
       t.append(el('span',g.a.title,'t'),el('span',String(g.boys.length),'badge wait'));t.title=g.a.title+' · '+plural(g.boys.length,'boy')+' waiting';
@@ -774,12 +787,13 @@ function renderWaitingStrip(){var w=waitingList(),strip=$('waitingStrip');strip.
     if(compact){var og=groups.filter(function(g){return g.a.id===state.waitOpenGroup})[0],r2=el('div',null,'waiting-group');r2.dataset.group=og.a.id;og.boys.forEach(function(x){r2.append(chip(x))});box.append(r2)}
     strip.append(box)}
   draw(false);if(strip.scrollHeight>waitingCap())draw(true)}
-function renderAssignmentCards(box){var d=state.data,tabs=$('asgTabs'),count={current:0,drafts:0,archived:0};d.assignments.forEach(function(a){count[tabOf(a)]++});
+// Drafts were never given, so the chosen days leave them in their own tab as they are.
+function renderAssignmentCards(box){var d=state.data,tabs=$('asgTabs'),count={current:0,drafts:0,archived:0},inDays=d.assignments.filter(function(a){return pubOf(a)==='draft'||shownInRange(a)});inDays.forEach(function(a){count[tabOf(a)]++});
   if(!count[state.listTab])state.listTab='current';
   tabs.replaceChildren();LIST_TABS.forEach(function(t){if(t[0]!=='current'&&!count[t[0]])return;var b=el('button',t[1]+' ('+count[t[0]]+')','sec'+(state.listTab===t[0]?' on':''));b.type='button';b.setAttribute('aria-pressed',String(state.listTab===t[0]));b.onclick=function(){state.listTab=t[0];renderReports();box.scrollTop=0};tabs.append(b)});
   if(!d.assignments.length){box.append(el('div','No assignments yet. Choose ＋ Create to make your first one.','card muted'));return}
-  var list=sortedAssignments(d.assignments.filter(function(a){return tabOf(a)===state.listTab}));
-  if(!list.length){box.append(el('div','Nothing here.','card muted'));return}
+  var list=sortedAssignments(inDays.filter(function(a){return tabOf(a)===state.listTab}));
+  if(!list.length){box.append(el('div',rangeWin()?'No assignments in these days. Choose “All assignments” to see every one.':'Nothing here.','card muted'));return}
   list.forEach(function(a){box.append(assignmentCard(a))})}
 function assignmentCard(a){var p=pubOf(a),sel=state.sel&&state.sel.aid===a.id,card=el('article',null,'asg-card'+(p==='draft'?' draft':p==='archived'?' archived':'')+(sel&&state.sel.kind==='assignment'?' selected':''));card.dataset.assignmentId=a.id;
   var top=el('div',null,'card-top'),t=el('button',a.title,'asg-title');t.type='button';t.setAttribute('aria-label','Open report for '+a.title);t.onclick=function(e){e.stopPropagation();selectAssignment(a.id)};top.append(t);
@@ -809,8 +823,36 @@ function boyState(a,s){var k=kindOf(a,s);return k==='excused'?'excused':k==='don
 // An assignment belongs to a time when it was open on one of those days: from the day it was given until it was due (or since).
 function inReport(a){var R=window.B3Report;if(!R)return true;var r=R.msRange(),given=givenAt(a)||0,end=a.dueAt!=null?Math.max(a.dueAt,given):Infinity;return R.hasItem(a.title)&&given<r[1]&&end>=r[0]}
 function boyInReport(m){var R=window.B3Report;return !R||(R.keep(m.id,m.name)&&(!R.filters().problems||m.missing.length>0))}
-if(window.B3Report){state.reportView='students';window.B3Report.onChange(function(){state.sel=null;if(state.data&&!$('screenAssignments').hidden)renderReports()})}
-function renderStudentList(box){var d=state.data,rows=HomeworkByBoy.rows({classId:state.classId,students:d.students,assignments:d.assignments.filter(function(a){return pubOf(a)!=='draft'&&inReport(a)}),state:boyState,late:function(a,s){return isOverdue(a,s)||isPastDue(s)}}).filter(boyInReport);
+// On its own page (not inside Class Reports) the teacher picks the days here (report-range.js). "All assignments" is the
+// default and leaves everything in, as before. The same choice is used by By assignment, By boy and one boy's page.
+var RR=window.HomeworkReportRange,RC=window.B3ReportsCore,ownRange=!window.B3Report&&!!(RR&&RC);
+function rangeWin(){return ownRange?RR.window(state.range,RC):null}
+function shownInRange(a){if(window.B3Report)return inReport(a);return !ownRange||RR.keeps(a,givenAt(a),state.range,rangeWin())}
+function rangeText(){if(window.B3Report)return window.B3Report.hasRange()?'Class Reports days ('+window.B3Report.text()+') · assignments '+(RR?RR.BASIS_TEXT.open:'open on any of these days'):'';return ownRange&&rangeWin()?RR.label(state.range,RC):''}
+function drawRange(){var box=$('rangeBox');if(!box)return;box.hidden=!ownRange;var sum=$('reportSummary'),t=rangeText();sum.textContent=t;sum.hidden=!t;if(!ownRange)return;
+  var sel=$('rangeTime'),bs=$('rangeBasis'),r=state.range;
+  if(!sel.options.length){RR.TIMES.forEach(function(x){sel.add(new Option(x[1],x[0]))});RR.BASIS.forEach(function(x){bs.add(new Option(x[1],x[0]))})}
+  sel.value=r.time;bs.value=r.basis;$('rangeDays').hidden=r.time!=='custom';$('rangeBasisWrap').hidden=r.time==='all';$('rangeFrom').value=r.from;$('rangeTo').value=r.to}
+function setRange(change){state.range=RR.clean(Object.assign({},state.range,change));scopeChanged();renderReports()}
+// The days or item changed: what was open belonged to the old scope, and "Show all" was a choice for that scope only.
+function scopeChanged(){state.sel=null;state.detailAll=false;state.backToStudent=null}
+// Another class: nothing open from the old class stays. A boy's page waits for the new class, then shows the same boy if he
+// is in it too (renderStudentDetail), or goes back to the list. The chosen days stay.
+// A class is being opened: the data on hand is the previous class's, so nothing of it may be shown.
+function classLoading(){return !!state.data&&state.dataClassId!==state.classId}
+// In its place: "Loading this class…", or the error with Try again (the days and view stay as they were).
+function loadingCard(){var err=state.loadError,c=el('div',null,'card '+(err?'err':'muted'));c.id='classLoadState';c.setAttribute('role','status');
+  if(!err){c.textContent='Loading this class…';return c}
+  c.append(el('p','Could not load this class: '+err));var b=el('button','Try again','sec');b.type='button';b.id='classLoadRetry';b.onclick=function(){state.loadError='';renderOpenScreens();load()};c.append(b);return c}
+function renderClassLoading(){var view=state.reportView==='students';$('viewAssignments').classList.toggle('on',!view);$('viewStudents').classList.toggle('on',view);$('viewAssignments').setAttribute('aria-pressed',String(!view));$('viewStudents').setAttribute('aria-pressed',String(view));
+  $('asgTabs').replaceChildren();var strip=$('waitingStrip');strip.replaceChildren(document.createTextNode('Waiting for your check: loading this class…'));strip.classList.add('none');strip.classList.remove('compact');
+  $('list').replaceChildren(loadingCard());$('sidePanel').replaceChildren(el('p',state.loadError?'Nothing to show until this class loads.':'Loading…','side-sub'));fitLayout()}
+function classChanged(){scopeChanged();state.waitOpenGroup=null;state.loadError='';drawWaitingCount();if(!$('screenAssignments').hidden&&state.data)renderReports();if(!$('screenStudent').hidden){$('oneStudent').replaceChildren(el('div','Loading this class…','card muted'));$('oneStudentHeading').textContent='Student'}}
+if(ownRange){$('rangeTime').onchange=function(){setRange({time:$('rangeTime').value})};$('rangeBasis').onchange=function(){setRange({basis:$('rangeBasis').value})};
+  $('rangeFrom').onchange=function(){setRange({from:$('rangeFrom').value})};$('rangeTo').onchange=function(){setRange({to:$('rangeTo').value})}}
+// Class Reports' days, item or boys changed: the list and a boy's page open now both redraw with the new scope at once.
+if(window.B3Report){state.reportView='students';window.B3Report.onChange(function(){scopeChanged();if(!state.data)return;if(!$('screenAssignments').hidden)renderReports();if(!$('screenStudent').hidden)renderStudentDetail()})}
+function renderStudentList(box){var d=state.data,rows=HomeworkByBoy.rows({classId:state.classId,students:d.students,assignments:d.assignments.filter(function(a){return pubOf(a)!=='draft'&&shownInRange(a)}),state:boyState,late:function(a,s){return isOverdue(a,s)||isPastDue(s)}}).filter(boyInReport);
   if(!rows.length&&window.B3Report){box.append(el('div',window.B3Report.emptyText(),'card muted'));return}
   if(!rows.length){box.append(el('div','No students in this class yet.','card muted'));return}
   box.append(el('p','Worst first. Red: past due. Yellow: some missing. Green: all done. Tap a name for everything he has.','boy-key'));
@@ -836,7 +878,12 @@ var askedView=new URLSearchParams(location.search).get('view');
 function openAskedView(){var v=askedView;askedView='';if($('screenHome').hidden)return;if(v==='assignments'&&state.data)openAssignmentsView();else if(v==='messages')$('openMessages').onclick()}
 function openAssignment(id){var a=findAssignment(id);if(a)state.listTab=tabOf(a);state.reportView='assignments';state.sel={kind:'assignment',aid:id};renderReports();showScreen('screenAssignments');fitLayout();
   var card=document.querySelector('#list [data-assignment-id="'+id+'"]');if(card)card.scrollIntoView({block:'nearest'})}
-function openStudent(id){state.openStudentId=id;renderStudentDetail();showScreen('screenStudent')}
+// A boy's own page keeps the days, item and class the teacher was looking at; "Show all" is a deliberate choice there.
+function openStudent(id,keepAll){if(state.openStudentId!==id||!keepAll)state.detailAll=false;state.openStudentId=id;state.backToStudent=null;renderStudentDetail();showScreen('screenStudent')}
+// From a boy's page to one assignment: the list stays as it was (same view, days and tab), his work opens beside it,
+// and "← Back to <boy>" returns to his page.
+function openBoyWork(aid,sid){var a=findAssignment(aid);if(a)state.listTab=tabOf(a);state.backToStudent=sid;state.sel={kind:'boy',aid:aid,sid:sid};renderReports();showScreen('screenAssignments');fitLayout();
+  var card=state.reportView==='assignments'&&document.querySelector('#list [data-assignment-id="'+aid+'"]');if(card)card.scrollIntoView({block:'nearest'});var p=$('sidePanel');if(p)p.scrollTop=0}
 document.querySelectorAll('.backReports').forEach(function(b){b.onclick=function(){renderReports();showScreen('screenAssignments');fitLayout()}});
 $('viewAssignments').onclick=function(){state.reportView='assignments';renderReports()};
 $('viewStudents').onclick=function(){state.reportView='students';renderReports()};
@@ -869,6 +916,7 @@ function assignmentPanel(a){var root=el('div');root.id='oneAssignment';var p=pub
   return root}
 // What one boy did on this assignment: check it if he handed it in, or mark it done if he gave it in another way.
 function boyPanel(a,id){var s=a.students[id],k=kindOf(a,s),box=el('div',null,'card track-panel');box.id='boyPanel';
+  if(state.backToStudent===id){var bk=el('button','← Back to '+s.name,'sec');bk.type='button';bk.id='backToStudent';bk.onclick=function(){openStudent(id,true)};box.append(bk)}
   box.append(closeButton(),el('h2',s.name),el('p',a.title,'side-sub'));
   var st=el('span',k==='excused'?EXCUSE_TEXT[excusedOf(s)]+' · not counted for him':KIND_TEXT[k],'status-line k-'+k);box.append(st);
   if(isOverdue(a,s))box.append(el('p','Overdue: it was due '+H.when(a.dueAt)+'.','track-overdue-note'));
@@ -994,14 +1042,22 @@ function reviewPanel(a,sid,earlier){var s=a.students[sid],now=H.handIns(s),key=a
   c.append(H.conversation({role:'teacher',studentName:s.name,threadKey:'a-'+a.id+'-'+sid,title:'Notes with '+s.name,messages:s.messages||[],
     send:function(body){return api(Object.assign({assignmentId:a.id,studentId:sid},body))},onSent:load,onRead:function(){markSeen(s)}}));
   return c}
-function renderStudentDetail(){var root=$('oneStudent'),id=state.openStudentId,d=state.data;root.replaceChildren();if(!d)return;
-  var rows=d.assignments.filter(function(a){return pubOf(a)!=='draft'&&a.students&&a.students[id]}).sort(function(a,b){return (givenAt(b)||0)-(givenAt(a)||0)});
+function renderStudentDetail(){var root=$('oneStudent'),id=state.openStudentId,d=state.data;if(!d)return;
+  if(state.dataClassId!==state.classId){root.replaceChildren(loadingCard());return} // a new class is still loading (or failed)
+  if(!(d.students&&d.students[id])&&!d.assignments.some(function(a){return pubOf(a)!=='draft'&&a.students&&a.students[id]})){state.openStudentId=null;state.detailAll=false;renderReports();showScreen('screenAssignments');fitLayout();return}
+  root.replaceChildren();
+  var every=d.assignments.filter(function(a){return pubOf(a)!=='draft'&&a.students&&a.students[id]}).sort(function(a,b){return (givenAt(b)||0)-(givenAt(a)||0)});
+  // The same days (and, inside Class Reports, the same item) as the list he was opened from, unless the teacher chose "Show all".
+  var scoped=every.filter(shownInRange),narrowed=scoped.length<every.length||!!rangeText(),rows=state.detailAll?every:scoped;
   var name=(d.students&&d.students[id]&&d.students[id].name)||(rows[0]&&rows[0].students[id].name)||'Student';$('oneStudentHeading').textContent=name;
-  var done=0,past=0,excused=0;rows.forEach(function(a){var s=a.students[id];if(kindOf(a,s)==='excused'){excused++;return}if(s.status==='approved')done++;if(isPastDue(s))past++});
-  var head=el('div',null,'card');head.append(el('strong','Done: '+done+' of '+plural(rows.length-excused,'assignment')));if(excused)head.append(el('p',plural(excused,'assignment')+' marked Absent or Excused (not counted)','count-detail'));if(past)head.append(el('p',plural(past,'assignment')+' not done and past the due date','count-detail'));root.append(head);
-  if(!rows.length){root.append(el('div','This boy has no assignments yet.','card muted'));return}
+  var done=0,past=0,excused=0,waiting=0;rows.forEach(function(a){var s=a.students[id];if(kindOf(a,s)==='excused'){excused++;return}if(s.status==='approved')done++;else if(isWaiting(a,s))waiting++;if(isPastDue(s))past++});
+  var head=el('div',null,'card');head.append(el('strong','Done: '+done+' of '+plural(rows.length-excused,'assignment')));if(excused)head.append(el('p',plural(excused,'assignment')+' marked Absent or Excused (not counted)','count-detail'));if(waiting)head.append(el('p',plural(waiting,'assignment')+' handed in, waiting for your check','count-detail'));if(past)head.append(el('p',plural(past,'assignment')+' not done and past the due date','count-detail'));
+  if(narrowed){var dr=el('div',null,'detail-range');dr.id='detailRange';dr.append(el('span',state.detailAll?'Showing all his assignments (any date)':'Showing: '+(rangeText()||'the chosen filters'),'muted'));
+    var sw=el('button',state.detailAll?'Show only these days':'Show all his assignments ('+every.length+')','sec');sw.type='button';sw.id='detailAllToggle';sw.onclick=function(){state.detailAll=!state.detailAll;renderStudentDetail()};dr.append(sw);head.append(dr)}
+  root.append(head);
+  if(!rows.length){root.append(el('div',every.length?'No assignments for him in these days.':'This boy has no assignments yet.','card muted'));return}
   var card=el('div',null,'card tablewrap'),t=el('table',null,'report-table'),hr=el('tr');['Assignment','Given','Due','Status','Grade','Your comment'].forEach(function(x){hr.append(el('th',x))});var thead=el('thead');thead.append(hr);t.append(thead);var tb=el('tbody');
-  rows.forEach(function(a){var s=a.students[id],tr=el('tr'),nt=el('td'),b=el('button',a.title,'link');b.onclick=function(){openAssignment(a.id);selectBoy(a.id,id)};nt.append(b);var st=el('td');st.append(statusCell(s));if(s.teacherDone)st.append(el('small',' (marked by you)','muted'));var g=el('td',null,'grade');g.append(gradeCell(s));var cm=el('td');cm.append(commentCell(s));tr.append(nt,el('td',H.when(givenAt(a))),el('td',a.dueAt!=null?H.when(a.dueAt):'—'),st,g,cm);tb.append(tr)});
+  rows.forEach(function(a){var s=a.students[id],tr=el('tr'),nt=el('td'),b=el('button',a.title,'link');b.onclick=function(){openBoyWork(a.id,id)};nt.append(b);var st=el('td');st.append(statusCell(s));if(s.teacherDone)st.append(el('small',' (marked by you)','muted'));var g=el('td',null,'grade');g.append(gradeCell(s));var cm=el('td');cm.append(commentCell(s));tr.append(nt,el('td',H.when(givenAt(a))),el('td',a.dueAt!=null?H.when(a.dueAt):'—'),st,g,cm);tb.append(tr)});
   t.append(tb);card.append(t);root.append(card)}
 function renderOpenScreens(){if(!$('screenAssignments').hidden)renderReports();else drawWaitingCount();if(!$('screenStudent').hidden)renderStudentDetail()}
 // ---------- Messages from students (standalone, not tied to an assignment) ----------

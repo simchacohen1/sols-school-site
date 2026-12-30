@@ -26,3 +26,8 @@ test('teacher.html loads boy-progress.js with a version that matches its content
   const tag = '<script src="boy-progress.js?v=' + version('boy-progress.js') + '"></script>';
   assert.ok(read('teacher.html').includes(tag), 'teacher.html needs ' + tag);
 });
+
+test('teacher.html loads report-range.js with a version that matches its contents', () => {
+  const tag = '<script src="report-range.js?v=' + version('report-range.js') + '"></script>';
+  assert.ok(read('teacher.html').includes(tag), 'teacher.html needs ' + tag);
+});

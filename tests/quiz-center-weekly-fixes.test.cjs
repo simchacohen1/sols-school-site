@@ -42,6 +42,7 @@ function world(over = {}) {
     byId, db, alert: m => alerts.push(m), confirm: m => { confirms.push(m); return true; }, setInterval: () => {},
     console, Date, Number, String, Object, Promise, Array, Set, RegExp, JSON,
   };
+  require('./helpers/nigri-subject-box.cjs')(sandbox.document);
   vm.createContext(sandbox); vm.runInContext(read('weekly-quiz/nigri-quiz-marks.js'), sandbox);
   const send = () => sandbox.window.sendQuizMarksToNigri('R1', 'resultsNigriStatus');
   return { sandbox, launches, responses, comps, els, byId, alerts, confirms, sent, send };

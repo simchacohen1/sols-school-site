@@ -275,6 +275,7 @@ function runNigriSend(responses) {
     db: { ref: () => ({ child: () => ({ transaction: async fn => ({ committed: fn(null) !== undefined }), remove: async () => {} }), update: async () => {} }) },
     alert: m => alerts.push(m), confirm: () => true, setInterval: () => {}, console, Date, Number, String, Object, Promise, Array, Set, RegExp
   };
+  require('./helpers/nigri-subject-box.cjs')(sandbox.document);
   vm.createContext(sandbox); vm.runInContext(quizSrc, sandbox);
   sandbox.window.refreshNigriMarksButton();
   const disabledWhileUnmarked = button.disabled, title = button.title;

@@ -56,6 +56,7 @@ function runQuiz({ classId, boys, roster = loadRoster(), skill = 'mixed', host =
     db: { ref: () => ({ child: () => ({ transaction: async fn => ({ committed: fn(null) !== undefined }), remove: async () => {} }), update: async u => { updates.push(u); } }) },
     alert: m => alerts.push(m), confirm: () => true, setInterval: () => {}, console, Date, Number, String, Object, Promise, Array, Set, RegExp,
   };
+  require('./helpers/nigri-subject-box.cjs')(sandbox.document);
   vm.createContext(sandbox); vm.runInContext(quizSrc, sandbox);
   return sandbox.window.sendQuizMarksToNigri().then(() => ({ alerts, sent, status: status.textContent, dialogs, updates }));
 }

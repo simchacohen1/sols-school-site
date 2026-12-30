@@ -109,6 +109,10 @@ for (const [cls, label] of [['et', 'the older B3 address'], [CLASS_ID, 'a class 
     }
     await expect(page.locator('#nigriMarksBtn')).toHaveText('Send marks to Nigri (1)', { timeout: 15000 });
     await page.locator('#nigriMarksBtn').click();
+    if (cls === 'et') {   // B3: the suggested Nigri subject is shown first
+      await expect(page.locator('#fttNigriTopicSelect')).toHaveValue('Chumash Comprehension');
+      await page.locator('#fttNigriTopicDialog').getByRole('button', { name: 'Use this subject' }).click();
+    }
     await expect(page.locator('#nigriLastSent')).toContainText('9001', { timeout: 60000 });
     expect(s.sent).toHaveLength(1); expect(s.sent[0].students).toHaveLength(1); expect(Number(s.sent[0].students[0].mark)).toBe(100);
     if (cls === 'et') expect(s.sent[0].class_section).toBe('B3 ET');

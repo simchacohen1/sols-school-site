@@ -47,6 +47,7 @@ function world({ launchesOver, pdfOk = true, attach } = {}) {
     byId, db, alert: () => {}, confirm: m => { confirms.push(m); return confirmAnswers.length ? confirmAnswers.shift() : true; }, setInterval: () => {},
     console, Date, Number, String, Object, Promise, Array, Set, RegExp, JSON, URL,
   };
+  require('./helpers/nigri-subject-box.cjs')(sandbox.document);
   vm.createContext(sandbox); vm.runInContext(read('weekly-quiz/nigri-quiz-marks.js'), sandbox);
   return { sandbox, launches, els, byId, confirms, posts, built, answer: a => { confirmAnswers = a; },
     send: () => sandbox.window.sendQuizMarksToNigri('R1', 'resultsNigriStatus'), fix: () => sandbox.window.addMissingNigriPdfs('R1', 'resultsNigriStatus') };

@@ -79,8 +79,12 @@
   }
   // Nigri subjects a mark can be filed under (same list as the older Results screen).
   const NIGRI_TOPICS = ['Shoroshim', 'Chumash Comprehension', 'Chumash Translation', 'Chumash Havana', 'Chumash', 'Chumash-Rashi', 'Chumash-HW', 'Halacha-Yahadus', 'Parsha'];
-  // A quiz set to "Any subject" has no Nigri subject, so ask for one in a small box. Resolves to the chosen subject, or '' if cancelled.
-  function chooseTopic(quizTitle) {
+  // The B3 classes use exactly these nine, so their teacher is always shown the subject before the first send and can change it.
+  const hasB3Topics = section => section === 'B3 ET' || section === 'B3 WT';
+  const prettyDay = iso => { const [y, m, d] = String(iso).split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); };
+  // The Nigri subject in a small box, before anything is sent: the suggested one is already chosen (`want`; '' = he must choose).
+  // Resolves to the chosen subject, or '' if he cancelled.
+  function chooseTopic(quizTitle, text, want) {
     return new Promise(resolve => {
       const prevFocus = document.activeElement;
       const over = document.createElement('div');
@@ -88,13 +92,14 @@
       over.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;font-family:inherit';
       const box = document.createElement('div');
       box.style.cssText = 'background:#fff;color:#18324a;border-radius:14px;padding:20px;max-width:380px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3)';
-      const h = document.createElement('h3'); h.style.cssText = 'margin:0 0 4px;font-size:19px'; h.textContent = 'Which Nigri subject?';
+      const h = document.createElement('h3'); h.style.cssText = 'margin:0 0 4px;font-size:19px'; h.textContent = want ? 'Nigri subject for these marks' : 'Which Nigri subject?';
       const p = document.createElement('p'); p.style.cssText = 'margin:4px 0 12px;color:#4a6274;font-size:14px;line-height:1.4';
-      p.textContent = '“' + quizTitle + '” is set to “Any subject”, but Nigri files every mark under a subject. Choose the one to use for this mark.';
-      const sel = document.createElement('select'); sel.id = 'fttNigriTopicSelect';
+      p.textContent = text || '“' + quizTitle + '” is set to “Any subject”, but Nigri files every mark under a subject. Choose the one to use for this mark.';
+      const sel = document.createElement('select'); sel.id = 'fttNigriTopicSelect'; sel.setAttribute('aria-label', 'Nigri subject');
       sel.style.cssText = 'display:block;width:100%;box-sizing:border-box;margin:0 0 12px;padding:10px;border:1px solid #bdd5e8;border-radius:9px;font:inherit';
       const first = document.createElement('option'); first.value = ''; first.textContent = 'Choose a subject…'; sel.appendChild(first);
       NIGRI_TOPICS.forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = t; sel.appendChild(o); });
+      if (want && NIGRI_TOPICS.includes(want)) sel.value = want;
       const msg = document.createElement('div'); msg.setAttribute('role', 'status'); msg.style.cssText = 'min-height:1.2em;font-size:14px;margin:0 0 8px;color:#b91c1c';
       const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;justify-content:flex-end';
       const mkBtn = (text, plain, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.onclick = fn;
@@ -454,9 +459,12 @@
   }
   window.__nigriQuizReportFor = reportFor;   // for tests
 
-  async function sendQuizMarksToNigri(launchId, statusId) {
+  // `chosen` is only passed when the B3 subject box was answered: everything is then checked again from the start, because marks may have
+  // come in, or been sent from another screen, while the box was open.
+  let choosing = false;
+  async function sendQuizMarksToNigri(launchId, statusId, chosen) {
     const c = ctxFor(typeof launchId === 'string' && launchId ? launchId : activeLaunchId);
-    if (!c || sending) return;
+    if (!c || sending || choosing) return;
     const place = PLACES.find(x => x.status === statusId) || (c.id === activeLaunchId || c.rootId === rootOf(activeLaunchId || '') ? PLACES[0] : PLACES[1]);
     const status = byId(statusId || place.status), say = (t, cls) => { if (status) { status.textContent = t; status.className = 'small nigri-status ' + (cls || ''); } };
     const left = unmarkedLeft(c);
@@ -473,10 +481,17 @@
     if (notSendable) { say(notSendable, 'err'); alert(notSendable); return; }
     // The subject: from the quiz, or one already chosen for this quiz's first mark, or ask now (Any subject).
     const snap = root.quizSnapshot || {}, baseTitle = snap.title || 'Weekly Quiz';
-    let topic = topicFor(snap.skillType) || String(root.nigriTopic || '');
+    const noTopic = 'No Nigri subject chosen. Nothing was sent.', b3 = !splitKey(root.classId) && hasB3Topics(sectionFor(root.classId));
+    const sentBefore = !!(root.nigriMarksEntry || p.already.length);
+    const kept = b3 && sentBefore ? String(root.nigriTopic || topicFor(snap.skillType)) : '';   // a follow-up mark keeps the first mark's subject
+    let topic = b3 ? kept || chosen || '' : topicFor(snap.skillType) || String(root.nigriTopic || '');
     if (!topic) {
-      topic = await chooseTopic(baseTitle);
-      if (!topic) { const m = 'No Nigri subject chosen. Nothing was sent.'; say(m, 'err'); return; }
+      const want = b3 ? topicFor(snap.skillType) : '';
+      const text = want && 'The marks of “' + baseTitle + '” (' + sectionFor(root.classId) + ', ' + prettyDay(isoDay(root.createdAt)) + ') go under this Nigri subject. Change it if you want another one. The quiz itself does not change.';
+      choosing = true;
+      try { topic = await chooseTopic(baseTitle, text, want); } finally { choosing = false; }
+      if (!topic) { say(noTopic, 'err'); return; }
+      if (b3) return sendQuizMarksToNigri(c.id, statusId || place.status, topic);
     }
     // A teacher uses his own Nigri login; stop (nothing sent) if he has not connected it.
     const blocked = window.NigriConnect ? await (window.NigriConnect.ensureConnected || window.NigriConnect.cannotSync)() : 'The Nigri sync helper did not load. Refresh the page.';
@@ -490,7 +505,7 @@
     const bySection = {}; p.toSend.forEach(x => { (bySection[x.section] = bySection[x.section] || []).push(x); });
     const groups = Object.keys(bySection).sort().map(section => {
       const followUp = split ? entrySections.includes(section) : !!(entry || p.already.length);
-      return { section, boys: bySection[section], followUp, title: followUp ? baseTitle + ' (late boys)' : baseTitle,
+      return { section, boys: bySection[section], followUp, title: followUp ? baseTitle + ' (late boys)' : baseTitle, day: isoDay(followUp ? 0 : root.createdAt),
         blocked: followUp && (split ? fuSections.includes(section) : !!fu) };
     });
     const blockedGroups = groups.filter(g => g.blocked), live = groups.filter(g => !g.blocked);
@@ -499,6 +514,9 @@
       say(m, 'err'); if (!live.length) { alert(m); return; }
     }
     const sendBoys = live.flatMap(g => g.boys);
+    // Shown at the top of the last question, before anything is sent: the subject and the date exactly as Nigri gets them.
+    const filed = g => 'Nigri subject: ' + topic + (kept ? ' (the same as the first mark, so this quiz stays under one subject; a mark already in Nigri is never changed from here)' : '')
+      + '\nDate in Nigri: ' + prettyDay(g.day) + (g.followUp ? ' (today; the quiz was given ' + prettyDay(isoDay(root.createdAt)) + ')' : ' (the day the quiz was given)');
     const lines = g => g.boys.map(x => x.name + ': ' + markText(x)).join('\n');
     const tail = (p.already.length ? '\n\nAlready in Nigri, not sent again: ' + p.already.map(x => x.name).join(', ') : '')
       + (sendBoys.some(x => !x.final || x.pending) ? '\n\nA mark shown as "so far" or "pending" may change. Nigri cannot be changed from here; this page warns you if a sent mark changes.' : '')
@@ -507,14 +525,14 @@
     if (split) {
       // The split is shown before anything is sent: each Nigri class with its boys, then the boys whose class could not be found.
       const text = 'This class mixes boys of two Nigri classes. Each boy\'s mark goes to HIS OWN Nigri class (from his morning class):\n\n'
-        + live.map(g => '▶ ' + g.section + ' · “' + g.title + '” · ' + g.boys.length + ' boy' + (g.boys.length === 1 ? '' : 's') + '\n' + lines(g)).join('\n\n')
+        + live.map(g => '▶ ' + g.section + ' · “' + g.title + '” · ' + g.boys.length + ' boy' + (g.boys.length === 1 ? '' : 's') + '\n' + filed(g) + '\n' + lines(g)).join('\n\n')
         + (p.unlisted.length ? '\n\n⚠ His Nigri class could not be found, so he is NOT sent (ask the owner to add him): ' + p.unlisted.map(x => x.name).join(', ') : '')
         + tail;
       if (!(await confirmSplit(text, live.length))) return;
     } else {
       const g = live[0];
       if (g.followUp && !confirm('Nigri cannot add boys to the mark already sent for “' + baseTitle + '”' + (entry && entry.at ? ' (' + fmtWhen(entry.at) + ')' : '') + '.\n\nThese ' + g.boys.length + ' boy(s) will be sent as ONE separate follow-up mark named “' + g.title + '” (only one follow-up is ever allowed). Boys already in Nigri are not sent again. Continue?')) return;
-      if (!confirm('Send ' + g.boys.length + ' mark' + (g.boys.length === 1 ? '' : 's') + ' for “' + g.title + '” to Nigri with your own Nigri login?\n\n' + lines(g) + tail + (p.unlisted.length ? unlistedLine : ''))) return;
+      if (!confirm('Send ' + g.boys.length + ' mark' + (g.boys.length === 1 ? '' : 's') + ' for “' + g.title + '” to Nigri with your own Nigri login?\n\n' + filed(g) + '\n\n' + lines(g) + tail + (p.unlisted.length ? unlistedLine : ''))) return;
     }
     const ref = db.ref(QROOT + '/launches/' + c.rootId);
     sending = true; refreshButton(); say('Sending… this can take up to a minute.');
@@ -528,7 +546,7 @@
       const onWaiting = () => say('Waking up the Nigri sync service… it sleeps when not in use. This can take up to 2 minutes; keep this page open and the marks are sent by themselves.');
       const notes = []; let anyErr = false, entryRec = root.nigriMarksEntry, fuRec = fu;
       for (const g of live) {
-        const day = isoDay(g.followUp ? 0 : root.createdAt);
+        const day = g.day;
         say('Making each boy\u2019s PDF report…');
         const lib = await loadReportPdf();
         const noPdf = [], withPdf = new Set();
@@ -547,7 +565,7 @@
         if (res && res.ok && data.status === 'success') {
           const failed = (data.results || []).map(String).filter(r => r.includes('FAILED'));
           const ok = g.boys.filter(x => !failed.some(f => f.includes(x.nigriName)));
-          const updates = {}; if (ok.length && !topicFor(snap.skillType) && !root.nigriTopic) updates['nigriTopic'] = topic;
+          const updates = {}; if (ok.length && (b3 || !topicFor(snap.skillType)) && !root.nigriTopic) updates['nigriTopic'] = topic;
           if (ok.length) {
             const rec = { testId: String(data.test_id || ''), name: g.title, at: TS() };
             if (split) {
@@ -579,7 +597,7 @@
       sending = false; refreshButton();
     }
   }
-  window.sendQuizMarksToNigri = sendQuizMarksToNigri;
+  window.sendQuizMarksToNigri = (launchId, statusId) => sendQuizMarksToNigri(launchId, statusId);
   window.refreshNigriMarksButton = refreshButton;
   // Used by the Home list: is this quiz (or the quiz it is a retake / make-up of) in Nigri already?
   window.nigriQuizSentInfo = launchId => lastSent(ctxFor(launchId));

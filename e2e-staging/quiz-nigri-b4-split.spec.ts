@@ -129,8 +129,8 @@ test('the Send marks screen shows each boy under his own Nigri class, lists the 
   const dlg = teacher.locator('#fttNigriSplitDialog');
   await expect(dlg).toBeVisible({ timeout: 10000 });
   const text = await teacher.locator('#fttNigriSplitText').innerText();
-  expect(text).toMatch(/▶ B4 ET 1 · “B4 split quiz” · 1 boy\s*\n\s*Test Student A1/);
-  expect(text).toMatch(/▶ B4 ET 2 · “B4 split quiz” · 1 boy\s*\n\s*Test Student A2/);
+  expect(text).toMatch(/▶ B4 ET 1 · “B4 split quiz” · 1 boy\s*\n\s*Nigri subject: Chumash\s*\n\s*Date in Nigri: [^\n]+ \(the day the quiz was given\)\s*\n\s*Test Student A1/);
+  expect(text).toMatch(/▶ B4 ET 2 · “B4 split quiz” · 1 boy\s*\n\s*Nigri subject: Chumash\s*\n\s*Date in Nigri: [^\n]+ \(the day the quiz was given\)\s*\n\s*Test Student A2/);
   expect(text).toMatch(/could not be found, so he is NOT sent[^\n]*Test Student A3/);
   await shot(teacher, 'send-marks-screen-split-b4-et-1-and-b4-et-2-with-unplaced-boy-listed');
   await teacher.locator('#fttNigriSplitCancel').click();
@@ -148,6 +148,8 @@ test('the Send marks screen shows each boy under his own Nigri class, lists the 
   expect(Object.keys(by).sort()).toEqual(['B4 ET 1', 'B4 ET 2']);
   expect(by['B4 ET 1'].students.map((s: any) => s.name)).toEqual([lastFirst(students[0].name)]);
   expect(by['B4 ET 2'].students.map((s: any) => s.name)).toEqual([lastFirst(students[1].name)]);
-  expect(JSON.stringify(sent)).not.toContain('A3');
+  // Without the encoded PDFs: those letters turn up in them by chance.
+  const words = JSON.stringify(sent, (k, v) => (k === 'report_base64' ? undefined : v));
+  for (const no of ['A3', students[2].name, lastFirst(students[2].name)]) expect(words).not.toContain(no);
   await shot(teacher, 'after-sending-one-mark-per-nigri-class-status-line');
 });

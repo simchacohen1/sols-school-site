@@ -1,7 +1,6 @@
 'use strict';
-// Hebrew tiles, Match the meanings: a word that means something else in one pasuk. Bereishis 23 had two wrong labels:
-// (later two more in pasuk 17: "the tree" for all the trees, and "his border" for the border of the field)
-// שְׁנֵי חַיֵּי שָׂרָה said "two", and וַיָּקׇם of the field (pesukim 17 and 20) said "and he got up".
+// Hebrew tiles, Match the meanings: a word whose letters mean something else in one pasuk. In Bereishis 23, שְׁנֵי חַיֵּי שָׂרָה said "two", and
+// the border of the field said "his border".
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -37,36 +36,28 @@ test('23:1 שְׁנֵי is "the years of", picked or pasted, and its box takes o
   assert.deepEqual(label(meaning('וְשֶׁבַע שָׁנִים שְׁנֵי',at(1)),'שְׁנֵי'),['the years of']);
 });
 
-test('23:17 and 23:20 וַיָּקׇם of the field is left out, never "and he got up"',()=>{
+test('23:17 and 23:20 וַיָּקׇם of the field: the word by itself, "and he got up", and the teacher may change or remove it',()=>{
+  // Owner, 28-29 Dec 2026: Match the Meaning is the literal English of each word, not the sense of the pasuk.
   for(const pasuk of [17,20])for(const place of [at(pasuk),undefined]){
     const rows=meaning(PEREK[pasuk],place);
-    assert.deepEqual(label(rows,'וַיָּקׇם'),[''],'pasuk '+pasuk);
-    const made=P.make('meaning',rows,T.LIMITS);
-    assert.ok(!made.activity.tiles.some(t=>same(t.text,'וַיָּקׇם')),'it is not on the board');
-    assert.ok(!made.activity.boxes.some(b=>b.label==='and he got up'));
+    assert.deepEqual(label(rows,'וַיָּקׇם'),['and he got up'],'pasuk '+pasuk);
+    assert.ok(P.make('meaning',rows,T.LIMITS).activity.boxes.some(b=>b.label==='and he got up'));
+    const own=text=>P.make('meaning',rows.map(r=>same(r.word,'וַיָּקׇם')?{...r,label:text}:r),T.LIMITS).activity;
+    assert.ok(own('and it became his').boxes.some(b=>b.label==='and it became his'));
+    assert.ok(!own('').tiles.some(t=>same(t.text,'וַיָּקׇם')));
   }
-  // The teacher may still fill in a meaning, and then it is on the board.
-  const own=meaning(PEREK[17],at(17)).map(r=>same(r.word,'וַיָּקׇם')?{...r,label:'and it became his'}:r);
-  assert.ok(P.make('meaning',own,T.LIMITS).activity.boxes.some(b=>b.label==='and it became his'));
 });
 
-test('23:17 הָעֵץ is "the trees" (all of them) and גְּבֻלוֹ is "its border" (the field\'s), picked or pasted',()=>{
+test('23:17 הָעֵץ is "the tree" (the word by itself) and גְּבֻלוֹ is "its border" (the field\'s), picked or pasted',()=>{
   for(const place of [at(17),undefined]){
     const rows=meaning(PEREK[17],place);
-    assert.deepEqual(label(rows,'הָעֵץ'),['the trees']);assert.deepEqual(label(rows,'גְּבֻלוֹ'),['its border']);
-    assert.deepEqual(label(rows,'וְכׇל'),['and all'],'its own tile, so the two boxes read "and all" "the trees"');
-    const boxes=P.make('meaning',rows,T.LIMITS).activity.boxes.map(b=>b.label);
-    assert.ok(!boxes.includes('the tree')&&!boxes.includes('his border'));
+    assert.deepEqual(label(rows,'הָעֵץ'),['the tree']);assert.deepEqual(label(rows,'גְּבֻלוֹ'),['its border']);
+    assert.deepEqual(label(rows,'וְכׇל'),['and all']);
+    assert.ok(!P.make('meaning',rows,T.LIMITS).activity.boxes.some(b=>b.label==='his border'));
   }
-  // The usual meanings stay for the same words anywhere else, picked or pasted.
-  assert.equal(find.meaning('הָעֵץ'),'the tree');assert.equal(find.meaning('גְּבֻלוֹ'),'his border');
-  for(const place of [at(16),at(17,24),at(17,23,'Shemos')]){
-    const rows=meaning(PEREK[17],place);
-    assert.deepEqual(label(rows,'הָעֵץ'),['the tree']);assert.deepEqual(label(rows,'גְּבֻלוֹ'),['his border']);
-  }
-  // One tree, as in Bereishis 3, and a border without the field's words around it.
-  assert.deepEqual(label(meaning('וּמִפְּרִי הָעֵץ אֲשֶׁר בְּתוֹךְ־הַגָּן',{book:'Bereishis',perek:3,pasuk:3}),'הָעֵץ'),['the tree']);
-  assert.deepEqual(label(meaning('מִן הָעֵץ אֲשֶׁר בַּשָּׂדֶה'),'הָעֵץ'),['the tree'],'pasted without "all" before it');
+  // The usual meaning stays for the same word anywhere else, picked or pasted.
+  assert.equal(find.meaning('גְּבֻלוֹ'),'his border');
+  for(const place of [at(16),at(17,24),at(17,23,'Shemos')])assert.deepEqual(label(meaning(PEREK[17],place),'גְּבֻלוֹ'),['his border']);
   assert.deepEqual(label(meaning('אֶת גְּבֻלוֹ סָבִיב'),'גְּבֻלוֹ'),['his border']);
 });
 
@@ -80,7 +71,7 @@ test('nothing else changes: other places, other words, Find the shoresh and the 
   // The same words picked from another pasuk, perek or sefer are not touched.
   for(const place of [at(2),at(1,24),at(1,23,'Shemos')])assert.deepEqual(label(meaning(PEREK[1],place),'שְׁנֵי'),['two']);
   assert.deepEqual(label(meaning(PEREK[17],at(17,24)),'וַיָּקׇם'),['and he got up']);
-  const special=['שְׁנֵי','וַיָּקׇם','הָעֵץ','גְּבֻלוֹ'];
+  const special=['שְׁנֵי','גְּבֻלוֹ'];
   for(const pasuk of Object.keys(PEREK).map(Number)){
     const list=P.words(PEREK[pasuk]);
     for(const r of meaning(PEREK[pasuk],at(pasuk)))if(!special.some(w=>same(w,r.word)))assert.equal(r.label,find.meaning(r.word));

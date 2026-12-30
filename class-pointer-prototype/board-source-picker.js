@@ -314,10 +314,12 @@
     // As large as there is room for: the whole text and all the tiles are seen together. Only when even small letters do not fit does a box scroll.
     function fitSide(){
       if(!shownNow?.text.isConnected)return;
-      const {text,grid}=shownNow,inner=text.classList.contains('boards-src-text')?text:text.firstChild,fits=node=>!node||node.scrollHeight<=node.clientHeight+1&&node.scrollWidth<=node.clientWidth+1;
+      const {text,grid}=shownNow,inner=text.classList.contains('boards-src-text')?text:text.firstChild,fits=node=>!node||node.scrollHeight<=node.clientHeight&&node.scrollWidth<=node.clientWidth;
+      // A word stays clear of the edge of its tile.
+      const line=document.createRange(),inside=x=>{line.selectNodeContents(x);return line.getBoundingClientRect().width<=x.clientWidth-6};
       // Beside tiles the text has up to half of the room, and both get smaller together.
       side.classList.toggle('both',!!grid);const n=Number(grid?.dataset.cols);
-      const set=(size,more)=>{inner.style.fontSize=size+'px';grid?.style.setProperty('--letters',size+'px');grid?.style.setProperty('--cols',n+more);return fits(inner)&&fits(grid)&&(!grid||[...grid.querySelectorAll('li')].every(x=>x.scrollWidth<=x.clientWidth+1))};let done=false;
+      const set=(size,more,flow=false)=>{grid?.classList.toggle('flow',flow);inner.style.fontSize=size+'px';grid?.style.setProperty('--letters',size+'px');grid?.style.setProperty('--cols',n+more);return fits(inner)&&fits(grid)&&(!grid||[...grid.querySelectorAll('li')].every(inside))};let done=false;
       for(const [size,more] of [[40,0],[36,0],[33,0],[30,0],[28,0],[26,0],[24,0],[24,1],[22,1],[22,2],[20,2],[20,3]]){
         if(!set(size,more))continue;
         done=true;
@@ -325,8 +327,10 @@
         if(more){let big=size;while(big<34&&set(big+2,more))big+=2;set(big,more)}
         break;
       }
+      // A whole pasuk of words: each tile is only as wide as its own word, so many more fit in a row.
+      if(!done&&grid)done=[26,24,22,20,18].some(size=>set(size,0,true));
       // A very short screen with many tiles: whole words in a size to read, and the tiles scroll in their own box.
-      if(!done&&grid)set(22,1);
+      if(!done&&grid)set(20,0,true);
     }
     new ResizeObserver(()=>fitSide()).observe(side);document.fonts?.ready?.then(fitSide);
     function drawWords(){

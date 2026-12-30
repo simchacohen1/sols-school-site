@@ -15,11 +15,12 @@
 })(typeof window!=='undefined'?window:null,function(){
   const KINDS=['order','meaning','shoresh'];
   const INSTRUCTION={order:'Put the words in order',meaning:'Drag each word to its meaning',shoresh:'Drag each word to its shoresh'};
+  const BASE_TOO='Drag each word to its shoresh or base word';
   // Built from code numbers so no invisible character ever sits in this file.
   const ch=String.fromCharCode,range=(a,b)=>ch(a)+'-'+ch(b);
   const MAQAF=ch(0x5be),DAGESH=ch(0x5bc),PATACH=ch(0x5b7),KAMATZ=ch(0x5b8),SEGOL=ch(0x5b6);
   const TROP=new RegExp('['+range(0x591,0x5af)+ch(0x5bd)+ch(0x5bf)+ch(0x5c0)+ch(0x5c3)+ch(0x5c4)+ch(0x5c5)+ch(0x5c6)+']','g');
-  const POINTS='['+range(0x5b0,0x5c7)+']*',LETTER=new RegExp('['+range(0x5d0,0x5ea)+']');
+  const POINTS='['+range(0x5b0,0x5c7)+']*',LETTER=new RegExp('['+range(0x5d0,0x5ea)+']'),POINTED=new RegExp('['+range(0x5b0,0x5bb)+ch(0x5c7)+']');
 
   // The words of a posuk as tiles: a maqaf ends a word (and stays on it), the end-of-posuk mark goes (it would give away the last word).
   // The mark may also be written as an ordinary colon (on the board, or in pasted text): the last word is still the same word.
@@ -43,7 +44,13 @@
   const bare=gloss=>gloss.replace(/^(a|an|the) /i,'');
 
   // bank = ShorashimBank (shoresh-bank.js), vocab = FTT_CHUMASH_VOCAB (chumash-vocab.js).
-  function lookup(bank,vocab){
+  // list = ClassPointerWordList (board-word-list.js): reviewed words of one perek, each only for its own pesukim. May be left out.
+  function lookup(bank,vocab,list){
+    const listed=new Map();
+    for(const part of list||[])for(const line of part.words.trim().split('\n')){
+      const [word,pesukim,english,root]=line.trim().split('|'),why=root.startsWith('@')?root.slice(1):'';
+      for(const pasuk of pesukim.split(','))listed.set([part.book,part.perek,pasuk,norm(word)].join(' '),{meaning:english,shoresh:why?'':root,why});
+    }
     const meanings=new Map(),roots=new Map(),mixed=new Set();
     const setRoot=(key,id)=>{if(mixed.has(key))return;if(roots.has(key)&&roots.get(key)!==id){roots.delete(key);mixed.add(key);return}roots.set(key,id)};
     for(const r of bank?.ROOTS||[])for(const f of r.forms){
@@ -95,22 +102,19 @@
       return rest.length>3&&LETTER.test(rest[0])?rootOf(rest,depth+1):null;
     }
     return{
+      // What the reviewed list says about a word in this pasuk: {meaning,shoresh,why}, or nothing.
+      at:(word,place)=>place?listed.get([place.book,place.perek,place.pasuk,norm(word)].join(' ')):undefined,
       meaning:word=>meaningOf(norm(word),false)?.text||'',
       shoresh:word=>{const id=rootOf(norm(word)),r=id&&bank.BY_ID.get(id);return r?r.disp.replace(new RegExp(MAQAF,'g'),''):''}
     };
   }
 
   // The same letters can mean something else in one pasuk. Each entry is for that one place only; everywhere else the word keeps
-  // its usual meaning. meaning:'' = no short meaning is faithful there, so the word is left out (the teacher can fill one in).
-  // before / next = the words around it, so the place is also known when the pasuk was pasted and nobody told us where it is from.
+  // its usual meaning. next = the words after it, so the place is also known when the pasuk was pasted and nobody told us where it is
+  // from. (The English is of the word by itself: וַיָּקׇם of the field is still "and he got up", and הָעֵץ is "the tree".)
   const IN_CONTEXT=[
     // The years of Sarah's life, not "two".
     {book:'Bereishis',perek:23,pasuk:1,word:'שְׁנֵי',next:['חַיֵּי','שָׂרָה'],meaning:'the years of'},
-    // The field became Avraham's (Rashi: it rose in importance). Nobody "got up", as Avraham does in pesukim 3 and 7.
-    {book:'Bereishis',perek:23,pasuk:17,word:'וַיָּקׇם',next:['שְׂדֵה','עֶפְרוֹן'],meaning:''},
-    {book:'Bereishis',perek:23,pasuk:20,word:'וַיָּקׇם',next:['הַשָּׂדֶה','וְהַמְּעָרָה'],meaning:''},
-    // "and all the trees that were in the field": all of them together, not one tree. (וְכׇל־ is its own tile, "and all".)
-    {book:'Bereishis',perek:23,pasuk:17,word:'הָעֵץ',before:['וְכׇל'],next:['אֲשֶׁר','בַּשָּׂדֶה'],meaning:'the trees'},
     // The border of the field, not of a person.
     {book:'Bereishis',perek:23,pasuk:17,word:'גְּבֻלוֹ',before:['בְּכׇל'],next:['סָבִיב'],meaning:'its border'}
   ].map(c=>({...c,key:norm(c.word),prior:(c.before||[]).map(norm),after:c.next.map(norm)}));
@@ -124,22 +128,25 @@
   function rows(kind,list,find,place=null){
     return list.map((word,i)=>{
       if(kind==='order')return{word,label:String(i+1)};
-      const special=find&&kind==='meaning'?inContext(list,i,place):null;
-      return{word,label:special?special.meaning:find?find[kind](word):''};
+      if(!find)return{word,label:''};
+      const own=find.at?.(word,place),special=kind==='meaning'?inContext(list,i,place):null;
+      if(kind==='shoresh'&&own?.why)return{word,label:''};
+      return{word,label:own?.[kind]||special?.meaning||find[kind](word)};
     });
   }
 
   // Why a word is left out, so a teacher can tell "nothing to ask here" from "not in our list yet":
   //   'small'   a small word like אֶת or אֲשֶׁר: there is nothing to match (אֶת has no English word; a pronoun or a "to / on" word
   //             is not practiced as a shoresh). Only the words written here, never a guess.
-  //   'context' our usual meaning would be wrong in this pasuk
+  //   'name', 'number'  has no shoresh to practice
+  //   'ask'     its shoresh is not agreed on, so the teacher decides
   //   'unknown' not in our word lists
   const ET=new Set(['אֵת','אֶת','וְאֵת','וְאֶת'].map(norm));
   const NO_SHORESH=new Set(('אֵת אֶת אֲשֶׁר כִּי אֶל עַל עַד לֹא אַל אִם גַּם מִן עִם אוֹ פֶּן אַךְ רַק נָא הֵן לוּ הִנֵּה מָה מִי שָׁם פֹּה הוּא הִיא אֲנִי אָנֹכִי אַתָּה הֵם זֶה זֹאת '+
     'לוֹ לִי לָךְ לְךָ לָהּ לָהֶם לָכֶם לָנוּ בּוֹ בָּהּ בִּי בָּם אֵלָיו אֵלַי אֵלֶיךָ עָלָיו עָלַי אִתּוֹ אִתִּי אֹתוֹ אוֹתוֹ אֹתָהּ אֹתִי').split(' ').flatMap(w=>[w,'וְ'+w]).map(norm));
-  function why(kind,word,list,i,place){
-    if(kind==='meaning'){if(ET.has(norm(word)))return'small';return inContext(list,i,place)?'context':'unknown'}
-    return NO_SHORESH.has(norm(word))?'small':'unknown';
+  function why(kind,word,find,place){
+    if(kind==='meaning'){return ET.has(norm(word))?'small':'unknown'}
+    return find?.at?.(word,place)?.why||(NO_SHORESH.has(norm(word))?'small':'unknown');
   }
 
   // ---------- One pasuk or many ----------
@@ -151,7 +158,7 @@
     return passages.flatMap((passage,p)=>{
       const all=sourceWords(passage.text).map((text,at)=>({word:words(text)[0],at})).filter(w=>w.word);
       const part=passage.part?[Math.min(...passage.part),Math.max(...passage.part)]:null,list=all.map(w=>w.word);
-      return rows(kind,list,find,passage.place||null).map((r,i)=>({...r,at:all[i].at,p,mark:passage.mark||'',...(r.label?{}:{why:why(kind,r.word,list,i,passage.place||null)})}))
+      return rows(kind,list,find,passage.place||null).map((r,i)=>({...r,at:all[i].at,p,mark:passage.mark||'',...(r.label?{}:{why:why(kind,r.word,find,passage.place||null)})}))
         .filter(r=>!part||(r.at>=part[0]&&r.at<=part[1]));
     });
   }
@@ -216,7 +223,9 @@
       answers['b'+(i+1)]=order.map((n,at)=>({row:use[n],id:'t'+(at+1)}))
         .filter(t=>(norm(t.row.word)===norm(r.word)&&(!(r.apart&&t.row.apart)||t.row.mark===r.mark))||(kind!=='order'&&label(t.row).toLowerCase()===label(r).toLowerCase())).map(t=>t.id);
     });
-    return{activity:{kind:'tiles',tiles,boxes,instruction:INSTRUCTION[kind]||''},answers};
+    // A label with nekudos is the base word of a noun, and the instruction says so.
+    const base=kind==='shoresh'&&use.some(r=>POINTED.test(r.label));
+    return{activity:{kind:'tiles',tiles,boxes,instruction:base?BASE_TOO:INSTRUCTION[kind]||''},answers};
   }
   // Is every box filled with a right tile? (Teacher's page only.)
   function isRight(answers,state){

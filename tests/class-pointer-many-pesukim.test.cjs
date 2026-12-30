@@ -58,8 +58,8 @@ test('a phrase: the whole pasuk is still written, the phrase stands out, and onl
 test('each word keeps the meaning it has in its own pasuk',()=>{
   const {rows,boards}=make('meaning',[1,3,17,20]),label=(p,word)=>rows.filter(r=>r.p===p&&P.norm(r.word)===P.norm(word)).map(r=>r.label);
   assert.deepEqual(label(0,'שְׁנֵי'),['the years of']);
-  assert.deepEqual(label(1,'וַיָּקׇם'),['and he got up']);assert.deepEqual(label(2,'וַיָּקׇם'),['']);assert.deepEqual(label(3,'וַיָּקׇם'),['']);
-  assert.deepEqual(rows.filter(r=>P.norm(r.word)===P.norm('וַיָּקׇם')).map(r=>r.why||''),['','context','context']);
+  assert.deepEqual(label(1,'וַיָּקׇם'),['and he got up']);assert.deepEqual(label(2,'וַיָּקׇם'),['and he got up']);assert.deepEqual(label(3,'וַיָּקׇם'),['and he got up']);
+  assert.deepEqual(rows.filter(r=>P.norm(r.word)===P.norm('וַיָּקׇם')).map(r=>r.why||''),['','','']);
   for(const b of boards)for(const box of b.activity.boxes)assert.notEqual(box.label,'two');
 });
 

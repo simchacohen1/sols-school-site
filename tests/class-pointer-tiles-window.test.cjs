@@ -29,3 +29,13 @@ test('chapter and pasuk numbers on the screen are Hebrew letters',()=>{
   assert.match(p,/button\(hebNum\(n\),hebrew\+hebNum\(n\)/);
   assert.match(p,/button\(hebNum\(i\+1\),'פרק '\+hebNum\(i\+1\)/);
 });
+
+// 29 Dec 2026: with every word of a pasuk on the board (20 tiles and 20 boxes), the last row was cut off at 1366 wide and words stuck out
+// of their tiles at 1024 wide. (whiteboard-word-list.spec.ts measures it in a real browser.)
+test('a whole pasuk of tiles: when equal columns do not fit, each tile is as wide as its word, before anything may scroll',()=>{
+  const fit=part('function fitSide(','new ResizeObserver(');
+  assert.match(fit,/scrollHeight<=node\.clientHeight&&/,'no pixel of slack: one pixel already shows a scroll bar');
+  assert.ok(fit.indexOf('[26,24,22,20,18].some(size=>set(size,0,true))')<fit.indexOf('set(20,0,true);'));
+  const css=read('teacher-dashboard.css');
+  assert.match(css,/\.flow \.ht-row\{display:flex;flex-wrap:wrap/);assert.match(css,/\.flow \.ht-row li\{flex:0 0 auto;[^}]*white-space:nowrap/,'a last word alone does not stretch over the whole row');
+});

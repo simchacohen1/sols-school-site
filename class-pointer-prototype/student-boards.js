@@ -1774,8 +1774,8 @@
       const script=document.createElement('script');script.src=new URL('../'+file,here||location.href).href;
       script.onload=resolve;script.onerror=()=>reject(Error('Could not load '+file));document.head.append(script);
     });
-    posukParts=Promise.all([add('chazara-cycle/cycle-core.js?v=1'),add('chazara-cycle/pesukim-text.js?v=1'),add('shorashim/shoresh-bank.js?v=1'),add('shorashim/chumash-vocab.js?v=1')])
-      .then(()=>({cycle:window.ChazaraCycle,text:window.ChazaraPesukimText,find:Posuk.lookup(window.ShorashimBank,window.FTT_CHUMASH_VOCAB)}));
+    posukParts=Promise.all([add('chazara-cycle/cycle-core.js?v=1'),add('chazara-cycle/pesukim-text.js?v=1'),add('shorashim/shoresh-bank.js?v=1'),add('shorashim/chumash-vocab.js?v=1'),add('class-pointer-prototype/board-word-list.js?v=20261229-words2')])
+      .then(()=>({cycle:window.ChazaraCycle,text:window.ChazaraPesukimText,find:Posuk.lookup(window.ShorashimBank,window.FTT_CHUMASH_VOCAB,window.ClassPointerWordList)}));
     posukParts.catch(()=>{posukParts=null});
     return posukParts;
   }
@@ -1842,24 +1842,24 @@
         k.small.title=n?skippedText(got.skipped):'';
       }
     }
-    const WHY={small:kind=>kind==='meaning'?'no English':'no shoresh',context:()=>'other meaning',unknown:()=>'not in list'};
+    const WHY={small:kind=>kind==='meaning'?'no English':'small word',name:()=>'a name',number:()=>'a number',ask:()=>'you decide',unknown:()=>'not in list'},open=r=>r.why==='unknown'||r.why==='ask';
     function edit(kind){
       const rows=rowsOf(kind),grid=el('div','boards-tiles-words'),inputs=[],wraps=[],heads=[];
       rows.forEach((r,i)=>{
         if(passages.length>1&&(!i||rows[i-1].p!==r.p)){const h=el('strong','boards-tiles-from',nameOf?nameOf([r.p]):'');h.dir='rtl';heads.push([h,r.p]);grid.append(h)}
-        const wrap=el('label','boards-tiles-word'+(r.label?'':' '+r.why)),input=el('input');input.type='text';input.dir=kind==='meaning'?'ltr':'rtl';input.value=r.label;input.maxLength=Tiles.LIMITS.label;
+        const wrap=el('label','boards-tiles-word'+(r.label?'':open(r)?' unknown':' small')),input=el('input');input.type='text';input.dir=kind==='meaning'?'ltr':'rtl';input.value=r.label;input.maxLength=Tiles.LIMITS.label;
         input.placeholder=r.label||!r.why?'left out':WHY[r.why](kind);input.setAttribute('aria-label',(kind==='meaning'?'Meaning of ':'Shoresh of ')+r.word+(r.why?' ('+WHY[r.why](kind)+')':''));
         const word=el('span',null,r.word);word.lang='he';word.dir='rtl';wrap.append(word,input);grid.append(wrap);inputs.push(input);wraps.push(wrap);
       });
-      const row=el('div','boards-tiles-row'),count=what=>rows.filter(r=>!r.label&&r.why===what).length;
+      const row=el('div','boards-tiles-row'),count=what=>rows.filter(r=>!r.label&&(what==='small'?r.why&&!open(r):r.why===what)).length;
       const typed=()=>rows.map((r,i)=>({...r,label:inputs[i].value}));
-      const said=[rows.filter(r=>r.label).length+' ready',...[['unknown','not in our list yet'],['context','with another meaning here'],['small','with nothing to match']].filter(([w])=>count(w)).map(([w,text])=>count(w)+' '+text)];
-      const top=el('div','boards-tiles-row');top.append(el('strong',null,(kind==='meaning'?'Match the meanings':'Find the shoresh')+': a word with an empty box is left out.'),plain?'':el('span','boards-tiles-count',said.join(' · ')));
+      const said=[rows.filter(r=>r.label).length+' ready',...[['unknown','not in our list yet'],['ask','for you to decide'],['small','with nothing to match']].filter(([w])=>count(w)).map(([w,text])=>count(w)+' '+text)];
+      const top=el('div','boards-tiles-row');top.append(el('strong',null,(kind==='meaning'?'Match the meanings':'Find the shoresh')+': a word with an empty box is left out.'+(kind==='shoresh'&&rows.some(r=>/[\u05b0-\u05bb]/.test(r.label))?' With nekudos = the base word of a noun.':'')),plain?'':el('span','boards-tiles-count',said.join(' · ')));
       // Many words: first only the ones that wait for the teacher. "Show all" opens the rest.
-      const missing=rows.filter(r=>r.why&&r.why!=='small').length;
+      const missing=rows.filter(open).length;
       if(rows.length>24&&missing&&missing<rows.length){
         let all=false;const more=button('','',()=>{all=!all;show()});
-        const show=()=>{wraps.forEach((w,i)=>{w.hidden=!all&&!(rows[i].why&&rows[i].why!=='small')});for(const [h,p] of heads)h.hidden=!wraps.some((w,i)=>rows[i].p===p&&!w.hidden);more.textContent=all?'Only the '+missing+' to fill in':'Show all '+rows.length+' words'};
+        const show=()=>{wraps.forEach((w,i)=>{w.hidden=!all&&!open(rows[i])});for(const [h,p] of heads)h.hidden=!wraps.some((w,i)=>rows[i].p===p&&!w.hidden);more.textContent=all?'Only the '+missing+' to fill in':'Show all '+rows.length+' words'};
         show();top.append(more);
       }
       if(alone()&&!listing){if(more.live)row.append(button('🖍 Do it on my whiteboard','Puts it on your own whiteboard, where you can move the words. No student gets a whiteboard',()=>finish(kind,typed(),more.live)));row.append(button('👁 Try it','Opens on your own practice board. No student sees it',()=>finish(kind,typed(),more.demo)))}

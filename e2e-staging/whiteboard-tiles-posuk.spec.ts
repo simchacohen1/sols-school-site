@@ -341,7 +341,7 @@ test('pesukim and Mishnayos as text on both sides; an activity in two clicks; �
   await expect.poll(async () => (await board(B))?.activity?.tiles?.map((x: any) => x.text), { timeout: 45000 }).toEqual(['ו', 'אמר', 'ו', 'הלך']);
   await expect(t.locator('.board-tile.all-right')).toHaveCount(0);
 
-  // ---- Bereishis 23: a word that means something else in one pasuk (שְׁנֵי said "two", the field's וַיָּקׇם said "and he got up") ----
+  // ---- Bereishis 23: a word that means something else in one pasuk (שְׁנֵי said "two"); every other word is the word by itself ----
   const inPerek23 = async (posuk: number) => {
     await openPicker(); await W.perek(23); await W.tap(posuk); await W.activity('meaning');
   };
@@ -350,13 +350,13 @@ test('pesukim and Mishnayos as text on both sides; an activity in two clicks; �
     return dialog.locator('.boards-tiles-pick .boards-tiles-word').evaluateAll(all => all.map(e => ({ word: e.querySelector('span')!.textContent || '', label: e.querySelector('input')!.value })));
   };
   const said = (rows: { word: string; label: string }[], word: string) => rows.filter(x => letters(x.word) === word).map(x => x.label);
-  for (const [posuk, word, label] of [[3, 'ויקם', 'and he got up'], [7, 'ויקם', 'and he got up'], [17, 'ויקם', ''], [20, 'ויקם', '']] as [number, string, string][]) {
+  for (const [posuk, word, label] of [[3, 'ויקם', 'and he got up'], [7, 'ויקם', 'and he got up'], [17, 'ויקם', 'and he got up'], [20, 'ויקם', 'and he got up']] as [number, string, string][]) {
     await inPerek23(posuk);
     const rows = await meaningsShown();
     expect(said(rows, word), 'Bereishis 23:' + posuk).toEqual([label]);
     if (posuk === 17) {
-      expect(said(rows, 'העץ')).toEqual(['the trees']); expect(said(rows, 'גבלו')).toEqual(['its border']);
-      await shot(t, 'teacher-perek-23-posuk-17-the-trees-and-its-border');
+      expect(said(rows, 'העץ')).toEqual(['the tree']); expect(said(rows, 'גבלו')).toEqual(['its border']);
+      await shot(t, 'teacher-perek-23-posuk-17-every-word');
     }
     await dialog.locator('.boards-tiles-close').click();
   }
@@ -370,15 +370,15 @@ test('pesukim and Mishnayos as text on both sides; an activity in two clicks; �
   await drag(A, tile.id, box.id);
   await expect.poll(async () => (await board(A)).tiles.find(x => x.id === tile.id)?.box, { timeout: 15000 }).toBe(box.id);
   await shot(A, 'boy-A-perek-23-posuk-1');
-  // Pasuk 17 sent as it is: the word is not on the boys' boards at all.
+  // Pasuk 17 sent as it is: every word of it, names too.
   await inPerek23(17); await W.to('students'); await W.next.click();
   await expect.poll(async () => (await board(A))?.activity?.instruction || '', { timeout: 45000 }).toContain('י״ז');
   const field = (await board(A)).activity;
-  expect(field.tiles.map((x: any) => letters(x.text))).not.toContain('ויקם');
+  expect(field.tiles).toHaveLength(20);
   const fieldLabels = field.boxes.map((b: any) => b.label);
-  for (const wrong of ['and he got up', 'the tree', 'his border']) expect(fieldLabels).not.toContain(wrong);
-  for (const right of ['and all', 'the trees', 'its border']) expect(fieldLabels).toContain(right);
-  await shot(A, 'boy-A-perek-23-posuk-17-the-trees-and-its-border');
+  for (const wrong of ['the trees', 'his border']) expect(fieldLabels).not.toContain(wrong);
+  for (const right of ['and he got up', 'the field of', 'Efron', 'in Machpelah', 'and all', 'the tree', 'its border']) expect(fieldLabels).toContain(right);
+  await shot(A, 'boy-A-perek-23-posuk-17-every-word');
   test.info().annotations.push({ type: 'pesukim', description: source });
   console.log('Pesukim came from: ' + source);
 });

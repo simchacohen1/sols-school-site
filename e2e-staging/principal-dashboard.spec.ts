@@ -34,7 +34,7 @@ test('dashboard: headline, cards, period, customize, drill-downs, view-as read o
   page.on('pageerror', e => errors.push(String(e)));
   try {
     await signInAdult(page, principal!, SITE);
-    await page.goto(`${SITE}/teacher-home.html`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${SITE}/teacher-home.html?pv=reports`, { waitUntil: 'domcontentloaded' });
     await dashboardReady(page);
     await page.evaluate(k => localStorage.removeItem(k), await page.evaluate(() => 'b3PrincipalDash:v1:' + (window as any).firebase.auth().currentUser.uid));
 
@@ -105,28 +105,26 @@ test('dashboard: headline, cards, period, customize, drill-downs, view-as read o
     await page.locator('#pdBack').click();
     await expect(page.locator('#pdGrid')).toBeVisible();
 
-    // 5. Drill-down B: pick the Shorashim subject -> every boy in the school with his level; then one boy -> all his subjects.
+    // 5. Drill-down B: pick the Shorashim subject -> choose a class (never the whole school's boys at once) -> its boys; then one boy, still on Shorashim.
     await page.locator('#pdFTool').selectOption('shorashim');
+    await expect(page.locator('#principalDashboard')).toContainText('Shorashim: choose a class', { timeout: 15000 });
+    await page.locator('#pdView .pd-table [data-act="class"]').first().click();
     await expect(page.locator('#principalDashboard')).toContainText('Shorashim: every boy', { timeout: 15000 });
     await expect(page.locator('#pdView .pd-table').first()).toBeVisible({ timeout: 120000 });
     await expect(page.locator('#principalDashboard')).not.toContainText('Loading the boys');
-    await shot(page, '5-drilldown-shorashim-every-boy.png');
-    expect(await noPageScroll(page), 'every-boy list scrolls inside its box, not the page').toBeLessThanOrEqual(2);
-    expect(await page.locator('#pdView details.pd-group').count(), 'grouped by class').toBeGreaterThan(0);
-    await page.locator('#pdSearch').fill('zzzz-nobody');
-    await expect(page.locator('#pdView details.pd-group:visible')).toHaveCount(0);
-    await page.locator('#pdSearch').fill('');
-    await page.locator('[data-act="collapse"]').click();
-    expect(await page.locator('#pdView details.pd-group[open]').count()).toBe(0);
-    await page.locator('[data-act="expand"]').click();
+    await shot(page, '5-drilldown-shorashim-class.png');
+    expect(await noPageScroll(page), 'the list scrolls inside its box, not the page').toBeLessThanOrEqual(2);
     const boy = page.locator('#principalDashboard .pd-table [data-act="boy"]').first();
     if (await boy.count()) {
       await boy.click();
       await expect(page.locator('#principalDashboard')).toContainText('Latest activity');
+      await expect(page.locator('#pdFTool'), 'the tool is kept on his page').toHaveValue('shorashim');
+      await page.locator('[data-act="anytool"]').click();
       for (const subject of ['Shorashim', 'Posuk Practice', 'Quiz Center']) await expect(page.locator('#principalDashboard')).toContainText(subject);
       await shot(page, '6-drilldown-one-boy-all-subjects.png');
       await page.locator('#pdBack').click();
     }
+    await page.locator('#pdBack').click();
     await page.locator('#pdBack').click();
     await expect(page.locator('#pdGrid')).toBeVisible();
     await page.locator('#pdCustBtn').click();
@@ -155,7 +153,7 @@ test('dashboard: headline, cards, period, customize, drill-downs, view-as read o
       return t ? 'teacher-home.html?previewTeacher=' + encodeURIComponent(t.id) + '&previewType=' + t.type : '';
     }, principal!.email);
     expect(pHref).not.toBe('');
-    await op.goto(`${SITE}/${pHref}`, { waitUntil: 'domcontentloaded' });
+    await op.goto(`${SITE}/${pHref}&pv=reports`, { waitUntil: 'domcontentloaded' });
     await expect(op.locator('#teacherPreviewBanner')).toContainText('Viewing as', { timeout: 60000 });
     await dashboardReady(op);
     await op.locator('#pdCustBtn').click();

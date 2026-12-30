@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="teacher-home.css?v=20261224-boys3"><style>.gate.gate-loading{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;text-align:center}</style><link rel="stylesheet" href="teacher-home-looks.css?v=20261210-look2"><script src="shared/teacher-home-look.js?v=20261210-look2"></script>
 <script src="vendor/firebase/12.15.0/firebase-app-compat.js"></script><script src="vendor/firebase/12.15.0/firebase-auth-compat.js"></script><script src="vendor/firebase/12.15.0/firebase-database-compat.js"></script><script src="firebase-config.js?v=20261001-teacherauth"></script><script src="site-settings.js?v=20261215-day1"></script>
 <script src="school-scope.js?v=20261228-flag2"></script>
-<script src="principal-scope.js?v=20261203-principal"></script><script src="principal-dashboard/core.js?v=20261227-actor3"></script><script src="principal-dashboard/dashboard.js?v=20261227-actor3"></script><script src="owner-teacher-view.js?v=20261202-owner-home"></script><script src="owner-sidebar.js?v=20261226-alias"></script>
+<script src="principal-scope.js?v=20261203-principal"></script><script src="principal-dashboard/core.js?v=20261227-actor3"></script><script src="principal-dashboard/dashboard.js?v=20261229-finder1"></script><script src="class-reports/core.js?v=20261229-finder1"></script><script src="principal-dashboard/finder-core.js?v=20261229-finder1"></script><script src="principal-dashboard/class-picker.js?v=20261229-finder1"></script><script src="principal-dashboard/home.js?v=20261229-finder1"></script><script src="owner-teacher-view.js?v=20261202-owner-home"></script><script src="owner-sidebar.js?v=20261226-alias"></script>
 <script src="shared/home-tool-registry.js?v=20261224-tiles3"></script>
 <script src="approval-queue.js?v=20261021-approvals"></script><script src="record_pesukim/grading-queue.js?v=20261210-rashi-approvals"></script><script src="shared/submission-open-core.js?v=20261129-ofs"></script><script src="shared/waiting-rules.js?v=20261215-waitall"></script><script src="shared/approval-counts.js?v=20261215-waitall"></script><script src="shared/teacher-home-waiting.js?v=20261215-waitall"></script>
 <script src="shared/teacher-home-icons.js?v=20261223-sols1"></script><script src="shared/teacher-home-layout.js?v=20261223-sols1"></script>
@@ -364,18 +364,18 @@ async function render(user,access){
  if(access.claimPending&&!principal){q('principalSummary').innerHTML='<p>Your invitation is recognized. The owner still needs to deploy teacher account linking before class changes can be saved.</p>';}
  else if(access.claimPending){const pending=document.createElement("p");pending.textContent="Your invitation is recognized. The owner still needs to deploy teacher account linking before class changes can be saved.";q("who").parentElement.appendChild(pending);}
  const pdEl=q("principalDashboard");
- if(pdEl&&!principalHome&&pdEl.__pd){pdEl.__pd.destroy();pdEl.__pd=null;pdEl.replaceChildren();pdEl.dataset.key=""}
+ if(pdEl&&!principalHome&&pdEl.__ph){pdEl.__ph.destroy();pdEl.dataset.key=""}
  ownerClasses=ownerHome?(access.classIds||[]).slice():[];
  const adminCfg=ownerHome?{items:(window.B3OwnerSidebar?B3OwnerSidebar.items():[]).map(i=>i.id==='bug-reports'?{...i,href:ownOnly(i.href+'&view=waiting')}:({...i})),viewAsHref:t=>B3OwnerSidebar.viewAsHref(t),listTeachers:()=>B3TeacherPreview.list(db,WS,access,user&&user.uid)}:null;
  if(principalHome){
   setWaitingClasses(user,[]);
-  if(pdEl&&window.B3PrincipalDashboard){const pdSum=q("principalSummary"),pdLinks=[pdSum.querySelector("#principalTiles"),pdSum.querySelector("#phClassTools"),pdSum.querySelector("#phBoysHome")],pdKey=[user?.uid||user?.email||"",previewTeacherId||"",(access.classIds||[]).join(",")].join("|");if(pdEl.dataset.key!==pdKey||!pdEl.__pd){pdEl.dataset.key=pdKey;try{window.B3PrincipalDashboard.mount({el:pdEl,db,WS,user,access,readOnly:previewActive,preview:previewActive?pvq:"",links:pdLinks})}catch(e){console.error(e)}}else if(pdEl.__pd.setLinks)pdEl.__pd.setLinks(pdLinks)}
+  if(pdEl&&window.B3PrincipalHome){const pdSum=q("principalSummary"),pdLinks=[pdSum.querySelector("#principalTiles"),pdSum.querySelector("#phClassTools"),pdSum.querySelector("#phBoysHome")],pdKey=[user?.uid||user?.email||"",previewTeacherId||"",(access.classIds||[]).join(",")].join("|");if(pdEl.dataset.key!==pdKey||!pdEl.__ph){pdEl.dataset.key=pdKey;try{window.B3PrincipalHome.mount({el:pdEl,pickHost:document.querySelector(".th-mid"),db,WS,user,access,readOnly:previewActive,preview:previewActive?pvq:"",previewHref:previewActive?previewHref:null,links:pdLinks})}catch(e){console.error(e)}}else pdEl.__ph.setLinks(pdLinks)}
   q("who").parentElement.querySelector(".sub").textContent="Your school: student reports, usage and exports in one place.";
   q('homeClassPick').replaceChildren();  q('thHomeBox').classList.add('hidden');q('thSide').classList.add('hidden');q('thBody').style.gridTemplateColumns='minmax(0,1fr)';
-  document.querySelector('.th-mid').classList.add('hidden');q('weeklyMarksNote').classList.add('hidden');
+  document.querySelector('.th-mid').classList.remove('hidden');document.querySelector('.th-classpick').classList.add('hidden');q('weeklyMarksNote').classList.add('hidden');
   finishPreview(user);return;
  }
- q('thHomeBox').classList.remove('hidden');q('thSide').classList.remove('hidden');q('thBody').style.gridTemplateColumns='';document.querySelector('.th-mid').classList.remove('hidden');
+ q('thHomeBox').classList.remove('hidden');q('thSide').classList.remove('hidden');q('thBody').style.gridTemplateColumns='';document.querySelector('.th-mid').classList.remove('hidden');document.querySelector('.th-classpick').classList.remove('hidden');
  const hiddenReady=loadHiddenTools();
  const ids=access.classIds||[],snaps=await Promise.all(ids.map(id=>db.ref("b3Games/workspaces/"+WS+"/classes/"+id).once("value"))),siteSettings=access.role!=="admin"&&ids.some(id=>id==="et"||id==="wt")?(await db.ref("b3Games/siteSettings").once("value")).val()||{}:{};
  await hiddenReady;

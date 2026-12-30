@@ -27,6 +27,8 @@
   // Owner's "View as teacher" (?previewTeacher=): the bar and the lock panel show the PREVIEWED teacher's class, read-only.
   // Never the owner's own site class, never written back to it, never an editable panel. null when not previewing.
   var preview = null, boysItems = [];
+  // A principal: his class list opens grade by grade with a search box (principal-dashboard/class-picker.js), and a boy named in the link is not kept in another class.
+  var principal = false;
   // The class this page was opened on, and whether a live Class Pointer lesson is holding it there
   // while the shared class moved on in another tab.
   var loadedClass = '', held = false;
@@ -264,6 +266,7 @@
   function classHref(id) {
     var url = new URL(location.href);
     if (!id || id === 'all') url.searchParams.delete('class'); else url.searchParams.set('class', id);
+    if (principal && id !== shownClass()) ['student', 'boy', 'posuk'].forEach(function(k) { url.searchParams.delete(k); });
     return url.href;
   }
   // Moves this page to a class. A live lesson on this tab is ended properly first (never waits more than 4 seconds for it).
@@ -364,11 +367,14 @@
     // Switching on the live lesson's own tab is the one way to move it, and it ends that lesson.
     if (!already && lessonIsLive() && !window.confirm('This ends the live lesson. Switch to ' + className(id) + '?')) return;
     held = false;
+    var href = classHref(id);   // before the shared class changes: it lets go of a boy only when the class is another one
     if (peeked) g.endPeek(true);
     g.setSite(id);
     // A page that follows the choice live (Teacher Home) does not need a reload.
     if (window.__b3ClassLive || already) { loadedClass = siteClass(); syncClassButton(); return; }
-    leaveTo(classHref(id));
+    // Class Reports changes the class where it stands, so the tool and the filters stay (class-reports/index.html).
+    if (principal && id !== 'all' && typeof window.B3SwitchClassHere === 'function' && window.B3SwitchClassHere(id) === true) { loadedClass = id; syncClassButton(); return; }
+    leaveTo(href);
   }
   function openClassMenu(e) {
     if (!classMenu) return;
@@ -380,6 +386,10 @@
     if (g && !preview) shown = g.pickable(shown);
     var list = shown.map(function(id) { return {id: id, text: className(id)}; });
     if (g && !preview && (g.allowAll || window.__b3ClassLive)) list.push({id: 'all', text: 'All classes'});
+    if (principal && !preview && window.B3PrincipalClassPicker) {
+      openPrincipalMenu(current, list.some(function(i) { return i.id === 'all'; }));
+      return;
+    }
     list.forEach(function(item) {
       var b = el('button', '', item.text + (item.id === current ? ' ✓' : ''));
       b.type = 'button'; b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', String(item.id === current));
@@ -395,12 +405,19 @@
     if (classMenu.querySelector('.ftt-class-peek')) classMenu.appendChild(el('div', 'ftt-class-note', 'Pick a class: all your tabs switch. Peek: only this tab.'));
     var school = schoolToggle(function() { closeClassMenu(); openClassMenu(); });
     if (school) classMenu.appendChild(school);
+    showClassMenu();
+    var first = classMenu.querySelector('button'); if (first) first.focus();
+  }
+  function openPrincipalMenu(current, all) {
+    var find = window.B3PrincipalClassPicker.fill(classMenu, {classes: classes.map(function(row) { return {id: row.id, name: className(row.id), grade: row.grade, teachers: row.teachers || []}; }), current: current, all: all ? 'All classes' : '', pick: switchClass});
+    showClassMenu(); find.focus();
+  }
+  function showClassMenu() {
     var r = menuOpener.getBoundingClientRect();
     classMenu.hidden = false;
     classMenu.style.top = Math.round(r.bottom + 6) + 'px';
     classMenu.style.left = Math.round(Math.max(8, Math.min(r.left, window.innerWidth - classMenu.offsetWidth - 8))) + 'px';
     menuOpener.setAttribute('aria-expanded', 'true');
-    var first = classMenu.querySelector('button'); if (first) first.focus();
   }
   function chosenLabel() {
     return className(currentClass());
@@ -838,7 +855,7 @@
   // which load their own drawing toolbar.
   function reset() {
     navTeacher(false);
-    authorized = false; identity++; classes = []; selected = ''; preview = null; boysItems = [];
+    authorized = false; principal = false; identity++; classes = []; selected = ''; preview = null; boysItems = [];
     if (bar) bar.hidden = true;
     closeClassMenu(); syncPeekTag(); syncPeekOptions();
     if (homeFollow) {homeFollow.remove();homeFollow=null;}
@@ -899,6 +916,18 @@
     setupUi(); syncClassPicker(); syncHomeButton(access); syncClassButton();
     [follow, pointer, homeFollow, homePointer].forEach(function(b) { if (b) b.hidden = true; });
   }
+  // Grade and teacher for the principal's class list: only for the classes he supervises. Without them the plain list is shown.
+  function loadOnce(name, src) {
+    return window[name] ? Promise.resolve() : new Promise(function(done) { var s = el('script'); s.src = new URL(src + '?v=20261229-finder1', base).href; s.onload = s.onerror = done; document.head.appendChild(s); });
+  }
+  async function principalRows(db, rows, access) {
+    await loadOnce('B3PrincipalFinder', 'principal-dashboard/finder-core.js');
+    await loadOnce('B3PrincipalClassPicker', 'principal-dashboard/class-picker.js');
+    var F = window.B3PrincipalFinder; if (!F) return;
+    var grades = await Promise.all(rows.map(function(row) { return db.ref('b3Games/workspaces/'+workspace+'/classes/'+row.id+'/grade').once('value').then(function(s) { return s.val(); }).catch(function() { return null; }); }));
+    var S = window.B3SchoolScope, nameOf = S && S.teacherDisplayName ? S.teacherDisplayName : null;
+    rows.forEach(function(row, i) { row.grade = F.gradeOf({name: row.name, grade: grades[i]}); row.teachers = F.teachersOf(row.id, access.supervisedTeachers, nameOf); });
+  }
   async function onAuth(user, ok, access) {
     var serial = ++identity;
     if (!user || !ok || !access || !access.authorized ||
@@ -924,6 +953,9 @@
         rows = own.map(function(id,i){
           return {id:id,name:(id==='et'||id==='wt')?'B3 '+id.toUpperCase():String(names[i]||id)};
         });
+        if (access.accountType === 'principal') await principalRows(db, rows, access);
+        if (serial !== identity) return;
+        principal = access.accountType === 'principal';
       }
       if (serial !== identity) return;
       rows.sort(function(a,b) {

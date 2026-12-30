@@ -30,12 +30,16 @@ const slug = CLASS.toLowerCase().replace(/[^a-z0-9]+/g, '_'), ONE = 'spec_one_' 
 const THREE = 'spec_three_' + slug, U3 = 'uid_three_' + slug;
 const shot = (p: Page, n: string) => p.screenshot({ path: path.join(SHOTS, n) });
 const noPageScroll = async (p: Page, what: string) => expect(await p.evaluate(() => document.documentElement.scrollHeight - innerHeight), what + ' fits the screen').toBeLessThanOrEqual(2);
+// The class is picked in the page header (one picker for the whole principal site).
+const pickClass = async (p: Page, id: string) => { await p.locator('#pfPickBtn').click(); await p.locator(`#pfPickMenu [data-pick-class="${id}"]`).click(); };
 const dash = async (p: Page) => { await expect(p.locator('#principalDashboard .pd-sentence')).not.toContainText('Loading', { timeout: 90000 }); await expect(p.locator('#pdGrid')).toBeVisible({ timeout: 90000 }); };
 // Makes ONE read fail in this browser only (the address in sessionStorage.specFail), as when the database refuses it. Nothing on staging changes.
 const canFail = (p: Page) => p.addInitScript(() => {
   let v: any;
   Object.defineProperty(window, 'B3PrincipalDashboard', { configurable: true, get: () => v, set: x => { v = { ...x, mount: (o: any) => x.mount({ ...o, db: { ref: (at: string) => at === sessionStorage.getItem('specFail') ? { once: () => Promise.reject(new Error('refused by the spec')) } : o.db.ref(at) } }) }; } });
 });
+// Refresh keeps the class he is on (issue 347), so the whole school is opened by its own address.
+const wholeSchool = (p: Page) => p.goto(`${SITE}/teacher-home.html?pv=reports`, { waitUntil: 'domcontentloaded' });
 const failRead = (p: Page, at: string) => p.evaluate(x => { if (x) sessionStorage.setItem('specFail', x); else sessionStorage.removeItem('specFail'); }, at);
 const activityRow = (p: Page, name: string) => p.locator('[data-card="activity"] .pd-row', { hasText: name });
 
@@ -47,7 +51,7 @@ test('one teacher is credited, unknown stays unknown, and opened is apart from b
   try {
     await signInAdult(pp, principal!, SITE);
     const who = await pp.evaluate(() => { const u = (window as any).firebase.auth().currentUser; return { uid: u.uid as string, email: String(u.email) }; });
-    await pp.goto(`${SITE}/teacher-home.html`, { waitUntil: 'domcontentloaded' });
+    await pp.goto(`${SITE}/teacher-home.html?pv=reports`, { waitUntil: 'domcontentloaded' });
     await dash(pp);
     const key = await pp.evaluate(e => (window as any).B3SchoolScope.inviteKey(e), who.email);
     const record = (await read(`${WS}/teachers/${who.uid}`)) || {}, pid = record.inviteId || key, cls = (await read(`${WS}/classes/${CLASS}`)) || {};
@@ -87,7 +91,7 @@ test('one teacher is credited, unknown stays unknown, and opened is apart from b
     await expect(pp.locator('#pdGrid')).not.toContainText(/\blessons?\b/i);   // the "Live classes" button above does mean a running lesson
     await noPageScroll(pp, 'dashboard'); await shot(pp, '1-dashboard-only-the-real-teacher-is-credited.png');
 
-    await pp.locator('#pdFClass').selectOption(CLASS);
+    await pickClass(pp, CLASS);
     const used = (tool: string) => pp.locator('#pdView .pd-table').first().locator('tbody tr', { hasText: tool }).locator('td');
     await expect(used('Class Pointer').nth(1)).toHaveText('Spec Rabbi One (2), Teacher not recorded (1)');
     await expect(used('Class Pointer').nth(2)).toHaveText('3');
@@ -101,10 +105,10 @@ test('one teacher is credited, unknown stays unknown, and opened is apart from b
     await expect(mine.filter({ hasText: 'Teacher not recorded' }).locator('td').nth(3)).toHaveText('1');
     await shot(pp, '3-full-table-adds-up.png');
     await pp.locator('#pdBack').click();
-    await expect(pp.locator('#pdFClass'), 'Back keeps the class').toHaveValue(CLASS);
+    await expect(pp, 'Back keeps the class').toHaveURL(new RegExp('pc=' + CLASS));
 
     // ---- The same class, but its usage log cannot be read: not known, and the others keep their numbers.
-    await failRead(pp, emptyLog); await pp.reload({ waitUntil: 'domcontentloaded' }); await dash(pp);
+    await failRead(pp, emptyLog); await wholeSchool(pp); await dash(pp);
     const partial = async (p: Page) => {
       await expect(p.locator('#pdSentence')).toContainText('This week: at least 1 of 3 teachers used sols.tools, 1 not known (last week not known).');
       await expect(p.locator('#principalDashboard .pd-status')).toContainText(`Could not be read: Class Pointer, Class Activities and games (${emptyName})`);
@@ -122,25 +126,25 @@ test('one teacher is credited, unknown stays unknown, and opened is apart from b
     await pp.setViewportSize({ width: 1366, height: 768 });
     // Class and dates stay through the drill-down and Back.
     await pp.locator('[data-act="period"][data-id="last30"]').click();
-    await pp.locator('#pdFClass').selectOption(empty);
+    await pickClass(pp, empty);
     await expect(used('Class Pointer').nth(2)).toHaveText('Not known'); await expect(used('Quiz Center').nth(2)).toHaveText('0');
     await shot(pp, '9-unread-class-is-not-known.png');
     await pp.locator('[data-act="fulltable"]').click();
     await expect(pp.locator('#pdView')).toContainText('Full table · the last 30 days');
     await expect(pp.locator('#pdView tbody tr', { hasText: 'Spec Rabbi Three' }).locator('td').nth(3)).toHaveText('Not known');
     await pp.locator('#pdBack').click();
-    await expect(pp.locator('#pdFClass')).toHaveValue(empty);
+    await expect(pp).toHaveURL(new RegExp('pc=' + empty));
     await expect(pp.locator('[data-act="period"][data-id="last30"]')).toHaveAttribute('aria-pressed', 'true');
     await failRead(pp, '');
 
     // ---- One sign-in saved for two teachers: neither is credited, the class keeps its count, and the page says so.
     const signInTwo = `${WS}/teacherInvites/${pid}/staffSignIns/${TWO}`;
     await patch({ [signInTwo]: U1 });
-    await pp.reload({ waitUntil: 'domcontentloaded' }); await dash(pp);
+    await wholeSchool(pp); await dash(pp);
     await expect(pp.locator('#principalDashboard .pd-status')).toContainText('One sign-in is linked to Spec Rabbi One and Spec Rabbi Two');
     for (const n of ['One', 'Two']) await expect(activityRow(pp, 'Spec Rabbi ' + n).locator('.pd-val')).toHaveText('0');
     await shot(pp, '10-one-sign-in-two-teachers.png');
-    await pp.locator('#pdFClass').selectOption(CLASS);
+    await pickClass(pp, CLASS);
     await expect(used('Class Pointer').nth(1)).toHaveText('Teacher not recorded (3)');
     await patch({ [signInTwo]: U2 });
 
@@ -203,7 +207,7 @@ test('one teacher is credited, unknown stays unknown, and opened is apart from b
     const href = await op.evaluate(async email => {
       const w = window as any, list = await w.B3TeacherPreview.list(w.firebase.database(), 'b3-2026', { authorized: true, role: 'admin' }, w.firebase.auth().currentUser.uid);
       const x = list.filter((y: any) => String(y.email).toLowerCase() === email.toLowerCase()).find((y: any) => y.accountType === 'principal');
-      return x ? 'teacher-home.html?previewTeacher=' + encodeURIComponent(x.id) + '&previewType=' + x.type : '';
+      return x ? 'teacher-home.html?previewTeacher=' + encodeURIComponent(x.id) + '&previewType=' + x.type + '&pv=reports' : '';
     }, principal!.email);
     expect(href).not.toBe('');
     await op.goto(`${SITE}/${href}`, { waitUntil: 'domcontentloaded' });
@@ -212,7 +216,7 @@ test('one teacher is credited, unknown stays unknown, and opened is apart from b
     await expect(activityRow(op, 'Spec Rabbi Two').locator('.pd-val')).toHaveText('0');
     await shot(op, '7-owner-view-as-principal-same-numbers.png');
     // Only that principal's classes, and the same "not known".
-    const options = (p: Page) => p.locator('#pdFClass option').evaluateAll(a => a.map(o => (o as HTMLOptionElement).value).filter(Boolean).sort());
+    const options = async (p: Page) => { await p.locator('#pfPickBtn').click(); const ids = await p.locator('#pfPickMenu [data-pick-class]').evaluateAll(a => a.map(o => (o as HTMLElement).dataset.pickClass || '').filter(id => id !== 'all').sort()); await p.keyboard.press('Escape'); return ids; };
     expect(await options(op)).toEqual(Object.keys((await read(`${P}/classIds`)) || {}).filter(id => id !== '*').sort());
     await failRead(op, emptyLog); await op.reload({ waitUntil: 'domcontentloaded' }); await dash(op); await partial(op);
     await shot(op, '11-owner-view-as-one-class-could-not-be-read.png'); await failRead(op, '');
@@ -222,6 +226,9 @@ test('one teacher is credited, unknown stays unknown, and opened is apart from b
     await expect(op.locator('#table-teaching tbody tr', { has: op.locator(`.rowbtn[data-arg='"${CLASS}"']`) }).locator('.clip').last()).toHaveAttribute('title', 'Spec Rabbi One (2), Not recorded (1)');
     await octx.close();
     expect(errors, 'page errors').toEqual([]);
+  } catch (e) {
+    await shot(pp, 'FAILED-before-cleanup.png').catch(() => {});   // the cleanup below takes the classes away, so a later picture shows the page loading again
+    throw e;
   } finally {
     if (undo) await patch(undo);
     await pctx.close();

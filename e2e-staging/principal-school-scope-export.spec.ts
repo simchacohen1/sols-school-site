@@ -33,6 +33,9 @@ function readZip(buf: Buffer) {
   }
   return out;
 }
+// A picture is taken only when the page has finished loading: the school numbers, or the usage report.
+const schoolReady = async (p: Page) => { await expect(p.locator('#pdSentence')).not.toContainText('Loading', { timeout: 90000 }); await expect(p.locator('#pdGrid')).toBeVisible({ timeout: 90000 }); await expect(p.locator('html')).not.toHaveClass(/b3-loading/, { timeout: 20000 }); };
+const usageReady = async (p: Page) => { await expect(p.locator('#status')).toContainText(/\d+ classes, \d+ students/, { timeout: 180000 }); await expect(p.locator('#app')).toBeVisible(); await expect(p.locator('html')).not.toHaveClass(/b3-loading/, { timeout: 20000 }); };
 async function previewQuery(page: Page, email: string) {
   return page.evaluate(async ({ email }) => {
     const w = window as any;
@@ -53,13 +56,14 @@ test('principal: one school, Principal Home, Whole school export; view-as is the
   try {
     // --- A real principal: Principal Home ---
     await signInAdult(page, principal!, SITE);
-    await page.goto(`${SITE}/teacher-home.html`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${SITE}/teacher-home.html?pv=reports`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#principalTiles')).toBeVisible({ timeout: 60000 });
     await expect(page.locator('#thHomeBox')).toBeHidden();   // the class tiles and class sidebar are not part of Principal Home
     await expect(page.locator('#thSide')).toBeHidden();
     for (const id of ['#phStudentReport', '#phUsage', '#phExport']) await expect(page.locator(id)).toBeVisible();
     await expect(page.locator('.th-sec')).toHaveCount(0);
     await expect(page.locator('a.th-tile')).toHaveCount(0);
+    await schoolReady(page);
     await page.screenshot({ path: path.join(SHOTS, '1-principal-home-three-tiles-no-class-cards.png') });
 
     // --- A real principal: usage report shows one school, no picker ---
@@ -68,6 +72,7 @@ test('principal: one school, Principal Home, Whole school export; view-as is the
     await expect(page.locator('#who')).toContainText('Your school:');
     await expect(page.locator('#schoolWrap')).toBeHidden();
     expect(await page.locator('#fSchool option').count(), 'a principal has exactly one school').toBe(1);
+    await usageReady(page);
     await page.screenshot({ path: path.join(SHOTS, '2-principal-usage-report-one-school.png') });
 
     // --- Whole school export ---
@@ -121,11 +126,12 @@ test('principal: one school, Principal Home, Whole school export; view-as is the
     await op.waitForFunction(() => !!(window as any).B3TeacherPreview && !!(window as any).firebase?.auth?.().currentUser, null, { timeout: 60000 });
     const q = await previewQuery(op, principal!.email);
     expect(q, 'principal is in the view-as list').not.toBe('');
-    await op.goto(`${SITE}/teacher-home.html${q}`, { waitUntil: 'domcontentloaded' });
+    await op.goto(`${SITE}/teacher-home.html${q}&pv=reports`, { waitUntil: 'domcontentloaded' });
     await expect(op.locator('#teacherPreviewBanner')).toContainText('Viewing as', { timeout: 60000 });
     await expect(op.locator('#principalTiles')).toBeVisible();
     await expect(op.locator('#phExport')).toHaveAttribute('aria-disabled', 'true');
     await expect(op.locator('a#phExport')).toHaveCount(0);
+    await schoolReady(op);
     await op.screenshot({ path: path.join(SHOTS, '5-owner-view-as-principal-home-export-off.png') });
     const usageHref = await op.locator('#phUsage').getAttribute('href');
     expect(usageHref).toContain('previewTeacher=');
@@ -134,10 +140,12 @@ test('principal: one school, Principal Home, Whole school export; view-as is the
     await expect(op.locator('#who')).toContainText('Viewing as');
     await expect(op.locator('#schoolWrap')).toBeHidden();
     expect(await op.locator('#fSchool option').count(), 'view-as principal shows one school, not the owner picker').toBe(1);
+    await usageReady(op);
     await op.screenshot({ path: path.join(SHOTS, '6-owner-view-as-principal-usage-one-school.png') });
     // The owner's own report keeps the owner view.
     await op.goto(`${SITE}/school-usage-report/index.html`, { waitUntil: 'domcontentloaded' });
     await expect(op.locator('#who')).toContainText('Owner view', { timeout: 90000 });
+    await usageReady(op);
     await op.screenshot({ path: path.join(SHOTS, '7-owner-own-report-keeps-picker.png') });
     await octx.close();
   } finally {

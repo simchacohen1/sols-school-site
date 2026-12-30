@@ -94,7 +94,7 @@
     if (el.__pd) { el.__pd.destroy(); }
     var WSP = 'b3Games/workspaces/' + WS, KEY = 'b3PrincipalDash:v1:' + (user.uid || 'unknown');
     var destroyed = false;
-    var state = { period: 'week', f: { view: 'home', teacher: '', cls: '', tool: '', boy: '', q: '', sort: 'most' }, stack: [], customizing: false };
+    var state = { period: 'week', f: { view: o.cls ? 'class' : 'home', teacher: '', cls: o.cls || '', tool: '', boy: '', q: '', sort: 'most' }, stack: [], customizing: false };
     var layout = C.normalizeLayout(readOnly ? null : readSaved());
     var data = null, loadingMsg = '', loadError = '', boys = { loaded: {}, list: [], rows: [], loading: false, error: '' };
 
@@ -335,9 +335,10 @@
       return '<h3 class="pd-sechead" style="font-size:20px">New this period · ' + esc(r.range.name) + '</h3>' + tbl([{ t: 'Teacher' }, { t: 'Tool' }, { t: 'First used' }], r.newTools.map(function (n) { return '<tr><td>' + nameBtn('teacher', n.teacherId, n.name) + '</td><td>' + esc(n.label) + '</td><td>' + esc(fmtDay(n.when)) + '</td></tr>'; }), 'No first-time use in this period.');
     }
     function viewTeachersByTool(r) {
-      var f = state.f, list = C.teachersForTool(r, f.tool, f.cls), none = C.unknownForTool(r, f.tool, f.cls), gap = C.unreadForTool(r, f.tool, f.cls), label = C.TOOL_LABEL[f.tool] || f.tool;
+      var f = state.f, his = f.teacher ? r.teachers.filter(function (t) { return t.id === f.teacher; })[0] : null, inHis = function (c) { return !his || his.classIds.indexOf(c.id) !== -1; };
+      var list = C.teachersForTool(r, f.tool, f.cls).filter(function (t) { return !his || t.id === his.id; }), none = C.unknownForTool(r, f.tool, f.cls).filter(inHis), gap = C.unreadForTool(r, f.tool, f.cls).filter(inHis), label = C.TOOL_LABEL[f.tool] || f.tool;
       if ((f.tool === 'pointer' || f.tool === 'activities') && !r.covered) return '<h3 class="pd-sechead" style="font-size:20px">' + esc(label) + '</h3>' + noData(logNote(r));
-      return '<h3 class="pd-sechead" style="font-size:20px">' + (f.tool === 'quiz' ? 'Classes that were given a quiz' : 'Every teacher who used ' + esc(label)) + ' · ' + esc(r.range.name) + (f.cls ? ' · ' + esc(className(f.cls)) : '') + '</h3>' + tbl([{ t: 'Teacher' }, { t: 'Classes' }, { t: 'Times', n: 1 }, { t: 'Last used' }], list.map(function (t) { return '<tr><td><b>' + whoBtn(t) + '</b></td><td>' + esc(t.classNames.join(', ')) + '</td><td class="n"><b>' + t.count + '</b></td><td>' + esc(ago(t.last)) + '</td></tr>'; }).concat(none.map(function (c) { return '<tr><td class="pd-meta">' + NOT_REC + '</td><td>' + nameBtn('class', c.id, c.name) + '</td><td class="n"><b>' + c.count + '</b></td><td>—</td></tr>'; })).concat(gap.map(function (c) { return '<tr><td class="pd-meta">Could not be read</td><td>' + nameBtn('class', c.id, c.name) + '</td><td class="n">' + val(0, true) + '</td><td>—</td></tr>'; })), 'No teacher used ' + label + ' in this period.') + '<div class="pd-note">' + (f.tool === 'quiz' ? 'A quiz does not record which teacher gave it. Quiz Center scores for the boys are on each boy\'s page.' : esc(logNote(r))) + '</div>';
+      return '<h3 class="pd-sechead" style="font-size:20px">' + (f.tool === 'quiz' ? (his ? 'Quizzes in the classes of ' + esc(his.name) : 'Classes that were given a quiz') : his ? esc(his.name) + ': ' + esc(label) : 'Every teacher who used ' + esc(label)) + ' · ' + esc(r.range.name) + (f.cls ? ' · ' + esc(className(f.cls)) : '') + '</h3>' + tbl([{ t: 'Teacher' }, { t: 'Classes' }, { t: 'Times', n: 1 }, { t: 'Last used' }], list.map(function (t) { return '<tr><td><b>' + whoBtn(t) + '</b></td><td>' + esc(t.classNames.join(', ')) + '</td><td class="n"><b>' + t.count + '</b></td><td>' + esc(ago(t.last)) + '</td></tr>'; }).concat(none.map(function (c) { return '<tr><td class="pd-meta">' + NOT_REC + '</td><td>' + nameBtn('class', c.id, c.name) + '</td><td class="n"><b>' + c.count + '</b></td><td>—</td></tr>'; })).concat(gap.map(function (c) { return '<tr><td class="pd-meta">Could not be read</td><td>' + nameBtn('class', c.id, c.name) + '</td><td class="n">' + val(0, true) + '</td><td>—</td></tr>'; })), (his ? his.name + ' has nothing recorded for ' : 'No teacher used ') + label + ' in this period.') + '<div class="pd-note">' + (f.tool === 'quiz' ? 'A quiz does not record which teacher gave it. Quiz Center scores for the boys are on each boy\'s page.' : esc(logNote(r))) + '</div>';
     }
     var className = function (id) { var c = data.classes.filter(function (x) { return x.id === id; })[0]; return c ? c.name : id; };
     function viewTeacher(r) {
@@ -375,7 +376,8 @@
     function gamesGap(r, cid) { return r.unread.log.some(function (u) { return u.id === cid; }); }
     function viewStudentsByTool(r) {
       var f = state.f, cids = scopeClasses(), tool = f.tool, label = C.TOOL_LABEL[tool] || tool;
-      var head = '<h3 class="pd-sechead" style="font-size:20px;margin-top:0">' + esc(label) + ': every boy' + (f.cls ? ' in ' + esc(className(f.cls)) : f.teacher ? ' of ' + esc((r.teachers.filter(function (t) { return t.id === f.teacher; })[0] || {}).name) : ' in the school') + '</h3>';
+      var head = '<h3 class="pd-sechead" style="font-size:20px;margin-top:0">' + esc(label) + ': every boy' + (f.cls ? ' in ' + esc(className(f.cls)) : f.teacher ? ' of ' + esc((r.teachers.filter(function (t) { return t.id === f.teacher; })[0] || {}).name) : ' in the school') + ' <span class="pd-meta">all time</span></h3>';
+      if (cids.length > 1) return '<h3 class="pd-sechead" style="font-size:20px;margin-top:0">' + esc(label) + ': choose a class</h3><p class="pd-note">Then you see every boy of that class with his level.</p>' + tbl([{ t: 'Class' }, { t: 'Teacher' }, { t: 'Boys', n: 1 }], data.classes.filter(function (c) { return cids.indexOf(c.id) !== -1; }).map(function (c) { return '<tr><td><b>' + nameBtn('class', c.id, c.name) + '</b></td><td>' + esc(c.teacherNames.join(', ') || '—') + '</td><td class="n">' + (c.src && c.src.roster === false ? NOT_KNOWN : c.studentIds.length) + '</td></tr>'; }), 'No classes.');
       var pending = cids.filter(function (c) { return !boys.loaded[c]; });
       if (boys.error) return head + '<div class="pd-none">' + esc(boys.error) + '</div>';
       if (pending.length) { if (!boys.loading) ensureBoys(pending); return head + '<div class="pd-none">Loading the boys… (' + (cids.length - pending.length) + ' of ' + cids.length + ' classes ready)</div>'; }
@@ -397,9 +399,11 @@
       if (!rec) { var guess = data.classes.filter(function (c) { return c.studentIds.indexOf(state.f.boy) !== -1; })[0]; if (guess && !boys.loaded[guess.id]) { if (!boys.loading) ensureBoys([guess.id]); return '<div class="pd-none">Loading…</div>'; } return noData('This boy was not found in your school.'); }
       var b = boysFor([rec.classId]).filter(function (x) { return x.id === rec.id; })[0];
       var rows = boys.rows.filter(function (x) { return x.sid === rec.id; }).sort(function (a, c) { return c.when - a.when; });
-      return '<h3 class="pd-sechead" style="font-size:22px">' + esc(rec.name) + ' <span class="pd-meta">' + nameBtn('class', rec.classId, rec.className) + '</span></h3>' +
-        tbl([{ t: 'Subject' }, { t: 'Level' }, { t: 'Times', n: 1 }, { t: 'Last used' }], C.STUDENT_TOOLS.map(function (t) { var tl = b.tools[t.id], gap = t.id === 'games' && !tl && gamesGap(r, rec.classId), lv = gap ? { text: NOT_KNOWN } : C.levelOf(b, t.id); return '<tr><td><b>' + esc(t.label) + '</b></td><td>' + esc(lv.text) + '</td><td class="n">' + (gap ? '—' : tl ? tl.n : 0) + '</td><td>' + esc(tl ? fmtDay(tl.last) : '—') + '</td></tr>'; })) +
-        '<div class="pd-sechead">Latest activity</div>' + tbl([{ t: 'When' }, { t: 'What' }, { t: 'Result' }], rows.slice(0, 15).map(function (x) { return '<tr><td>' + esc(fmtDay(x.when)) + '</td><td>' + esc(x.what || (C.TOOL_LABEL[x.tool] || x.tool)) + '</td><td>' + esc(x.result || (typeof x.score === 'number' ? x.score + '%' : '')) + '</td></tr>'; }), 'No activity yet.') +
+      var only = state.f.tool && !C.isTeacherTool(state.f.tool) ? state.f.tool : '', onlyLabel = C.TOOL_LABEL[only] || only;
+      if (only) rows = rows.filter(function (x) { return x.tool === only; });
+      return '<h3 class="pd-sechead" style="font-size:22px">' + esc(rec.name) + ' <span class="pd-meta">' + nameBtn('class', rec.classId, rec.className) + '</span></h3>' + (only ? '<div class="pd-controls" style="margin-bottom:8px"><span class="pd-pill">Showing ' + esc(onlyLabel) + ' only</span><button type="button" class="pd-btn" data-act="anytool">Show every subject</button></div>' : '') +
+        tbl([{ t: 'Subject' }, { t: 'Level' }, { t: 'Times', n: 1 }, { t: 'Last used' }], C.STUDENT_TOOLS.filter(function (t) { return !only || t.id === only; }).map(function (t) { var tl = b.tools[t.id], gap = t.id === 'games' && !tl && gamesGap(r, rec.classId), lv = gap ? { text: NOT_KNOWN } : C.levelOf(b, t.id); return '<tr><td><b>' + esc(t.label) + '</b></td><td>' + esc(lv.text) + '</td><td class="n">' + (gap ? '—' : tl ? tl.n : 0) + '</td><td>' + esc(tl ? fmtDay(tl.last) : '—') + '</td></tr>'; })) +
+        '<div class="pd-sechead">Latest activity, all time</div>' + tbl([{ t: 'When' }, { t: 'What' }, { t: 'Result' }], rows.slice(0, 15).map(function (x) { return '<tr><td>' + esc(fmtDay(x.when)) + '</td><td>' + esc(x.what || (C.TOOL_LABEL[x.tool] || x.tool)) + '</td><td>' + esc(x.result || (typeof x.score === 'number' ? x.score + '%' : '')) + '</td></tr>'; }), only ? 'Nothing recorded in ' + onlyLabel + ' yet.' : 'No activity yet.') +
         '<div class="pd-note">Daily Points, Prize Store and Chayus Meter are in the full Student Report.</div>';
     }
     function viewFullTable(r) {
@@ -414,7 +418,7 @@
       var f = state.f, opt = function (v, l, cur) { return '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(l) + '</option>'; };
       var tools = '<option value="">Any tool or subject</option>' + '<optgroup label="Teachers use">' + C.TEACHER_TOOLS.map(function (t) { return opt(t.id, t.label, f.tool); }).join('') + '</optgroup><optgroup label="Boys use">' + C.STUDENT_TOOLS.filter(function (t) { return t.id !== 'quiz'; }).map(function (t) { return opt(t.id, t.label, f.tool); }).join('') + '</optgroup>';
       return '<div class="pd-filters" role="group" aria-label="Look at the data from any angle"><label>Teacher<select id="pdFTeacher"><option value="">Any teacher</option>' + r.teachers.map(function (t) { return opt(t.id, t.name, f.teacher); }).join('') + '</select></label>' +
-        '<label>Class<select id="pdFClass"><option value="">Any class</option>' + data.classes.map(function (c) { return opt(c.id, c.name, f.cls); }).join('') + '</select></label>' +
+        (o.onClass ? '' : '<label>Class<select id="pdFClass"><option value="">Any class</option>' + data.classes.map(function (c) { return opt(c.id, c.name, f.cls); }).join('') + '</select></label>') +
         '<label>Tool or subject<select id="pdFTool">' + tools + '</select></label>' +
         '<label>Find a boy<input id="pdFBoy" type="search" placeholder="Type a name" value="' + esc(f.q) + '"></label>' +
         '<button type="button" class="pd-btn" id="pdFGo">Find</button>' +
@@ -439,6 +443,7 @@
       document.body.classList.add('pd-mode');
       var keepFocus = document.activeElement && document.activeElement.id, selStart = null;
       if (keepFocus === 'pdFBoy' || keepFocus === 'pdSearch') selStart = document.activeElement.selectionStart;
+      if (o.onClass && data) o.onClass(state.f.cls);
       var head = '<div class="pd-bar1"><p class="pd-sentence" id="pdSentence" role="status">' + (data ? esc(result().headline.sentence) : 'Loading your school…') + '</p></div>' +
         '<div class="pd-bar2"><div class="pd-seg" role="group" aria-label="Time period">' + C.PERIODS.map(function (p) { return '<button type="button" data-act="period" data-id="' + p.id + '" aria-pressed="' + (state.period === p.id) + '">' + p.label + '</button>'; }).join('') + '</div><div class="pd-links" id="pdLinks"></div><span class="sp"></span>' +
         '<button type="button" class="pd-btn" id="pdTeachersBtn" data-act="teachers">Teachers (' + nTeachers() + ')</button><button type="button" class="pd-btn" id="pdCustBtn" data-act="customize" aria-expanded="' + state.customizing + '">⚙ Customize</button></div>';
@@ -500,8 +505,9 @@
       else if (act === 'home' || act === 'clear') { state.stack = []; state.f = { view: 'home', teacher: '', cls: '', tool: '', boy: '', q: '', sort: 'most' }; draw(); }
       else if (act === 'sort') { f.sort = id; draw(); }
       else if (act === 'teacher') go({ view: 'teacher', teacher: id, cls: '' });
-      else if (act === 'class') go({ view: 'class', cls: id });
-      else if (act === 'boy') go({ view: 'boy', boy: id, cls: f.cls });
+      else if (act === 'class') go(f.tool && f.view === 'studentsByTool' ? { view: 'studentsByTool', cls: id, tool: f.tool } : { view: 'class', cls: id });
+      else if (act === 'boy') go({ view: 'boy', boy: id, cls: f.cls, teacher: f.teacher, tool: C.isTeacherTool(f.tool) ? '' : f.tool });
+      else if (act === 'anytool') { f.tool = ''; draw(); }
       else if (act === 'tool') go({ view: C.isTeacherTool(id) ? 'teachersByTool' : 'studentsByTool', tool: id, cls: f.cls, teacher: C.isTeacherTool(id) ? '' : f.teacher });
       else if (act === 'fulltable') go({ view: 'fullTable', teacher: f.view === 'teacher' ? id : '', cls: f.view === 'class' ? id : '' });
       else if (act === 'card-open') {
@@ -509,11 +515,24 @@
         if (m) go(m);
       }
     }
+    function teaches(tid, cid) { return data.teachers.some(function (t) { return t.id === tid && t.classIds.indexOf(cid) !== -1; }); }
+    /* The class picked in the page header. The tool and the dates stay; a boy or a teacher who is not in the new class is let go. */
+    function setClass(id) {
+      if ((id || '') === state.f.cls) return;
+      if (!data) { state.f = Object.assign({}, state.f, { cls: id || '', view: id ? 'class' : 'home' }); return; }
+      var f = Object.assign({}, state.f, { cls: id || '', q: '' }), c = data.classes.filter(function (x) { return x.id === id; })[0];
+      if (f.boy && !(c && c.studentIds.indexOf(f.boy) !== -1)) f.boy = '';
+      if (f.teacher && id && !teaches(f.teacher, id)) f.teacher = '';
+      f.view = viewFromFilters(f); go(f);
+    }
     function onChange(e) {
       var t = e.target; if (!t || !t.id) return;
       var f = Object.assign({}, state.f);
       if (t.id === 'pdFTeacher') f.teacher = t.value; else if (t.id === 'pdFClass') f.cls = t.value; else if (t.id === 'pdFTool') f.tool = t.value; else return;
-      f.boy = ''; f.q = ''; f.view = viewFromFilters(f); go(f);
+      if (!(t.id === 'pdFTool' && f.boy && !C.isTeacherTool(f.tool))) f.boy = '';   /* a boys' tool chosen on a boy's page shows that tool for him */
+      if (t.id === 'pdFTeacher' && f.cls && f.teacher && !teaches(f.teacher, f.cls)) f.cls = '';
+      if (t.id === 'pdFClass' && f.cls && f.teacher && !teaches(f.teacher, f.cls)) f.teacher = '';
+      f.q = ''; f.view = viewFromFilters(f); go(f);
     }
     function findBoy() { var q = (el.querySelector('#pdFBoy') || {}).value || ''; if (!q.trim()) return; var f = Object.assign({}, state.f, { q: q, boy: '', tool: '' }); f.view = 'boySearch'; go(f); }
     function onKey(e) { if (e.key === 'Enter' && e.target && e.target.id === 'pdFBoy') { e.preventDefault(); findBoy(); } }
@@ -525,7 +544,7 @@
     el.addEventListener('click', onClick); el.addEventListener('change', onChange); el.addEventListener('keydown', onKey); el.addEventListener('click', onGo);
 
     function destroy() { destroyed = true; document.body.classList.remove('pd-mode'); el.removeEventListener('input', onInput); document.removeEventListener('keydown', onEsc); window.removeEventListener('resize', onResize); el.removeEventListener('click', onClick); el.removeEventListener('change', onChange); el.removeEventListener('keydown', onKey); el.removeEventListener('click', onGo); }
-    var api = { destroy: destroy, state: state, reload: start, setLinks: function (n) { linkNodes.forEach(function (x) { if (x && x.parentNode) x.parentNode.removeChild(x); }); linkNodes = n || []; placeLinks(); } };
+    var api = { destroy: destroy, state: state, setClass: setClass, reload: start, setLinks: function (n) { linkNodes.forEach(function (x) { if (x && x.parentNode) x.parentNode.removeChild(x); }); linkNodes = n || []; placeLinks(); } };
     el.__pd = api;
     function start() {
       data = null; loadError = ''; loadingMsg = 'Loading your school…'; draw();

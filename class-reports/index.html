@@ -46,6 +46,7 @@ button,select,input{font:inherit}
 .seg button.kept:disabled{background:#dbeafe}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #60a5fa;outline-offset:1px}
 .clear{cursor:pointer;font-weight:700;color:#1d4ed8;border-color:transparent;padding:0 6px}
+body.one-picker:has(#fttTeacherClassBtn) .cls{display:none}   /* a principal has one class picker: the class button on top */
 .pick{position:relative}
 .pick>button{cursor:pointer;font-weight:700;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pick>button.on{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
@@ -78,7 +79,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 <div id="gate" class="gate">Checking your teacher account…</div>
 <div id="app" hidden>
  <div class="bar" role="search" aria-label="Filters">
-  <label>Class <select id="fClass"></select></label>
+  <label class="cls">Class <select id="fClass"></select></label>
   <div class="pick" id="boyPick"><button type="button" id="boyBtn" aria-expanded="false" aria-controls="boyMenu">All boys ▾</button>
    <div class="menu" id="boyMenu" hidden role="group" aria-label="Choose boys" data-overlap-ok="menu: only open while choosing boys"><div class="top"><button type="button" id="boyAll">All boys</button><button type="button" id="boyDone">Done</button></div><div class="boys" id="boyList"></div></div></div>
   <div class="seg" id="fTime" role="group" aria-label="Time"></div>
@@ -109,6 +110,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;'
 const params=new URLSearchParams(location.search);
 let state=C.clean(read()),classes={},classId='',roster={},frame=null,moreOpen=false,away=false,loadRun=0,shownDay='';
 if(C.tool(params.get('tool')))state.tool=params.get('tool');
+let linkBoy=params.get('boy')||'',principal=false,off='';   // linkBoy: a boy's id, or 'all' (from Principal Home), used once
 function read(){try{return JSON.parse(sessionStorage.getItem(STORE)||'null')}catch(e){return null}}   // kept for this tab, so a refresh keeps the filters
 function save(){try{sessionStorage.setItem(STORE,JSON.stringify(state))}catch(e){}}
 const today=()=>C.dayOf(Date.now());
@@ -138,6 +140,10 @@ function drawNow(){
  const t=C.tool(state.tool),f=filters(),d=C.describe(f,state);
  $('now').innerHTML='<span><b>'+esc(t.title)+' · '+esc(t.view)+'</b></span><span>'+esc(d.text)+'</span>'+(d.skipped?'<span class="skip">'+esc(d.skipped)+'</span>':'')+(f.hint?'<span class="hint">'+esc(f.hint)+'</span>':'')+(away?'<button type="button" id="backAll">← Back to all boys</button>':'');
 }
+// Changes the address without loading the page again; '' takes a part away.
+function address(change){const now={...Object.fromEntries(new URLSearchParams(location.search)),...change};Object.keys(now).forEach(k=>{if(now[k]==='')delete now[k]});history.replaceState(null,'','?'+new URLSearchParams(now))}
+// The chosen tool is not turned on for this class: say so and keep the tool, so the next class opens on it again (principals; a teacher gets his first tool).
+function drawOff(){const t=C.tool(state.tool);away=false;frame=null;$('view').innerHTML='<p role="status" id="toolOff"><b>'+esc(t.title)+' is not turned on for '+esc(G.label(classId,classes[classId].name))+'.</b><br>Choose another class, or another tool on the left.</p>'}
 function openTool(){   // a new frame every time, so the browser's Back button leaves this page and does not step through tools
  away=false;shownDay='';frame=document.createElement('iframe');frame.title=C.tool(state.tool).title+': '+C.tool(state.tool).view;frame.src=C.pageUrl(state.tool,classId);
  $('view').replaceChildren(frame);
@@ -147,7 +153,7 @@ function tell(){   // the filters changed: the tool redraws from what it already
  save();drawBar();drawNow();
  try{const R=frame&&frame.contentWindow&&frame.contentWindow.B3Report;if(R)R.changed()}catch(e){console.warn('The report could not be told about the filters',e)}
 }
-function pickTool(id){state.tool=id;save();drawTools();drawBar();drawNow();openTool()}
+function pickTool(id){state.tool=id;off=C.toolsFor(classes[classId],classId).some(t=>t.id===id)?'':id;save();drawTools();drawBar();drawNow();if(off)drawOff();else openTool()}
 function fit(){if(!$('app').hidden)$('app').style.height=Math.max(320,window.innerHeight-Math.ceil($('app').getBoundingClientRect().top+window.scrollY))+'px'}
 window.addEventListener('resize',fit);
 if(window.ResizeObserver)new ResizeObserver(()=>requestAnimationFrame(fit)).observe(document.body);
@@ -165,9 +171,12 @@ async function boysOf(row){
 async function openClass(id){
  const run=++loadRun,names=await boysOf(classes[id]);
  if(run!==loadRun)return;
+ const before=roster,moved=classId&&classId!==id;
  classId=id;roster=names;$('fClass').value=id;
+ if(moved&&principal&&state.text&&C.matchBoys(state.text,before).length&&!C.matchBoys(state.text,names).length){state.text='';$('fText').value=''}   // a boy of the class he left
+ if(linkBoy){if(names[linkBoy])state.boys[id]=[linkBoy];else delete state.boys[id];state.text='';linkBoy='';address({boy:'',tool:''})}
  const list=C.toolsFor(classes[id],id);
- if(!list.some(t=>t.id===state.tool))state.tool=list[0].id;
+ if(!list.some(t=>t.id===state.tool)&&(!principal||!state.tool))state.tool=list[0].id;
  $('boyMenu').hidden=true;drawBoys();pickTool(state.tool);fit();
 }
 
@@ -198,7 +207,7 @@ async function start(user,authorized,access){
   $('login').onclick=()=>api.signInWithGoogle();return;
  }
  if(startedFor===user.uid)return;
- startedFor=user.uid;
+ startedFor=user.uid;principal=access.accountType==='principal';document.body.classList.toggle('one-picker',principal);
  try{
   const base='b3Games/workspaces/'+ws+'/classes';let all={};
   if(access.role==='admin')all=(await db.ref(base).once('value')).val()||{};
@@ -213,6 +222,8 @@ async function start(user,authorized,access){
   await openClass(chosen);
  }catch(e){startedFor='';console.error(e);$('gate').hidden=false;$('app').hidden=true;$('gate').textContent='Could not load Class Reports: '+(e.message||e)}
 }
+// The class button of a principal (teacher-global-controls.js) switches here, without loading the page again: tool, dates and filters stay.
+window.B3SwitchClassHere=id=>{if(!principal||!classes[id])return false;address({class:id});if(id!==classId)openClass(id);return true};
 window.addEventListener('b3-class-changed',e=>{const id=e.detail&&e.detail.id;if(classes[id]&&classId&&id!==classId){if(![...$('fClass').options].some(o=>o.value===id))$('fClass').add(new Option(G.label(id,classes[id].name),id));openClass(id)}});
 if(api&&typeof api.onAuthStateChanged==='function')api.onAuthStateChanged(start);
 else $('gate').textContent='Teacher access could not start. Please refresh the page.';

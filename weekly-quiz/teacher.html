@@ -1005,9 +1005,9 @@
       <div class="card sticky-side">
         <div class="card-head">
           <h2>Quiz history</h2>
-          <select id="resultsClassFilter" onchange="renderLaunchHistory();renderResults()"><option value="all">All classes</option><option value="et">ET</option><option value="wt">WT</option></select>
+          <select id="resultsClassFilter" onchange="renderLaunchHistory(true);renderResults()"><option value="all">All classes</option><option value="et">ET</option><option value="wt">WT</option></select>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"><select id="resultsDateFilter" aria-label="Filter quizzes by date" onchange="renderLaunchHistory()"><option value="today">Today</option><option value="week" selected>This Week</option><option value="all">All Dates</option></select><input id="resultsQuizSearch" type="search" aria-label="Search quiz history by name" placeholder="Search quiz name…" oninput="renderLaunchHistory();renderResults()" style="min-width:160px;flex:1"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"><select id="resultsDateFilter" aria-label="Filter quizzes by date" onchange="renderLaunchHistory(true)"><option value="today">Today</option><option value="week" selected>This Week</option><option value="all">All Dates</option></select><input id="resultsQuizSearch" type="search" aria-label="Search quiz history by name" placeholder="Search quiz name…" oninput="renderLaunchHistory(true);renderResults()" style="min-width:160px;flex:1"></div>
         <label class="small" style="display:block;margin:0 0 12px">One student's marks only
           <select id="resultsStudentFilter" aria-label="Show one student's marks on every quiz" onchange="resultsStudentShowAll=false;renderResults()" style="width:100%;margin-top:4px"><option value="">All students</option></select>
         </label>
@@ -1802,9 +1802,11 @@ function launchResponses(id){return allResponses[id]||{};}
 function launchQuestions(l){return l&&l.quizSnapshot?asArray(l.quizSnapshot.questions):[];}
 function launchStudentRows(l){return rosterRowsForLaunch(l);}
 function launchScore(lid,studentId){const l=allLaunches[lid],qs=launchQuestions(l),rr=allResponses[lid]||{},sr=rr[studentId]||{};let correct=0,answered=0;qs.forEach((_,i)=>{const r=sr[i]||sr[String(i)];if(r){answered++;correct+=WQTypes.pointsOf(r);}});correct=Math.round(correct*100)/100;return{correct,answered,total:qs.length,pct:qs.length?Math.round(correct/qs.length*100):0};}
-function renderLaunchHistory(){
+// The quiz he opened stays open, and is listed first when the filters leave it out. Only when HE changes a filter (pick) does the first quiz of the list open.
+function renderLaunchHistory(pick){
   renderPendingAssignments();
   const box=document.getElementById('launchHistory');if(!box)return;const filter=document.getElementById('resultsClassFilter')?.value||'all',dateFilter=document.getElementById('resultsDateFilter')?.value||'all',search=(document.getElementById('resultsQuizSearch')?.value||'').trim().toLowerCase();const now=new Date(),todayStart=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime(),weekStart=new Date(now.getFullYear(),now.getMonth(),now.getDate()-((now.getDay()+6)%7)).getTime();let ids=Object.keys(allLaunches).filter(id=>{const l=allLaunches[id]||{},ts=Number(l.createdAt)||0;if(filter!=='all'&&l.classId!==filter)return false;if(dateFilter==='today'&&ts<todayStart)return false;if(dateFilter==='week'&&ts<weekStart)return false;if(search&&!String(l.quizSnapshot?.title||'').toLowerCase().includes(search))return false;return true;}).sort((a,b)=>(Number(allLaunches[b].createdAt)||0)-(Number(allLaunches[a].createdAt)||0));box.innerHTML='';
+  if(pick!==true&&allLaunches[resultsLaunchId]&&!ids.includes(resultsLaunchId))ids.unshift(resultsLaunchId);
   if(!ids.length){box.innerHTML='<div class="small">No quizzes match these filters. Try All Dates or a different search.</div>';return;}
   ids.forEach(id=>{const l=allLaunches[id]||{},snap=l.quizSnapshot||{},target=l.targetStudents?Object.keys(l.targetStudents).filter(k=>l.targetStudents[k]):[],retake=l.retakeOf?' • Retake '+(l.attemptNumber||2):'',div=document.createElement('div');div.className='launch-item'+(id===resultsLaunchId?' active':'');div.innerHTML='<div class="launch-item-title" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>'+esc(snap.title||'Untitled')+'</span><button class="danger" style="padding:3px 9px;font-size:11px;border-radius:7px;flex:none" title="Delete this launch permanently" onclick="event.stopPropagation();deleteLaunch(\''+esc(id)+'\')">Delete</button></div><div class="small">'+esc(classLabel(l.classId))+retake+(target.length?' • '+esc((roster[target[0]]&&roster[target[0]].name)||target[0]):'')+' • '+esc(fmtDate(l.createdAt))+(l.started?' • ACTIVE':'')+'</div>';div.onclick=()=>openResultsLaunch(id);box.appendChild(div);});
   if(!ids.includes(resultsLaunchId)&&ids[0]){resultsLaunchId=ids[0];renderLaunchHistory();renderResults();}
@@ -1882,7 +1884,7 @@ document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement
 document.addEventListener('keydown',e=>{if(e.key==='Escape')toggleTableFullscreen(false);});
 // The table's own class picker mirrors the Quiz history class filter, so it still
 // works in full screen where the side panel is hidden.
-function setTableClass(value){const f=document.getElementById('resultsClassFilter');if(f)f.value=value;renderLaunchHistory();renderResults();}
+function setTableClass(value){const f=document.getElementById('resultsClassFilter');if(f)f.value=value;renderLaunchHistory(true);renderResults();}
 function renderAllStudentsTable(){
   document.getElementById('allTableTools')?.classList.remove('hidden');
   const side=document.getElementById('resultsClassFilter'),pick=document.getElementById('tableClassFilter');

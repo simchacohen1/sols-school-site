@@ -153,6 +153,8 @@ test('1. no separate Nigri box on the page; a small "not connected" link instead
   for (const b of boys) await expect(b.locator('#quizCard')).toBeVisible({ timeout: 45000 });
   await answer(boys[0], 'First right');
   await answer(boys[1], 'First wrong A');
+  // "so far" shows for every boy until the quiz ends, answered or not: wait until BOTH answers reached the teacher, or Send counts one boy.
+  await expect(teacher.locator('#liveSummary')).toContainText(/Answers submitted\s*2/, { timeout: 30000 });
   await expect(teacher.locator('#liveGrid td.live-mark').first()).toContainText('so far', { timeout: 20000 });
   await expect(teacher.locator('.ftt-nc')).toHaveCount(0);                       // the big box is gone
   const link = teacher.locator('.ftt-nc-link').first();

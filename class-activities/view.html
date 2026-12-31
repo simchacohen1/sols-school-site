@@ -76,9 +76,10 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
 <script src="../guest-mode.js?v=20261011-guest"></script>
 <script src="../game-gate.js?v=20261222-demo1" data-game-id="class-activities" data-back-href="index.html"></script>
 <script src="../teacher-addons-core.js?v=20261118-step2"></script>
-<script src="common.js?v=20261223-reports1"></script>
+<script src="common.js?v=20261229-approval1"></script>
 <script src="progress.js?v=20261208-progress1"></script>
 <script src="use.js?v=20261223-reports1"></script>
+<script src="approval.js?v=20261229-approval1"></script>
 <script src="../shared/natural-voice.js?v=20261223-voice1"></script>
 <script src="voice.js?v=20261223-voice1"></script>
 <script src="../class-stop-all.js?v=20261215-stop1"></script>
@@ -120,6 +121,7 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
   }
   var progress = null; // the save channel for the open activity (see progress.js)
   var use = null; // his time on this activity, and whether he finished (see use.js); a boy only
+  var approval = null; // what he sends to his teacher to approve, and the answers (see approval.js)
   var voice = null; // the natural voice for what the activity reads aloud (see voice.js)
   // ← Back and 🏠 Home (back-nav.js): write the boy's last change first, but never keep him waiting more than a moment.
   window.B3BeforeLeave = function () { return Promise.all([progress && progress.flush(), use && use.flush()]); };
@@ -145,6 +147,7 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
       clearTimeout(timer);
       if (progress) { progress.detach(); progress = null; }
       if (use) { use.detach(); use = null; }
+      if (approval) { approval.detach(); approval = null; }
       stopLive();
       if (voice) { voice.detach(); voice = null; }
       if (frame.parentNode) frame.parentNode.removeChild(frame);
@@ -279,6 +282,7 @@ main>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background
     if (window.ClassActivitiesVoice && window.SolsVoice) voice = window.ClassActivitiesVoice.attach({ frame: frame, win: window, voice: window.SolsVoice });
     progress = attachProgress(frame);
     if (!teacherClass && window.ClassActivitiesUse) use = window.ClassActivitiesUse.attach({ frame: frame, win: window, send: function (u) { return api.call({ action: 'use', id: id, secs: u.secs, done: u.done === true }, true); } });
+    if (window.ClassActivitiesApproval) approval = window.ClassActivitiesApproval.attach({ frame: frame, win: window, preview: !!teacherClass, call: function (b) { b.id = id; return api.call(b); } });
     startLive(frame);
     watchOpen(frame);
   }).catch(function (e) { message(e.message || 'This activity could not be opened.'); });

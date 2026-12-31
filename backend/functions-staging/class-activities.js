@@ -44,7 +44,7 @@ exports.classActivities=onRequest({region:'us-central1',cors:SITE_ORIGINS,maxIns
   }catch(error){
     const code=Number.isInteger(error.code)&&error.code>=400&&error.code<600?error.code:500;
     if(code===500)console.error('classActivities',error);
-    return res.status(code).json({error:code===500?'Class Activities could not be opened.':error.message});
+    return res.status(code).json({error:code===500?'Class Activities could not be opened.':error.message,...(typeof error.reason==='string'?{reason:error.reason}:{})});
   }
 });
 

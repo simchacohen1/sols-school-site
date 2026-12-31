@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head>
+<script src="/sols-brand.js"></script>
+<link rel="icon" type="image/png" sizes="32x32" href="/sols-favicon-32x32.png" data-sols="1">
+<link rel="icon" type="image/png" sizes="16x16" href="/sols-favicon-16x16.png" data-sols="1">
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="Approval sample (fictional) | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/e2e-staging/fixtures/class-activity-approval.html">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Approval sample (fictional) | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+<meta charset="utf-8"><title>Approval sample (fictional) | SOLS Tools</title>
+<style>body{font:18px system-ui;margin:16px}button,input{font:18px system-ui;min-height:40px}li{margin:6px 0}</style></head>
+<body>
+<!-- Plain test page for docs/class-activities-teacher-approval.md. Not the designed activity. -->
+<h1>What I did</h1>
+<input id="text" aria-label="What I did" maxlength="300"> <button id="send" type="button">Send to my teacher</button>
+<button id="again" type="button" hidden>Try again</button>
+<p id="counts">Loading</p><p id="said"></p><ul id="list"></ul>
+<script>
+var n = 0, editing = '', drafts = {}, answered = false;
+function $(id) { return document.getElementById(id); }
+function up(m) { window.parent.postMessage(m, '*'); }
+function newId() { return 'a-' + Date.now().toString(36) + '-' + (++n); }
+function today() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); }
+$('send').onclick = function () {
+  var id = editing || newId(); editing = '';
+  up({ type: 'sols-approval-submit', v: 1, requestId: 'r' + (++n), entry: { id: id, date: today(), category: 'Helping', text: $('text').value } });
+  up({ type: 'sols-save', state: { page: 1, status: 'approved' } });
+};
+$('again').onclick = ask;
+function ask() { answered = false; up({ type: 'sols-approval-ready', v: 1 }); setTimeout(function () { if (!answered) failed('No answer'); }, 10000); }
+function failed(text) { $('counts').textContent = 'Could not load: ' + text; $('again').hidden = false; }
+window.addEventListener('message', function (e) {
+  if (e.source !== window.parent || !e.data) return;
+  var d = e.data;
+  if (d.type === 'sols-approval-result') { $('said').textContent = d.ok ? 'Sent' : 'Not sent: ' + d.error.code; if (d.ok) $('text').value = ''; if (d.ok) ask(); }
+  if (d.type !== 'sols-approval-state') return;
+  answered = true;
+  if (!d.ok) { failed(d.error.code); return; }
+  $('again').hidden = true;
+  $('counts').textContent = (d.mode === 'preview' ? 'Preview. ' : '') + d.counts.approved + ' approved, ' + d.counts.pending + ' waiting, ' + d.counts.sentBack + ' sent back';
+  $('list').textContent = '';
+  d.entries.forEach(function (x) {
+    var li = document.createElement('li'); li.dataset.status = x.status; li.textContent = x.text + ' · ' + x.status + (x.note ? ' · ' + x.note : '') + ' ';
+    if (x.status !== 'approved') { var b = document.createElement('button'); b.type = 'button'; b.textContent = 'Fix'; b.onclick = function () { editing = x.id; $('text').value = x.text; }; li.appendChild(b); }
+    $('list').appendChild(li);
+  });
+});
+up({ type: 'sols-ready' }); ask();
+</script></body></html>

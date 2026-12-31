@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><head>
+<script src="/sols-brand.js"></script>
+<link rel="icon" type="image/png" sizes="32x32" href="/sols-favicon-32x32.png" data-sols="1">
+<link rel="icon" type="image/png" sizes="16x16" href="/sols-favicon-16x16.png" data-sols="1">
+<link rel="apple-touch-icon" href="/sols-apple-touch-icon.png" data-sols="1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SOLS Tools">
+<meta property="og:title" content="Teacher approval · Class Activities | SOLS Tools">
+<meta property="og:description" content="Learning games and practice tools">
+<meta property="og:url" content="https://sols.tools/class-activities/approvals.html">
+<meta property="og:image" content="https://sols.tools/sols-share-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shluchim Online School emblem">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Teacher approval · Class Activities | SOLS Tools">
+<meta name="twitter:description" content="Learning games and practice tools">
+<meta name="twitter:image" content="https://sols.tools/sols-share-image.png">
+<meta name="twitter:image:alt" content="Shluchim Online School emblem">
+<link rel="image_src" href="https://sols.tools/sols-share-image.png">
+<script src="../teacher-page-guard.js?v=20261209-guard2" data-signed-out="show"></script><script src="/domain-redirect.js"></script><script src="../guest-mode.js?v=20261011-guest" data-guest="block"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Teacher approval · Class Activities | SOLS Tools</title>
+<link rel="stylesheet" href="style.css?v=20261203-activities1">
+<style>
+/* What boys submitted inside an activity, to approve or send back. One screen: only the list scrolls, inside its own box. */
+:root{--blue:#1f7be0}
+html,body{height:100%}
+body{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+.top{flex:none;flex-wrap:wrap;background:linear-gradient(90deg,#1c6fcf,#2f9bf0)}
+.top h1{flex:none}
+.top select{height:40px;max-width:100%;min-width:0;border:0;border-radius:12px;padding:0 12px;font:700 15px system-ui;color:var(--navy);background:#fff;text-overflow:ellipsis}
+.top select#act{max-width:340px}
+#app{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;width:100%;max-width:1200px;margin:0 auto;padding:12px 16px 42px} /* the strip under the list is for the Report a bug button */
+.bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.tab{min-height:40px;padding:0 16px;border:2px solid #b9d6f2;border-radius:999px;background:#fff;color:var(--navy);font:800 15px system-ui;cursor:pointer}
+.tab[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+#status{flex:1;min-width:160px;min-height:1.3em;text-align:right;font-weight:700;font-size:14px;color:#17733d}
+#status.bad{color:var(--red)}
+#list{flex:1;min-height:0;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:16px}
+.item{display:grid;grid-template-columns:170px 150px minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:10px 14px;border-bottom:1px solid #e6eef6}
+.item b,.item .words{overflow-wrap:anywhere}
+.item small{display:block;color:var(--muted);font-size:13px}
+.item .words{font-size:16px}
+.do{display:flex;gap:8px}
+.b{min-height:40px;padding:0 14px;border:1px solid var(--navy);border-radius:10px;background:#fff;color:var(--navy);font:700 15px system-ui;cursor:pointer;white-space:nowrap}
+.b.yes{background:#17733d;border-color:#17733d;color:#fff}
+.b[disabled]{opacity:.5;cursor:default}
+.back{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:#fff8e6}
+.back input{flex:1;min-width:180px;height:40px;padding:0 10px;border:1px solid #b9c7d6;border-radius:8px;font:16px system-ui}
+.none{padding:40px 16px;text-align:center;color:var(--muted);font-size:17px}
+.more{padding:10px;text-align:center}
+@media (max-width:760px){.item{grid-template-columns:minmax(0,1fr)}}
+</style>
+<script src="../site-class.js?v=20261203"></script></head>
+<body>
+<header class="top">
+  <span data-b3-nav></span>
+  <a href="teacher.html">Activities</a>
+  <h1>Teacher approval</h1>
+  <select id="cls" aria-label="Class"></select>
+  <select id="act" aria-label="Activity"></select>
+</header>
+<p class="msg" id="msg" role="status">Loading…</p>
+<div id="app" hidden>
+  <div class="bar">
+    <span role="group" aria-label="Show">
+      <button class="tab" type="button" data-tab="pending" aria-pressed="true">Waiting</button>
+      <button class="tab" type="button" data-tab="approved" aria-pressed="false">Approved</button>
+      <button class="tab" type="button" data-tab="sent_back" aria-pressed="false">Sent back</button>
+    </span>
+    <span id="status" role="status"></span>
+  </div>
+  <div id="list"></div>
+</div>
+<script src="../vendor/firebase/12.15.0/firebase-app-compat.js"></script>
+<script src="../vendor/firebase/12.15.0/firebase-auth-compat.js"></script>
+<script src="../vendor/firebase/12.15.0/firebase-database-compat.js"></script>
+<script src="../firebase-config.js?v=20261001-teacherauth"></script>
+<script src="../site-settings.js?v=20261215-day1"></script>
+<script src="common.js?v=20261229-approval1"></script>
+<script src="approvals.js?v=20261229-approval1"></script>
+</body>
+</html>

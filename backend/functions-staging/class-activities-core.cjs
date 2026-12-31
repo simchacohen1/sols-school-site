@@ -16,6 +16,7 @@ const {allowsTool}=require('./multiplayer-lock-policy.cjs');
 const oneLockServer=require('./one-lock-server.cjs');
 const lockAllow=require('./lock-allow-server.cjs');
 const mirror=require('./class-activities-mirror.cjs');
+const approval=require('./class-activities-approval.cjs');
 
 const WS='b3-2026';
 const base=`b3Games/workspaces/${WS}/`;
@@ -171,7 +172,7 @@ function gameOf(board){
 async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,host,now=Date.now,random=n=>crypto.randomBytes(n),log}){
   const get=store.get;
   const action=String(body?.action||'');
-  if(!['list','open','check','upload','update','delete','mine','progress','resetProgress','folderSave','folderDelete','preview','use','keepGame','report','answers'].includes(action))throw fail('Unknown request.',400);
+  if(!['list','open','check','upload','update','delete','mine','progress','resetProgress','folderSave','folderDelete','preview','use','keepGame','report','answers','approvalState','approvalSubmit','approvals','approvalDecide'].includes(action))throw fail('Unknown request.',400);
   const student=isStudent(identity);
   // "check" (must the open viewer close?) and "use" (time on screen) come from every open activity; they are not logged (too many).
   if(log&&action!=='check'&&action!=='use')log({action,uid:identity&&identity.uid});
@@ -221,6 +222,34 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
         tellsFinish:r.state.tellsFinish===true,students,games:Object.values(games).sort((a,b)=>b.at-a.at)};
     }));
     return{activities:rows.filter(Boolean).sort((a,b)=>b.given-a.given)};
+  }
+
+  // ---- Teacher approval (class-activities-approval.cjs): a boy submits what he did, his class's staff approve it or send it back ----
+  if(action==='approvalState'||action==='approvalSubmit'){
+    const no=(message,code,reason)=>Object.assign(fail(message,code),{reason});
+    if(!student)throw no('Only a student can do that.',403,'preview');
+    // The boy and his class come only from the sign-in.
+    const {classId,studentId}=await authorizeStudent({get,identity}).catch(e=>{throw Object.assign(e,{reason:'not_in_class'})}),id=body?.id;
+    const r=validAddonId(id)?await loadRecord({get,id}):null;
+    if(!r||r.disabled||r.state.hidden===true||!(r.profile.classIds&&r.profile.classIds[classId]===true))throw no('That activity is not available.',404,'not_available');
+    if(await lockedFor({get,classId,studentId,now}))throw no('Class Activities are locked for your class right now.',403,'locked');
+    if(r.state.approval!==true)throw no('This activity does not use Teacher approval.',400,'not_enabled');
+    if(action==='approvalState')return approval.state({get,classId,id,studentId});
+    return approval.submit({store,classId,id,studentId,name:r.profile.name,raw:body.entry,now});
+  }
+  if(action==='approvals'||action==='approvalDecide'){
+    const classId=body?.classId;
+    if(student)throw fail('Only a teacher can do that.');
+    if(action==='approvals'){
+      await authorize({get,identity,classId,ownerEmail,stagingPassword});
+      const live=(await Promise.all((await idsForClass(get,classId)).map(id=>loadRecord({get,id})))).filter(Boolean).map(r=>({id:r.id,name:r.profile.name,approval:r.state.approval===true}));
+      return approval.classList({get,classId,live,names:new Map((await roster({get,classId})).map(r=>[r.id,r.name]))});
+    }
+    const id=body?.id,studentId=body?.studentId;
+    // studentId as text, always: leaving it out must not skip the "is he in this class" check.
+    await authorize({get,identity,classId,studentId:String(studentId||''),ownerEmail,stagingPassword});
+    if(!validAddonId(id)||await get(`${ROOT}byClass/${classId}/${id}`)!==true)throw fail('That activity is no longer in this class, so its record cannot be changed.',404);
+    return approval.decide({store,classId,id,studentId,entryId:body.entryId,rev:body.rev,decision:body.decision,note:body.note,uid:identity.uid,now});
   }
 
   // ---- Student (and teacher preview) lists / opens / "still open?" checks ----
@@ -352,7 +381,7 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
       [`${ROOT}owners/${id}`]:ownerUid,
       [`${ROOT}byOwner/${ownerUid}/${id}`]:true,
       [`${ROOT}profile/${id}`]:{name,icon,classIds:Object.fromEntries(classIds.map(c=>[c,true])),version,createdAt:existing?existing.profile.createdAt||stamp:stamp,updatedAt:stamp},
-      [`${ROOT}state/${id}`]:{hidden:existing?existing.state.hidden===true:false,size,hash,...(/sols-done/.test(body.html)?{tellsFinish:true}:{}),uploadedAt:stamp,uploadedBy:identity.uid,...(existing&&existing.state.archived===true?{archived:true}:{}),...(existing&&typeof existing.state.folder==='string'&&existing.state.folder?{folder:existing.state.folder}:{})}
+      [`${ROOT}state/${id}`]:{hidden:existing?existing.state.hidden===true:false,size,hash,...(/sols-done/.test(body.html)?{tellsFinish:true}:{}),...(approval.MARK.test(body.html)?{approval:true}:{}),uploadedAt:stamp,uploadedBy:identity.uid,...(existing&&existing.state.archived===true?{archived:true}:{}),...(existing&&typeof existing.state.folder==='string'&&existing.state.folder?{folder:existing.state.folder}:{})}
     };
     for(const c of classIds){updates[`${ROOT}byClass/${c}/${id}`]=true;if(!oldClasses.includes(c))updates[`${USE}${c}/${id}/given`]=stamp}
     for(const c of oldClasses)if(!classIds.includes(c))updates[`${ROOT}byClass/${c}/${id}`]=null;

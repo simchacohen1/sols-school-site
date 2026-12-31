@@ -3,10 +3,13 @@ const {onRequest}=require('firebase-functions/v2/https');
 const admin=require('firebase-admin');
 const core=require('./class-activities-core.cjs');
 const labs=require('./teacher-labs-core.cjs');
+const {adminShallowKeys}=require('./student-directory.cjs');
 if(!admin.apps.length)admin.initializeApp();
 // Class Activities (see class-activities-core.cjs). Two functions:
 //   classActivities     – the site's pages call it (signed in): list, open, upload, update, delete.
 //   classActivityServe  – the separate add-ons address (apps.sols.tools, Hosting rewrite /a/**) calls it to serve a page.
+// The verified site owner, for the owner-only class picker. The address is not kept in this code: the owner sets it himself in the function's settings. Not set = nobody is the owner here, as before.
+const OWNER_EMAIL=String(process.env.CLASS_ACTIVITIES_OWNER_EMAIL||'').trim().toLowerCase();
 const BUCKET='b3-games.firebasestorage.app';
 const HOST='https://apps.sols.tools';
 const SITE_ORIGINS=['https://sols.tools','https://www.sols.tools','https://simchacohen1.github.io'];
@@ -19,6 +22,8 @@ const store=()=>{
     set:(path,value)=>db.ref(path).set(value),
     update:updates=>db.ref().update(updates),
     remove:path=>db.ref(path).remove(),
+    // Only the ids at a path, without reading what is under them (a class record can be big).
+    keys:async path=>{const ids=await adminShallowKeys(path);if(!Array.isArray(ids))throw new Error('The class list could not be read.');return ids},
     transaction:(path,fn)=>db.ref(path).transaction(fn),
     // Remove a value and return what was there (only one caller can get it): used to make a link work once.
     take:async path=>{let seen=null;const r=await db.ref(path).transaction(cur=>{seen=cur;return null});return r.committed?seen:null},
@@ -34,7 +39,7 @@ exports.classActivities=onRequest({region:'us-central1',cors:SITE_ORIGINS,maxIns
     if(!token)return res.status(401).json({error:'Sign-in required.'});
     let identity;
     try{identity=await admin.auth().verifyIdToken(token,true)}catch(_){return res.status(401).json({error:'Sign in again, then try again.'})}
-    const result=await core.handle({body:req.body,identity,store:store(),bucket:admin.storage().bucket(BUCKET),ownerEmail:'',stagingPassword:false,host:HOST,
+    const result=await core.handle({body:req.body,identity,store:store(),bucket:admin.storage().bucket(BUCKET),ownerEmail:OWNER_EMAIL,stagingPassword:false,host:HOST,
       log:entry=>console.info('classActivities',JSON.stringify(entry))});
     return res.status(200).json(result);
   }catch(error){

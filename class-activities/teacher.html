@@ -94,6 +94,10 @@ input[type=text]{width:100%;font:16px system-ui;padding:9px 10px;border:1px soli
 input[type=file]{font:15px system-ui;max-width:100%}
 .classes{display:flex;flex-wrap:wrap;gap:8px 16px}
 .classes label{display:flex;align-items:center;gap:6px;font-weight:600;margin:0}
+/* The site owner's class picker (share-picker.js): one line for each grade; only the lines scroll. */
+.share select{margin-bottom:8px}.sharerows{max-height:min(46vh,340px);overflow:auto;border:1px solid #d3e2f1;border-radius:12px}
+.sharerow{display:grid;grid-template-columns:92px minmax(0,1fr);gap:4px 12px;align-items:start;padding:9px 12px;border-bottom:1px solid #e6eef6}.sharerow>label{display:flex;align-items:center;gap:6px;margin:0}
+.sharesum{margin:8px 0 0;font-weight:800}.sharenames{margin:4px 0 10px;overflow-wrap:anywhere}
 button.b{min-height:40px;padding:0 16px;border:1px solid var(--navy);border-radius:10px;background:var(--navy);color:#fff;font:700 15px system-ui;cursor:pointer}
 button.b.alt{background:#fff;color:var(--navy)}
 button.b.danger{background:#fff;color:var(--red);border-color:var(--red)}
@@ -214,6 +218,7 @@ Never take points away.</pre>
 <script src="../firebase-config.js?v=20261001-teacherauth"></script>
 <script src="../site-settings.js?v=20261215-day1"></script>
 <script src="common.js?v=20261223-reports1"></script>
+<script src="share-picker.js?v=20261229-owner1"></script>
 <script src="../usage-log.js?v=20261203-usage1"></script>
 <script src="teacher-preview.js?v=20261210-activities-redesign"></script>
 <script src="../shared/live-scores.js?v=20261223-keep1"></script>
@@ -224,9 +229,10 @@ Never take points away.</pre>
   var $ = function (id) { return document.getElementById(id); };
   var classes = [], activities = [], folders = [], maxBytes = 25 * 1024 * 1024, replacing = '';
   function mb(n) { return n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
+  var owner = false, otherClasses = [], shareList = null; // the site owner only (share-picker.js)
   var view = { folder: 'all', q: '', state: 'all', cls: '' };
 
-  function className(id) { for (var i = 0; i < classes.length; i++) if (classes[i].id === id) return classes[i].name; return id; }
+  function className(id) { for (var i = 0; i < classes.length; i++) if (classes[i].id === id) return classes[i].name; for (i = 0; i < otherClasses.length; i++) if (otherClasses[i].id === id) return otherClasses[i].name; return id; }
   function checked(box) { return Array.prototype.slice.call(box.querySelectorAll('input:checked')).map(function (i) { return i.value; }); }
   function folderById(id) { for (var i = 0; i < folders.length; i++) if (folders[i].id === id) return folders[i]; return null; }
   function say(text, bad) { var s = $('status'); s.textContent = text || ''; s.className = bad ? 'bad' : ''; clearTimeout(say.t); if (text) say.t = setTimeout(function () { s.textContent = ''; }, 5000); }
@@ -250,7 +256,7 @@ Never take points away.</pre>
 
   function load() {
     return api.call({ action: 'mine' }).then(function (d) {
-      classes = d.classes || []; activities = d.activities || []; folders = d.folders || []; maxBytes = d.maxBytes || maxBytes;
+      classes = d.classes || []; activities = d.activities || []; folders = d.folders || []; maxBytes = d.maxBytes || maxBytes; owner = d.owner === true; otherClasses = d.otherClasses || [];
       $('msg').hidden = true; $('app').hidden = false;
       var pick = $('classPick'), keep = view.cls;
       pick.textContent = '';
@@ -270,6 +276,7 @@ Never take points away.</pre>
       classes.forEach(function (c) {
         var lab = el('label'); var cb = el('input', { type: 'checkbox', value: c.id }); if (pre === c.id) cb.checked = true; lab.appendChild(cb); lab.appendChild(document.createTextNode(c.name)); box.appendChild(lab);
       });
+      if (owner) box.appendChild(btn('＋ Other grades and classes', 'alt', moreClasses));
       if (view.folder !== 'all' && view.folder !== 'unsorted' && view.folder !== 'archive' && !folderById(view.folder)) view.folder = 'all';
       render();
       logOpen();
@@ -465,7 +472,30 @@ Never take points away.</pre>
     dialog('Move "' + a.name + '" to a folder', wrap, [btn('Cancel', 'alt', closeDlg)]);
   }
 
+  // ---- the site owner: one activity for classes of several grades (share-picker.js; the server checks he is the owner) ----
+  function ownIds() { return classes.map(function (c) { return c.id; }); }
+  function moreClasses() {
+    var box = $('classes');
+    window.ClassActivitiesShare.open({ api: api, dialog: dialog, btn: btn, close: closeDlg, title: 'Which classes get it', own: ownIds(), selected: checked(box), before: null, done: function (ids, list) {
+      shareList = list; closeDlg();
+      Array.prototype.forEach.call(box.querySelectorAll('.extra'), function (n) { n.remove(); });
+      Array.prototype.forEach.call(box.querySelectorAll('input'), function (i) { i.checked = ids.indexOf(i.value) >= 0; });
+      list.classes.forEach(function (c) {
+        if (ids.indexOf(c.id) < 0 || ownIds().indexOf(c.id) >= 0) return;
+        var lab = el('label', { 'class': 'extra' }), cb = el('input', { type: 'checkbox', value: c.id }); cb.checked = true;
+        lab.appendChild(cb); lab.appendChild(document.createTextNode(c.name)); box.insertBefore(lab, box.lastChild);
+      });
+    } });
+  }
+  function shareDialog(a) {
+    window.ClassActivitiesShare.open({ api: api, dialog: dialog, btn: btn, close: closeDlg, title: 'Which classes: ' + a.name, own: ownIds(), selected: a.classIds || [], before: a.classIds || [], done: function (c) {
+      closeDlg();
+      api.call({ action: 'assign', id: a.id, add: c.add, remove: c.remove }).then(function () { say('Classes saved.'); return load(); }).catch(function (e) { fail(e); return load(); });
+    } });
+  }
+
   function classesDialog(a) {
+    if (owner) { shareDialog(a); return; }
     var wrap = el('div'); var box = el('div', { 'class': 'classes', id: 'classesFor' });
     classes.forEach(function (c) {
       var lab = el('label'); var cb = el('input', { type: 'checkbox', value: c.id }); if ((a.classIds || []).indexOf(c.id) >= 0) cb.checked = true;
@@ -599,6 +629,13 @@ Never take points away.</pre>
   }
 
   $('upload').addEventListener('click', function () {
+    // Classes the owner does not teach: name every class once more before anything is sent.
+    var extra = $('classes').querySelectorAll('.extra input:checked').length;
+    if (!extra || !shareList || !$('title').value.trim() || !$('file').files[0]) { upload(); return; }
+    var ids = checked($('classes'));
+    window.ClassActivitiesShare.confirmList({ api: api, dialog: dialog, btn: btn, title: 'Upload for ' + ids.length + (ids.length === 1 ? ' class?' : ' classes?'), list: shareList, add: ids, remove: [], stay: 0, back: closeDlg, go: function () { closeDlg(); upload(); }, goText: 'Upload' });
+  });
+  function upload() {
     var err = $('uploadErr'); err.className = 'err'; err.textContent = '';
     var title = $('title').value.trim(), ids = checked($('classes')), btn = $('upload'), sent = '';
     if (!title) { err.textContent = 'Give the activity a title.'; return; }
@@ -615,7 +652,7 @@ Never take points away.</pre>
       return load().then(function () { return makePicture(d.id, sent); });
     }).catch(function (e) { err.className = 'err'; err.textContent = e.message || 'The upload did not work.'; })
       .then(function () { btn.disabled = false; });
-  });
+  }
 
   // Replace the file of an existing activity (same title, same classes, shown or hidden as before; the version goes up).
   var rf = el('input', { type: 'file', id: 'replaceFile', accept: '.html,.htm,text/html', hidden: '' });

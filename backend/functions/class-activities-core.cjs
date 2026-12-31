@@ -122,6 +122,20 @@ async function requireTeacher({get,identity,ownerEmail,stagingPassword}){
   if(!await canManage({get,identity,record:{owner:identity.uid},ownerEmail,stagingPassword}))throw fail('Teacher sign-in required.');
 }
 
+// The verified site owner, and nobody else (not a teacher, a principal or an admin): he may give one activity to classes he does not teach.
+const isOwner=(identity,ownerEmail)=>!!identity&&!!identity.uid&&!identity.b3StudentRole&&!!ownerEmail&&String(identity.email||'').toLowerCase()===ownerEmail&&identity.email_verified===true;
+// The grade is written only in a class's name ("B4 ET" is B4). '' when there is none.
+const gradeOf=name=>{const m=/\bB\s?(\d{1,2})(?!\d)/i.exec(name||'');return m?'B'+Number(m[1]):''};
+// One class for the owner's list: only its name, school, grade and whether Class Activities is on there. Nothing about its boys or teachers.
+async function classCard(get,id){
+  if(!validId(id))return null;
+  const at=k=>get(`${base}classes/${id}/${k}`);
+  const [name,active,archived,schoolId,test,grant]=await Promise.all([at('name'),at('active'),at('archived'),at('schoolId'),at('tempTestClass'),at('toolGrants/'+FEATURE)]);
+  const label=cleanText(name,60);
+  if(!label||active===false||archived===true)return null;
+  return{id,name:label,grade:gradeOf(label)||(id==='et'||id==='wt'?'B3':''),schoolId:validId(schoolId)?schoolId:'',test:test===true||/^TEST-/i.test(id)||/\b(test|demo|testing)\b/i.test(label),on:id==='et'||id==='wt'||grant===true};
+}
+
 async function idsForClass(get,classId){return Object.keys(await get(`${ROOT}byClass/${classId}`)||{}).filter(validAddonId)}
 
 async function pruneTokens({store,now}){
@@ -172,7 +186,7 @@ function gameOf(board){
 async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,host,now=Date.now,random=n=>crypto.randomBytes(n),log}){
   const get=store.get;
   const action=String(body?.action||'');
-  if(!['list','open','check','upload','update','delete','mine','progress','resetProgress','folderSave','folderDelete','preview','use','keepGame','report','answers','approvalState','approvalSubmit','approvals','approvalDecide'].includes(action))throw fail('Unknown request.',400);
+  if(!['list','open','check','upload','update','delete','mine','progress','resetProgress','folderSave','folderDelete','preview','use','keepGame','report','answers','approvalState','approvalSubmit','approvals','approvalDecide','distribution','assign'].includes(action))throw fail('Unknown request.',400);
   const student=isStudent(identity);
   // "check" (must the open viewer close?) and "use" (time on screen) come from every open activity; they are not logged (too many).
   if(log&&action!=='check'&&action!=='use')log({action,uid:identity&&identity.uid});
@@ -316,7 +330,21 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
       const name=await get(`${base}classes/${id}/name`);
       classes.push({id,name:cleanText(name,60)||id});
     }
-    return{activities:rows,classes,folders,maxBytes:MAX_BYTES};
+    // The owner also gets the names of the other classes his activities are in, so nothing he shared is shown as a bare id or lost.
+    const owner=isOwner(identity,ownerEmail),known=new Set(classes.map(c=>c.id)),others=[];
+    if(owner)for(const id of new Set(rows.flatMap(a=>a.classIds)))if(!known.has(id)&&validId(id))others.push({id,name:cleanText(await get(`${base}classes/${id}/name`),60)||id});
+    return{activities:rows,classes,folders,maxBytes:MAX_BYTES,...(owner?{owner:true,otherClasses:others,maxClasses:MAX_CLASSES}:{})};
+  }
+
+  // The owner's list of classes to choose from: every active class, by school. Test classes are marked, so the page can keep them apart.
+  if(action==='distribution'){
+    if(!isOwner(identity,ownerEmail))throw fail('Only the site owner can do that.');
+    const [ids,schools]=await Promise.all([store.keys(base+'classes'),get(base+'schools')]);
+    const cards=(await Promise.all(ids.filter(validId).slice(0,500).map(id=>classCard(get,id)))).filter(Boolean);
+    const schoolName=id=>cleanText(schools&&schools[id]&&schools[id].name,80);
+    for(const c of cards)if(!schoolName(c.schoolId))c.schoolId='';
+    return{classes:cards.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'})),
+      schools:[...new Set(cards.map(c=>c.schoolId))].filter(Boolean).map(id=>({id,name:schoolName(id)})).sort((a,b)=>a.name.localeCompare(b.name)),maxClasses:MAX_CLASSES};
   }
 
   // Folders belong to the teacher who made them (an admin working here gets their own).
@@ -354,6 +382,8 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
     const classIds=[...new Set(Array.isArray(body?.classIds)?body.classIds:[])];
     if(!classIds.length||classIds.length>MAX_CLASSES)throw fail('Choose at least one of your classes.',400);
     for(const c of classIds)await authorize({get,identity,classId:c,ownerEmail,stagingPassword});
+    // The owner is not tied to a list of classes, so a class he names must really exist and be in use.
+    if(isOwner(identity,ownerEmail)&&!body?.id)for(const c of classIds)if(!await classCard(get,c))throw fail('One of those classes does not exist or is not in use.',404);
     const size=checkHtml(body?.html);
     const name=cleanText(body?.name,60);
     if(!name)throw fail('Give the activity a title.',400);
@@ -429,6 +459,29 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
     if(!validId(studentId))throw fail('Choose a valid student.',400);
     await store.update({[`${node}/${studentId}`]:null,...await notDone(get,classId,id,studentId)});
     return{reset:true,scope:'student',studentId};
+  }
+  // assign (owner only): add or take away exactly these classes. Every class that is not named stays as it is, and so do Shown / Hidden,
+  // the file and every boy's saved progress (also in a class it is taken away from, for when it is given back).
+  if(action==='assign'){
+    if(!isOwner(identity,ownerEmail))throw fail('Only the site owner can do that.');
+    const list=v=>[...new Set(Array.isArray(v)?v:[])];
+    const has={...(record.profile.classIds||{})},add=list(body.add).filter(c=>has[c]!==true),remove=list(body.remove).filter(c=>typeof c==='string'&&has[c]===true);
+    for(const c of add){
+      if(!await classCard(get,c))throw fail('One of those classes does not exist or is not in use.',404);
+      await authorize({get,identity,classId:c,ownerEmail,stagingPassword});
+      if((await idsForClass(get,c)).length>=MAX_PER_CLASS)throw fail('That class already has '+MAX_PER_CLASS+' activities.',409);
+    }
+    if(list(body.add).some(c=>remove.includes(c)))throw fail('A class cannot be added and taken away at once.',400);
+    const total=Object.keys(has).length+add.length-remove.length;
+    if(total<1)throw fail('Choose at least one class.',400);
+    if(total>MAX_CLASSES)throw fail('One activity can be in '+MAX_CLASSES+' classes at most.',400);
+    if(!add.length&&!remove.length)return{added:0,removed:0,classIds:Object.keys(has)};
+    // One path for each class, so nothing else about the activity is written.
+    const updates={[`${ROOT}profile/${id}/updatedAt`]:now()};
+    for(const c of add){updates[`${ROOT}byClass/${c}/${id}`]=true;updates[`${ROOT}profile/${id}/classIds/${c}`]=true;has[c]=true;if(!await get(`${USE}${c}/${id}/given`))updates[`${USE}${c}/${id}/given`]=now()}
+    for(const c of remove){updates[`${ROOT}byClass/${c}/${id}`]=null;updates[`${ROOT}profile/${id}/classIds/${c}`]=null;delete has[c]}
+    await store.update(updates);
+    return{added:add.length,removed:remove.length,classIds:Object.keys(has)};
   }
   // update: any of name, hidden, classIds
   const updates={},profile={...record.profile},state={...record.state};

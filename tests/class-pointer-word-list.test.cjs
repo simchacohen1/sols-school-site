@@ -1,5 +1,5 @@
 'use strict';
-// Hebrew tiles: the reviewed words of Bereishis 23 and 24:1-3. The fixture has every word of those pesukim, in order, with exactly what
+// Hebrew tiles: the reviewed words of Bereishis 6:19, 23 and 24. The fixture has every word of those pesukim, in order, with exactly what
 // a teacher gets: word | English | shoresh or base word. "(name)" and so on = why the word is left out.
 const test=require('node:test');
 const assert=require('node:assert/strict');
@@ -24,16 +24,17 @@ const got=(kind,p,place)=>P.passageRows(kind,[passage(p,place)],find,T.sourceWor
 const pointed=text=>/[\u05b0-\u05bb]/.test(text);
 const entries=LIST.flatMap(part=>part.words.trim().split('\n').flatMap(line=>{const [word,pesukim,english,root]=line.trim().split('|');return pesukim.split(',').map(n=>({perek:part.perek,pasuk:+n,word,english,root}))}));
 
-test('all 275 words of perek 23 and 41 words of 24:1-3 give exactly the reviewed English and shoresh or base word',()=>{
+test('all 14 words of 6:19, 275 of perek 23 and 919 of perek 24 give exactly the reviewed English and shoresh or base word',()=>{
   const count=n=>PESUKIM.filter(p=>p.perek===n).reduce((sum,p)=>sum+p.words.length,0);
-  assert.equal(count(23),275);assert.equal(count(24),41);
+  assert.equal(count(6),14);assert.equal(count(23),275);assert.equal(count(24),919);assert.equal(PESUKIM.filter(p=>p.perek===24).length,67);
   for(const p of PESUKIM)for(const kind of ['meaning','shoresh'])
     assert.deepEqual(got(kind,p).map(r=>r.word+' '+(r.label||'('+r.why+')')),p.words.map(w=>w.word+' '+w[kind]),p.perek+':'+p.pasuk+' '+kind);
 });
 
 test('every word has its English; only אֶת is left out, and no word is "not in our list"',()=>{
   for(const p of PESUKIM){
-    for(const r of got('meaning',p))assert.equal(!r.label,/^ו?את$/.test(r.word.replace(/[^א-ת]/g,'')),r.word);
+    // (24:33 has one word that is written and not read. It has no English either.)
+    for(const r of got('meaning',p))assert.equal(!r.label,['אֵת','אֶת','וְאֵת','וְאֶת'].some(w=>P.norm(w)===P.norm(r.word))||r.word==='(ויישם)',r.word);
     for(const r of got('shoresh',p))assert.notEqual(r.why,'unknown',p.perek+':'+p.pasuk+' '+r.word);
   }
 });
@@ -74,7 +75,7 @@ test('a noun’s base word has nekudos and a shoresh is plain letters; the undec
     if(e.root[0]==='@')assert.match(e.root,/^@(name|number|small|ask)$/);
     else if(!pointed(e.root))assert.match(e.root,/^[א-ת]{3}$/,e.word);
   }
-  assert.deepEqual([...new Set(entries.filter(e=>e.root==='@ask').map(e=>e.word))].sort(),['גֵּר','וַיִּשְׁתַּחוּ','יִכְלֶה'].sort());
+  assert.deepEqual([...new Set(entries.filter(e=>e.root==='@ask').map(e=>e.word))].sort(),['גֵּר','וַיִּשְׁתַּחוּ','יִכְלֶה','לִקְרָאתָהּ','לִקְרָאתֵנוּ','וָאֶשְׁתַּחֲוֶה','וּמִגְדָּנֹת'].sort());
 });
 
 test('every line of the list is really used in its pasuk, once, and fits a box',()=>{
@@ -89,7 +90,7 @@ test('every line of the list is really used in its pasuk, once, and fits a box',
 
 test('nowhere else changes: the same words in another pasuk, perek or sefer, or pasted, are read by the bank alone',()=>{
   const bank=(kind,word)=>plain[kind](word);
-  for(const p of PESUKIM)for(const place of [null,{book:'Shemos',perek:p.perek,pasuk:p.pasuk},{book:'Bereishis',perek:p.perek+20,pasuk:p.pasuk},{book:'Bereishis',perek:p.perek,pasuk:p.pasuk+60}])for(const kind of ['meaning','shoresh'])
+  for(const p of PESUKIM)for(const place of [null,{book:'Shemos',perek:p.perek,pasuk:p.pasuk},{book:'Bereishis',perek:p.perek+20,pasuk:p.pasuk},{book:'Bereishis',perek:p.perek,pasuk:p.pasuk+100}])for(const kind of ['meaning','shoresh'])
     for(const r of got(kind,p,place))if(!['the years of','its border'].includes(r.label))assert.equal(r.label,bank(kind,r.word),r.word);
   for(const item of vocab)for(const kind of ['meaning','shoresh'])assert.equal(find[kind](item.front),plain[kind](item.front));
 });
@@ -105,4 +106,36 @@ test('only the teacher’s page loads the list, with the other word lists',()=>{
   const s=read('class-pointer-prototype/student-boards.js');
   assert.match(s,/add\('class-pointer-prototype\/board-word-list\.js\?v=/);assert.match(s,/Posuk\.lookup\(window\.ShorashimBank,window\.FTT_CHUMASH_VOCAB,window\.ClassPointerWordList\)/);
   assert.doesNotMatch(read('class-pointer-prototype/classroom.html'),/board-word-list/);
+});
+
+test('the owner’s pasuk, 6:19: every word is ready, not five of fourteen',()=>{
+  const p=PESUKIM.find(x=>x.perek===6),m=got('meaning',p),was=P.passageRows('meaning',[passage(p)],plain,T.sourceWords);
+  assert.equal(was.filter(r=>r.label).length,5);assert.equal(m.filter(r=>r.label).length,14);
+  for(const [word,english] of [['וּמִכׇּל','and from all'],['הָחַי','the living'],['מִכׇּל','from all'],['שְׁנַיִם','two'],['תָּבִיא','you will bring'],['לְהַחֲיֹת','to keep alive']])
+    assert.equal(m.find(r=>P.norm(r.word)===P.norm(word)).label,english);
+});
+
+test('perek 24: a word that means something else here does not keep its usual meaning',()=>{
+  const label=(pasuk,word,kind='meaning')=>got(kind,PESUKIM.find(x=>x.perek===24&&x.pasuk===pasuk)).find(r=>r.word.replace(/[^א-ת]/g,'')===word).label;
+  assert.equal(label(29,'לבן'),'Lavan');assert.equal(label(50,'לבן'),'Lavan');
+  assert.equal(label(29,'העין'),'the spring');assert.equal(label(63,'עיניו'),'his eyes');
+  assert.equal(label(8,'תשב'),'you will bring back');assert.equal(label(8,'תשב','shoresh'),'שוב');
+  assert.equal(label(55,'תשב'),'she will stay');assert.equal(label(55,'תשב','shoresh'),'ישב');
+  assert.equal(label(38,'תלך'),'you will go');assert.equal(label(39,'תלך'),'she will go');
+  assert.equal(label(14,'כי'),'that');assert.equal(label(41,'כי'),'when');
+});
+
+test('the counting script reads the same words as the window',()=>{
+  const C=require('../scripts/hebrew-tiles-coverage.cjs'),six=C.pasuk('Bereishis',6,19);
+  assert.deepEqual(C.count(six),{words:14,english:14,shoresh:14});
+  assert.equal(C.count(C.perekWords('Bereishis',24)).shoresh,919);
+});
+
+test('every pasuk of perek 24 now makes boards that fit, with each word on one of them',()=>{
+  for(const p of PESUKIM.filter(x=>x.perek===24))for(const kind of ['meaning','shoresh']){
+    const rows=got(kind,p),{boards,skipped}=P.boardsFrom(kind,[passage(p)],rows,{limits:T.LIMITS,fits:T.fitsBoard});
+    assert.deepEqual(skipped,[],p.pasuk+' '+kind);
+    assert.equal(boards.reduce((n,b)=>n+b.activity.tiles.length,0),rows.filter(r=>r.label).length,p.pasuk+' '+kind);
+    for(const b of boards)assert.ok(T.cleanActivity(b.activity)&&T.fitsBoard(b.activity),p.pasuk+' '+kind);
+  }
 });

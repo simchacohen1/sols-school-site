@@ -1779,7 +1779,7 @@
       const script=document.createElement('script');script.src=new URL('../'+file,here||location.href).href;
       script.onload=resolve;script.onerror=()=>reject(Error('Could not load '+file));document.head.append(script);
     });
-    posukParts=Promise.all([add('chazara-cycle/cycle-core.js?v=1'),add('chazara-cycle/pesukim-text.js?v=20261230-trop1'),add('shorashim/shoresh-bank.js?v=1'),add('shorashim/chumash-vocab.js?v=1'),add('class-pointer-prototype/board-word-list.js?v=20261229-words2')])
+    posukParts=Promise.all([add('chazara-cycle/cycle-core.js?v=1'),add('chazara-cycle/pesukim-text.js?v=20261230-trop1'),add('shorashim/shoresh-bank.js?v=1'),add('shorashim/chumash-vocab.js?v=1'),add('class-pointer-prototype/board-word-list.js?v=20261230-words3')])
       .then(()=>({cycle:window.ChazaraCycle,text:window.ChazaraPesukimText,find:Posuk.lookup(window.ShorashimBank,window.FTT_CHUMASH_VOCAB,window.ClassPointerWordList)}));
     posukParts.catch(()=>{posukParts=null});
     return posukParts;

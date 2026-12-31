@@ -32,7 +32,7 @@ test.afterAll(async () => { for (const c of contexts) await c.close().catch(() =
 const REVIEWED: Record<string, { word: string; meaning: string; shoresh: string }[]> = {};
 { let place = ''; for (const line of fs.readFileSync(path.resolve('tests/fixtures/hebrew-tiles-words-bereishis-23-24.txt'), 'utf8').trim().split(/\r?\n/)) { if (/^\d+:\d+$/.test(line)) { place = line; REVIEWED[place] = []; continue; } const [word, meaning, shoresh] = line.split(' | '); REVIEWED[place].push({ word, meaning, shoresh }); } }
 // Used only when the pesukim site refuses the test machine.
-const textOf = (perek: number, n: number) => (REVIEWED[perek + ':' + n] || REVIEWED[perek + ':1']).map(w => w.word).join(' ').replace(/־ /g, '־') + '׃';
+const textOf = (perek: number, n: number) => (REVIEWED[perek + ':' + n] || REVIEWED[Object.keys(REVIEWED).find(at => at.startsWith(perek + ':'))!]).map(w => w.word).join(' ').replace(/־ /g, '־') + '׃';
 const known = (perek: number, pesukim: number[], kind: 'meaning' | 'shoresh') => pesukim.flatMap(n => REVIEWED[perek + ':' + n]).map(w => w[kind]).filter(x => !x.startsWith('('));
 
 type Tile = { id: string; x: number; y: number; box: string };
@@ -48,7 +48,7 @@ async function drag(p: Page, where: string, from: { x: number; y: number }, to: 
   await p.mouse.move(r.x + to.x * r.width, r.y + to.y * r.height, { steps: 4 }); await p.mouse.up();
 }
 
-test('every word of Bereishis 23 and 24:1-3 has its English, nouns have their base word, and two boys solve their own boards', async ({ browser: plain }) => {
+test('every word of Bereishis 6:19, 23 and 24 has its English, nouns have their base word, and two boys solve their own boards', async ({ browser: plain }) => {
   const browser = await branchBuild(plain, SITE);
   const mk = async (w = 1366, h = 768, hasTouch = false, ask = true) => { const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch }); contexts.push(ctx);
     const p = await ctx.newPage(); if (ask) p.on('dialog', d => d.accept().catch(() => undefined)); return p; };
@@ -56,7 +56,7 @@ test('every word of Bereishis 23 and 24:1-3 has its English, nouns have their ba
   await t.route(/www\.sefaria\.org\/api\/texts\//, async route => {
     try { const r = await route.fetch({ timeout: 15000 }); const body = await r.json(); if (Array.isArray(body.he) && body.he.length) { await route.fulfill({ response: r, json: body }); return; } } catch (_) { /* refused */ }
     source = 'the test file'; const perek = Number(/\.(\d+)/.exec(new URL(route.request().url()).pathname)![1]);
-    await route.fulfill({ json: { he: Array.from({ length: 20 }, (_, i) => textOf(perek, i + 1)) }, headers: { 'access-control-allow-origin': '*' } });
+    await route.fulfill({ json: { he: Array.from({ length: 67 }, (_, i) => textOf(perek, i + 1)) }, headers: { 'access-control-allow-origin': '*' } });
   });
   await t.goto(SITE + '/?adminPage=1', { waitUntil: 'domcontentloaded' });
   await t.waitForFunction(() => !!(window as any).firebase?.auth, null, { timeout: 30000 });
@@ -91,15 +91,23 @@ test('every word of Bereishis 23 and 24:1-3 has its English, nouns have their ba
   for (const [word, reason] of [['עפרון', 'a name'], ['אשר', 'small word']]) expect(why.find(x => x.word.replace(/[^א-ת]/g, '') === word)!.why).toBe(reason);
   await expect(editor).not.toContainText(/not in our list yet/); expect(await W.clean()).toEqual([]); await shot(t, 'teacher-23-17-check-words'); await W.back();
 
-  // ---- The whole of perek 23 and 24:1-3, read by the page itself from the pesukim it loaded ----
+  // ---- 6:19, where only five of fourteen words were ready ----
+  await W.perek(6); await W.tap(19); await W.activity('meaning'); await expect(W.count).toHaveText(/^14 of 14 words/);
+  expect((await allBoxes()).sort()).toEqual(known(6, [19], 'meaning').sort()); await sizes('6:19 meaning'); await shot(t, 'teacher-6-19-match-the-meaning');
+  await W.activity('shoresh'); expect((await allBoxes()).sort()).toEqual(known(6, [19], 'shoresh').sort()); await shot(t, 'teacher-6-19-find-the-shoresh');
+
+  // ---- 6:19, the whole of perek 23 and of perek 24, read by the page itself from the pesukim it loaded ----
   await W.perek(24);
-  for (const [perek, last] of [[23, 20], [24, 3]]) {
+  for (const [perek, last] of [[6, 19], [23, 20], [24, 67]]) {
     const got = await t.evaluate(async ({ perek, last }) => {
       const w = window as any, find = w.ClassPointerPosuk.lookup(w.ShorashimBank, w.FTT_CHUMASH_VOCAB, w.ClassPointerWordList), text = await w.ChazaraPesukimText.loadPerek('Bereishis', perek);
       return text.slice(0, last).map((x: string, i: number) => ['meaning', 'shoresh'].map(kind => w.ClassPointerPosuk.passageRows(kind, [{ text: x, place: { book: 'Bereishis', perek, pasuk: i + 1 } }], find, w.ClassPointerTiles.sourceWords).map((r: any) => r.word + ' ' + (r.label || '(' + r.why + ')'))));
     }, { perek, last });
-    for (let i = 0; i < last; i++) for (const [k, kind] of (['meaning', 'shoresh'] as const).entries()) expect(got[i][k], perek + ':' + (i + 1) + ' ' + kind).toEqual(REVIEWED[perek + ':' + (i + 1)].map(x => x.word + ' ' + x[kind]));
+    for (let i = perek === 6 ? 18 : 0; i < last; i++) for (const [k, kind] of (['meaning', 'shoresh'] as const).entries()) expect(got[i][k], perek + ':' + (i + 1) + ' ' + kind).toEqual(REVIEWED[perek + ':' + (i + 1)].map(x => x.word + ' ' + x[kind]));
   }
+
+  // ---- A long pasuk of the new ones: every word is on one of its boards ----
+  await W.tap(30); await W.activity('meaning'); expect((await allBoxes()).sort()).toEqual(known(24, [30], 'meaning').sort()); await sizes('24:30 meaning'); await shot(t, 'teacher-24-30-match-the-meaning');
 
   // ---- 24:1-3 for Thursday: a word is changed, another removed, and the teacher tries it alone ----
   await W.tap(1, 2, 3); await W.activity('meaning'); await expect(W.count).toHaveText(/^40 of 41 words/);

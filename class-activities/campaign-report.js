@@ -1,5 +1,6 @@
 /* The mivtza for all its approved classes (class-activities/campaign-report.html): upload the approved file once, then one report that only reads.
- * The server gives this only to the one account allowed to. The classes and the file are fixed on the server. Text is shown as text only.
+ * The server gives this only to the account that holds the mivtza, and the report alone (viewOnly) to the one coordinator that account chose.
+ * mivtza-report.html is the same report for that coordinator, with its own sign-in (data-direct). The classes and the file are fixed on the server. Text is shown as text only.
  * A class that could not be read says so. It is never shown as 0, and the file cannot be downloaded without it. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -23,7 +24,7 @@
 
   function start() {
     var api = window.ClassActivitiesApi, el = api.el, $ = function (id) { return document.getElementById(id); }, PAGE = 50;
-    var data = null, open = null, tab = 'approved', boy = '', limit = PAGE, asked = 0;
+    var data = null, open = null, tab = 'approved', boy = '', limit = PAGE, asked = 0, direct = document.body.hasAttribute('data-direct');
 
     function button(text, fn, cls) { var b = el('button', { type: 'button', 'class': cls || 'b' }, text); b.addEventListener('click', fn); return b; }
     function day(t) { var p = String(t).split('-'); return p.length === 3 ? new Date(+p[0], p[1] - 1, +p[2]).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) : ''; }
@@ -72,7 +73,7 @@
     function overview() {
       if (data.created === false) { create(); return; }
       open = null; $('name').textContent = data.activity.name + ': all classes'; totals();
-      tools([button('Refresh', function () { load(true); }), button('Download for a spreadsheet', download)]); when();
+      tools([button('Refresh', function () { load(true); }), button('Download for a spreadsheet', download)].concat(data.viewOnly ? [] : [button('Who can see this', function () { access(); })])); when();
       var box = $('box'); box.textContent = ''; box.scrollTop = 0;
       byGrade(data.classes).forEach(function (g) {
         var row = el('div', { 'class': 'grade', role: 'group', 'aria-label': g.grade || 'Other classes' }), tiles = el('div', { 'class': 'tiles' });
@@ -95,6 +96,23 @@
       });
     }
 
+    // Who else may read this report: one coordinator. Only the account that holds the mivtza gets this button, and the server checks it again.
+    function access(note, bad) {
+      var who = data.reader, box = $('box'), pane = el('div', { 'class': 'access' }), row = el('div', { 'class': 'row' }), link = new URL('mivtza-report.html', location.href).href;
+      function save(body, done) { ++asked; say('Saving…'); api.call(Object.assign({ action: 'campaignReader' }, body)).then(function (d) { data.reader = d.reader; access(done); }, function (e) { say(e.message || 'That was not saved.', true); }); }
+      $('name').textContent = data.activity.name + ': who can see this'; $('totals').textContent = ''; tools([button('← All classes', overview)]); say(note || '', bad);
+      box.textContent = ''; box.scrollTop = 0;
+      if (who) {
+        pane.appendChild(el('p', {}, who.email + ' can see this report.')); row.appendChild(button('Remove', function () { save({ remove: true }, 'Removed. They cannot open it any more.'); }));
+      } else {
+        var email = el('input', { type: 'email', maxlength: '200', autocomplete: 'off', 'aria-label': 'Coordinator’s email', placeholder: 'Coordinator’s Google email' });
+        pane.appendChild(el('p', {}, 'Let one coordinator see this report. First they open the link below and sign in once.'));
+        row.appendChild(email); row.appendChild(button('Let them see it', function () { if (!email.value.trim()) { say('Type their email first.', true); return; } save({ email: email.value.trim() }, 'Saved. They can open the link now.'); }, 'b go'));
+      }
+      pane.appendChild(row); pane.appendChild(el('p', {}, 'Their link: ' + link));
+      pane.appendChild(el('p', {}, 'They see every class, the boys’ names and what they did, and can download it. They cannot approve or change anything.')); box.appendChild(pane);
+    }
+
     function ask(detail) { return api.call({ action: 'campaignReport', detail: detail }).then(function (d) { if (!d || (d.created !== false && !d.totals) || !Array.isArray(d.classes)) throw new Error('The report could not be read.'); return d; }); }
     function openClass(c) {
       var mine = ++asked; say('Loading ' + c.name + '…');
@@ -103,7 +121,7 @@
         var now = d.classes.filter(function (x) { return x.id === c.id; })[0];
         if (!now || !now.counts) { data = d; overview(); say(c.name + ' could not be read.', true); return; }
         data = d; open = now; tab = now.counts.approved || !now.counts.pending ? 'approved' : 'pending'; boy = ''; limit = PAGE; classView();
-      }).catch(function (e) { if (mine === asked) say(e.message || 'That did not load.', true); });
+      }).catch(function (e) { if (mine !== asked) return; if (e.status === 401 || e.status === 403 || e.status === 404) load(); else say(e.message || 'That did not load.', true); });
     }
     function classView() {
       $('name').textContent = data.activity.name + ': ' + open.name; totals(); $('totals').textContent = ''; // those are the whole school's; this class's own numbers are on the tabs
@@ -141,18 +159,43 @@
         var url = URL.createObjectURL(new Blob([csv(d.entries)], { type: 'text/csv;charset=utf-8' })), a = el('a', { href: url, download: 'all-classes-report.csv' });
         document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
         say('Downloaded ' + d.entries.length + (d.entries.length === 1 ? ' act. ' : ' acts. ') + 'It has boys’ names, so keep it private.');
-      }).catch(function (e) { if (mine === asked) say(e.message || 'That did not load.', true); });
+      }).catch(function (e) { if (mine !== asked) return; if (e.status === 401 || e.status === 403 || e.status === 404) load(); else say(e.message || 'That did not load.', true); });
+    }
+    // The coordinator's own page: a plain Google sign-in for this tab only. What it opens is up to the server.
+    function signIn(text, label) {
+      show(text); $('msg').appendChild(el('br'));
+      $('msg').appendChild(button(label, function () {
+        var g = new firebase.auth.GoogleAuthProvider(); g.setCustomParameters({ prompt: 'select_account' });
+        firebase.auth().signInWithPopup(g).then(function () { load(); }, function (e) {
+          signIn(e && e.code === 'auth/popup-blocked' ? 'Allow pop-ups for this site, then try again.' : 'The sign-in did not finish. Please try again.', 'Sign in with Google');
+        });
+      }, 'b go'));
+    }
+    function begin() {
+      if (!direct) { load(); return; }
+      var auth = firebase.auth(), first = auth.onAuthStateChanged(function (u) {
+        setTimeout(function () { first(); });
+        if (u) load(); else signIn('Sign in to see the mivtza report.', 'Sign in with Google');
+      });
+      auth.setPersistence(firebase.auth.Auth.Persistence.SESSION).catch(function () {});
+      auth.onAuthStateChanged(function (u) { $('signOut').hidden = !u; });
+      $('signOut').addEventListener('click', function () { ++asked; data = null; $('app').hidden = true; $('box').textContent = ''; auth.signOut().then(function () { location.reload(); }); });
     }
     function load(quiet) {
       var mine = ++asked;
       if (quiet) say('Loading…'); else show('Loading…');
       ask('').then(function (d) { if (mine !== asked) return; data = d; $('msg').hidden = true; $('app').hidden = false; overview(); })
-        .catch(function (e) { if (mine !== asked) return; if (quiet) say('Could not refresh. These are the last numbers.', true); else show(e.message || 'The report could not be loaded.', function () { load(); });
+        .catch(function (e) {
+          if (mine !== asked) return;
+          // No longer allowed (or not this account): what was on the screen goes away too.
+          if (e.status === 401 || e.status === 403 || e.status === 404) { quiet = false; data = null; $('box').textContent = ''; $('totals').textContent = ''; }
+          if (direct && !data && e.status) { signIn(e.status === 404 || e.status === 403 ? 'This account cannot see this report. If you were just added, try again in a minute.' : e.message, e.status === 401 ? 'Sign in with Google' : 'Use another account'); $('msg').appendChild(document.createTextNode(' ')); $('msg').appendChild(button('Try again', function () { load(); })); return; }
+          if (quiet) say('Could not refresh. These are the last numbers.', true); else show(e.message || 'The report could not be loaded.', function () { load(); });
           // A slow sign-in: go on by itself as soon as it is there.
           if (e.reason === 'signed_out' && window.firebase && firebase.auth) { var off = firebase.auth().onAuthStateChanged(function (u) { if (!u) return; setTimeout(function () { off(); }); if (mine === asked) load(); }); }
         });
     }
-    load();
+    begin();
   }
   return { start: start, csv: csv, byGrade: byGrade };
 });

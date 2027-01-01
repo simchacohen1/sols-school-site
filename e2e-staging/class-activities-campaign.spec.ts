@@ -19,7 +19,7 @@ const credentials = loadCredentials(), token = process.env.ACCESS_TOKEN || '', F
 // The 770 Acts file has buttons and totals; the sample has a text box and one line of counts.
 const ACTS = html.includes('id="mivtza-acts"'), DID = ACTS ? 'Helped a neighbor' : 'I set the table';
 const contexts: BrowserContext[] = [], run = 'g' + Date.now().toString(36);
-let s: any, x: any, seeded = false, n = 0, camp: Page, rebbi: Page, boy: Page;
+let s: any, x: any, seeded = false, n = 0, camp: Page, rebbi: Page, boy: Page, coord: Page;
 const shot = async (page: Page, name: string) => { n += 1; await page.waitForTimeout(300); await page.screenshot({ path: path.join(SHOTS, String(n).padStart(2, '0') + '-' + name + '.png') }); };
 const newPage = async (browser: Browser) => { const c = await browser.newContext({ viewport: { width: 1366, height: 768 } }); contexts.push(c); const p = await c.newPage(); p.on('dialog', d => d.accept().catch(() => undefined)); return p; };
 // The site's Report a bug button keeps its own strip under the box. It moves a moment after the window changes size.
@@ -48,9 +48,9 @@ test.beforeAll(async ({ browser: plain }) => {
   s = await lib.connect({ credentials, token }); await s.ready();
   x = { ...s, html, ids: lib.idsOf(run) }; seeded = true; // from here on the cleanup runs
   x = { ...x, ...await lib.seed({ ...s, run, html }) }; await s.boys(x.ids);
-  const browser = await branchBuild(plain, SITE); [camp, rebbi, boy] = [await newPage(browser), await newPage(browser), await newPage(browser)];
+  const browser = await branchBuild(plain, SITE); [camp, rebbi, boy, coord] = [await newPage(browser), await newPage(browser), await newPage(browser), await newPage(browser)];
   const adult = (p: string) => credentials!.adultAccounts.find(a => a.email.startsWith(p + '@'))!, a2 = credentials!.studentAccounts.find(a => a.name === 'Test Student A2')!;
-  await signInAdult(camp, adult('teacher.beis'), SITE); await signInAdult(rebbi, adult('teacher.alef'), SITE);
+  await signInAdult(camp, adult('teacher.beis'), SITE); await signInAdult(rebbi, adult('teacher.alef'), SITE); await signInAdult(coord, adult('principal'), SITE);
   await boy.goto(SITE + '/', { waitUntil: 'domcontentloaded' }); await boy.locator('#studentNameInput').fill(a2.name, { timeout: 30000 }); await boy.locator('#classPinInput').fill(a2.passcode); await boy.locator('#studentSignInBtn').click();
   await boy.getByRole('button', { name: lib.NAMES[lib.SECOND], exact: true }).click({ timeout: 45000 }); await expect(boy.locator('#studentBar')).toBeVisible({ timeout: 45000 });
 });
@@ -62,7 +62,7 @@ test.afterAll(async () => {
 
 test('1. everything that must be refused before the upload is refused, and browsers cannot reach the records', async () => {
   await lib.before(x);
-  for (const who of ['camp', 'rebbi', 'a1']) for (const p of ['campaign', 'campaignActivity', 'campaignHistory']) expect([401, 403]).toContain(await s.direct(who, 'teacherAddons/' + p));
+  for (const who of ['camp', 'rebbi', 'a1']) for (const p of ['campaign', 'campaignActivity', 'campaignHistory', 'campaignReader']) expect([401, 403]).toContain(await s.direct(who, 'teacherAddons/' + p));
   await goto(rebbi, 'campaign-report.html'); await expect(rebbi.locator('#msg')).toContainText('not available', { timeout: 45000 });
 });
 test('2. one press uploads the approved file to all 23 sections', async () => {
@@ -87,4 +87,18 @@ test('5. locking the class closes the open activity, and opening it brings it ba
   await counts(2); const lock = (open: boolean) => s.db.patch(lib.openWrites(x.ids[lib.SECOND], open, Date.now(), false));
   await lock(false); await expect(boy.locator('iframe')).toHaveCount(0, { timeout: 90000 }); await shot(boy, 'class-locked');
   await lock(true); await boy.waitForTimeout(3000); await counts(2);
+});
+// Issue #1705. The fictional principal is the coordinator: no report before, all of it while added, none after. Google's own window is not used on staging.
+test('6. one coordinator reads the report and the file, can change nothing, and is out when removed', async () => {
+  await lib.coordinator(x);
+  await goto(coord, 'mivtza-report.html'); await expect(coord.locator('#msg')).toContainText('cannot see this report', { timeout: 60000 }); await fits(coord); await shot(coord, 'coordinator-not-added');
+  await goto(camp, 'campaign-report.html'); await camp.getByRole('button', { name: 'Who can see this' }).click({ timeout: 60000 }); await camp.getByLabel('Coordinator’s email').fill(s.mails.principal); await fits(camp); await camp.getByRole('button', { name: 'Let them see it' }).click();
+  await expect(camp.locator('#box')).toContainText('can see this report.', { timeout: 60000 }); await bugFree(camp); await shot(camp, 'owner-added-coordinator');
+  await coord.reload(); await expect(coord.locator('.tile')).toHaveCount(23, { timeout: 60000 }); await expect(coord.locator('#totals')).toContainText('4approved acts'); await fits(coord); await shot(coord, 'coordinator-report');
+  await expect(coord.getByRole('button', { name: /Who can see|Upload|Approve$/ })).toHaveCount(0);
+  const [file] = await Promise.all([coord.waitForEvent('download'), coord.getByRole('button', { name: 'Download for a spreadsheet' }).click()]); expect(fs.readFileSync(await file.path(), 'utf8')).toContain('Test Student A2');
+  await coord.locator(`[data-class=${x.ids[lib.SECOND]}]`).click(); await expect(coord.locator('.item', { hasText: DID }).first()).toBeVisible({ timeout: 60000 }); await fits(coord); await shot(coord, 'coordinator-one-class');
+  await camp.getByRole('button', { name: 'Remove' }).click(); await expect(camp.locator('#status')).toContainText('Removed', { timeout: 60000 });
+  await coord.reload(); await expect(coord.locator('#msg')).toContainText('cannot see this report', { timeout: 60000 }); await expect(coord.locator('.tile')).toHaveCount(0);
+  await goto(camp, 'campaign-report.html'); await expect(camp.locator('.tile')).toHaveCount(23, { timeout: 60000 });
 });

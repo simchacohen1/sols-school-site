@@ -186,10 +186,10 @@ function gameOf(board){
   return{key:'g'+Math.round(start),game:{at:start,scores}};
 }
 
-async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,host,now=Date.now,random=n=>crypto.randomBytes(n),log,cache}){
+async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,host,now=Date.now,random=n=>crypto.randomBytes(n),log,cache,findAccount}){
   const get=store.get;
   const action=String(body?.action||'');
-  if(!['list','open','check','upload','update','delete','mine','progress','resetProgress','folderSave','folderDelete','preview','use','keepGame','report','answers','approvalState','approvalSubmit','approvalUndo','approvals','approvalDecide','distribution','assign','campaignCreate','campaignReport'].includes(action))throw fail('Unknown request.',400);
+  if(!['list','open','check','upload','update','delete','mine','progress','resetProgress','folderSave','folderDelete','preview','use','keepGame','report','answers','approvalState','approvalSubmit','approvalUndo','approvals','approvalDecide','distribution','assign','campaignCreate','campaignReport','campaignReader'].includes(action))throw fail('Unknown request.',400);
   const student=isStudent(identity);
   // "check" (must the open viewer close?) and "use" (time on screen) come from every open activity; they are not logged (too many).
   if(log&&action!=='check'&&action!=='use')log({action,uid:identity&&identity.uid});
@@ -327,16 +327,35 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
   if(student)throw fail('Only a teacher can do that.');
   if(!identity||!identity.uid)throw fail('Teacher sign-in required.');
   // The campaign grant (class-activities-campaign.cjs): one account, one file, one list of classes. null for everybody else.
-  const grant=['mine','distribution','assign','campaignCreate','campaignReport'].includes(action)?await campaign.grantFor({get,identity,stagingPassword}):null;
+  const grant=['mine','distribution','assign','campaignCreate','campaignReport','campaignReader'].includes(action)?await campaign.grantFor({get,identity,stagingPassword}):null;
   if(action==='mine'&&!grant)await requireTeacher({get,identity,ownerEmail,stagingPassword});
 
   if(action==='campaignReport'){
-    if(!grant)throw fail('That report is not available.',404);
-    const detail=body?.detail===undefined?'':body.detail,r=grant.made?await loadRecord({get,id:grant.made.id}):null;
+    const detail=body?.detail===undefined?'':body.detail;
+    if(!grant){
+      // The coordinator (issue #1705): the same report, only to read. Never the upload, and nothing else here knows about this permission.
+      const reader=await campaign.readerFor({get,identity,stagingPassword}),r=reader?await loadRecord({get,id:reader.id}):null;
+      if(!r||r.owner!==reader.owner||r.state.campaign!==true)throw fail('That report is not available.',404);
+      if(detail!==''&&detail!=='all'&&!validId(detail))throw fail('Choose a valid class.',400);
+      return{...await campaign.report({store,record:r,detail,cleanText,only:reader}),viewOnly:true,at:now()};
+    }
+    const r=grant.made?await loadRecord({get,id:grant.made.id}):null;
     if(!r){const now_=await campaign.approvedClasses({get,grant,classCard});return{created:false,classes:now_.classes,refused:now_.refused}}
     if(!campaign.isHis(grant,r))throw fail('That report is not available.',404);
     if(detail!==''&&detail!=='all'&&!validId(detail))throw fail('Choose a valid class.',400);
-    return{...await campaign.report({store,record:r,detail,cleanText}),at:now()};
+    return{...await campaign.report({store,record:r,detail,cleanText}),reader:await campaign.readerCard(get),at:now()};
+  }
+  // Who else may read the report: one coordinator. Only the account that holds the mivtza gives it or takes it away.
+  if(action==='campaignReader'){
+    const r=grant&&grant.made?await loadRecord({get,id:grant.made.id}):null;
+    if(!r||!campaign.isHis(grant,r))throw fail('That is not available.',404);
+    if(body?.remove===true)await store.remove(campaign.READER);
+    else{
+      const email=typeof body?.email==='string'?body.email.trim().toLowerCase():'';
+      if(email.length>200||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw fail('Type the whole email address.',400);
+      await campaign.setReader({store,grant,record:r,account:findAccount?await findAccount(email):null,stagingPassword,now});
+    }
+    return{reader:await campaign.readerCard(get)};
   }
   // Upload the one approved file to all the approved classes, once. The classes come only from the grant, and it is all of them or nothing.
   if(action==='campaignCreate'){

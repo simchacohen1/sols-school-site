@@ -25,6 +25,7 @@ const [cmd, ...rest] = process.argv.slice(2), at = rest.indexOf('--file');
     for (const w of ['camp', 'rebbi', 'a1']) for (const p of ['teacherAddons/campaign', 'teacherAddons/campaignActivity', 'teacherAddons/campaignHistory']) if (![401, 403].includes(await s.direct(w, p))) throw new Error(`${w} can read ${p}`);
     x.id = await lib.upload(x); console.log('OK  one upload to 23 sections');
     console.log('OK  opening, locks, approval, privacy, history, report:', JSON.stringify(await lib.after(x)));
+    await lib.coordinator(x); console.log('OK  one coordinator reads the report, changes nothing, and is out when removed');
   } catch (e) { bad = e; }
   console.log('Clean:', JSON.stringify(await lib.clean({ ...s, run, before: made && made.before })));
   if (bad) throw bad;

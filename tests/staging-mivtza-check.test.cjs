@@ -12,9 +12,10 @@ async function staging() {
   const g = uid => ({ uid, email: uid + '@example.test', email_verified: true, firebase: { sign_in_provider: 'google.com' } }), boy = (b, c) => ({ uid: 'u' + b, b3StudentRole: 'student', b3StudentId: b, b3ClassId: c });
   const people = { camp: g('tcamp'), rebbi: g('treb'), principal: g('tprin'), owner: { ...g('own'), email: 'owner@example.test' } }, db = { get: w.get, patch: async up => { for (const [p, v] of Object.entries(up)) await w.set(p, v); } };
   const boys = ids => { const [a, b, off, far] = [lib.FIRST, lib.SECOND, lib.OFF, lib.FAR].map(i => ids[i]); Object.assign(people, { a1: boy(who.a1, a), a1two: boy(who.a1, b), a2: boy(who.a2, b), a2off: boy(who.a2, off), b1: boy(who.b1, far) }); };
+  w.accounts['tprin@example.test'] = { uid: 'tprin', email: 'tprin@example.test', verified: true, google: true, claims: {} };
   const call = async (as, body) => { try { return { status: 200, data: await w.run(people[as], body) }; } catch (e) { if (!Number.isInteger(e.code)) throw e; return { status: e.code, data: { error: e.message } }; } };
   const serve = async url => { const u = new URL(url), r = await core.serve({ id: u.pathname.split('/')[2], token: u.searchParams.get('t'), store: w.store, bucket: w.bucket, now: Date.now, fetchDest: 'iframe' }); assert.equal(r.status, 200); return r.html; };
-  return { w, db, who, waitMs: 0, call, serve, boys, fileGone: async n => !w.files.has(n) };
+  return { w, db, who, mails: { principal: 'tprin@example.test' }, waitMs: 0, call, serve, boys, fileGone: async n => !w.files.has(n) };
 }
 // Empty branches do not exist in the real database.
 const prune = v => { if (!v || typeof v !== 'object') return v; const o = {}; for (const k of Object.keys(v).sort()) { const x = prune(v[k]); if (x !== undefined && !(x && typeof x === 'object' && !Object.keys(x).length)) o[k] = x; } return o; };
@@ -22,13 +23,13 @@ const all = w => JSON.stringify(prune(w.data));
 
 test('every step passes on the real code, and afterwards the database is exactly as before', async () => {
   const s = await staging(), was = all(s.w), made = await lib.seed({ ...s, run: 'unit01', html }); s.boys(made.ids);
-  assert.equal(made.ids.length, 23); const x = { ...s, html, ...made }; await lib.before(x); x.id = await lib.upload(x); assert.deepEqual(await lib.after(x), { approved: 3, pending: 0, sentBack: 1 });
+  assert.equal(made.ids.length, 23); const x = { ...s, html, ...made }; await lib.before(x); x.id = await lib.upload(x); assert.deepEqual(await lib.after(x), { approved: 3, pending: 0, sentBack: 1 }); await lib.coordinator(x);
   const c = await lib.clean({ ...s, run: 'unit01', before: made.before }); assert.equal(c.file, 'gone'); assert.equal(all(s.w), was); assert.equal(s.w.files.size, 0);
   await lib.clean({ ...s, run: 'unit01' }); assert.equal(all(s.w), was, 'a second clean changes nothing');
 });
 test('the same steps pass with the one lock on, as on the live site', async () => {
   const s = await staging(); await s.w.set(WS + 'oneLockSwitch', { on: true, at: 1, by: 'x' }); const was = all(s.w), made = await lib.seed({ ...s, run: 'unit08', html, oneLock: true }); s.boys(made.ids);
-  const x = { ...s, html, ...made, oneLock: true }; await lib.before(x); x.id = await lib.upload(x); assert.deepEqual(await lib.after(x), { approved: 3, pending: 0, sentBack: 1 });
+  const x = { ...s, html, ...made, oneLock: true }; await lib.before(x); x.id = await lib.upload(x); assert.deepEqual(await lib.after(x), { approved: 3, pending: 0, sentBack: 1 }); await lib.coordinator(x);
   await s.w.set(WS + 'oneLock/' + made.ids[lib.FAR], null); assert.equal((await s.call('b1', { action: 'open', id: x.id })).status, 403, 'nobody opened it: closed, also with the class switch on');
   await lib.clean({ ...s, run: 'unit08', before: made.before }); assert.equal(all(s.w), was);
 });
@@ -36,13 +37,13 @@ test('the same steps pass with the one lock on, as on the live site', async () =
 const ACTS = '<script type="application/json" id="mivtza-acts">' + JSON.stringify(Array.from({ length: 20 }, (_, i) => 'Kind act number ' + (i + 1))) + '</script>';
 for (const [what, own] of [['a made-up list of acts', html.replace('</body>', () => ACTS + '</body>')], ...(process.env.MIVTZA_FILE ? [['the private file', fs.readFileSync(process.env.MIVTZA_FILE, 'utf8')]] : [])]) test('every step passes with ' + what, async () => {
   assert.ok(own.includes('id="mivtza-acts"')); const s = await staging(), was = all(s.w), made = await lib.seed({ ...s, run: 'unit09', html: own }); s.boys(made.ids); const x = { ...s, html: own, ...made };
-  await lib.before(x); x.id = await lib.upload(x); assert.deepEqual(await lib.after(x), { approved: 3, pending: 0, sentBack: 1 }); await lib.clean({ ...s, run: 'unit09', before: made.before }); assert.equal(all(s.w), was);
+  await lib.before(x); x.id = await lib.upload(x); assert.deepEqual(await lib.after(x), { approved: 3, pending: 0, sentBack: 1 }); await lib.coordinator(x); await lib.clean({ ...s, run: 'unit09', before: made.before }); assert.equal(all(s.w), was);
 });
 test('it also cleans up exactly after stopping anywhere: at every single call, or with only the file saved', async () => {
   for (let stop = 1, finished = false; !finished; stop += 1) {
     const s = await staging(), was = all(s.w), made = await lib.seed({ ...s, run: 'unit02', html }); s.boys(made.ids); let n = 0;
     const x = { ...s, html, ...made, call: (a, b) => { if (++n >= stop) throw new Error('cut off'); return s.call(a, b); } };
-    try { await lib.before(x); x.id = await lib.upload(x); await lib.after(x); finished = true; } catch (e) { assert.match(e.message, /cut off/); }
+    try { await lib.before(x); x.id = await lib.upload(x); await lib.after(x); await lib.coordinator(x); finished = true; } catch (e) { assert.match(e.message, /cut off/); }
     await lib.clean({ ...s, run: 'unit02', before: made.before }); assert.equal(all(s.w), was, 'stopped at call ' + stop); assert.equal(s.w.files.size, 0);
   }
   const s = await staging(), was = all(s.w), made = await lib.seed({ ...s, run: 'unit03', html }), up = s.w.store.update; s.w.store.update = async () => { throw new Error('down'); };
@@ -50,7 +51,7 @@ test('it also cleans up exactly after stopping anywhere: at every single call, o
   await lib.clean({ ...s, run: 'unit03', before: made.before }); assert.equal(all(s.w), was); assert.equal(s.w.files.size, 0);
 });
 test('it refuses to start over somebody else\'s records, and never removes them', async () => {
-  for (const p of ['campaign', 'campaignActivity', 'campaignHistory']) { const s = await staging(); await s.w.set('teacherAddons/' + p, { id: 'x', uid: 'other' }); const was = all(s.w); await assert.rejects(lib.seed({ ...s, run: 'unit04', html }), /not touched/); await lib.clean({ ...s, run: 'unit04' }); assert.equal(all(s.w), was); }
+  for (const p of ['campaign', 'campaignActivity', 'campaignHistory', 'campaignReader']) { const s = await staging(); await s.w.set('teacherAddons/' + p, { id: 'x', uid: 'other' }); const was = all(s.w); await assert.rejects(lib.seed({ ...s, run: 'unit04', html }), /not touched/); await lib.clean({ ...s, run: 'unit04' }); assert.equal(all(s.w), was); }
   const s = await staging(), id = lib.idsOf('unit05')[3]; await s.w.set(WS + 'classes/' + id, { name: 'B2', active: true }); await assert.rejects(lib.clean({ ...s, run: 'unit05' }), /not from this run/); assert.ok(await s.w.get(WS + 'classes/' + id));
   const t = await staging(); await t.w.set(WS + 'oneLockSwitch', { on: true }); await assert.rejects(lib.seed({ ...t, run: 'unit06', html }), /NOT VERIFIED/); assert.throws(() => lib.idsOf('../x'));
 });

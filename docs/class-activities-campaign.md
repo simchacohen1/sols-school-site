@@ -50,4 +50,10 @@ Both checks make 23 made-up sections of their own school with their own grant, a
 3. To take the permission away: delete `teacherAddons/campaign`. The activity stays with its classes, so press Hidden first if it should stop.
 4. To undo the code: Hidden first, then revert the merge. All acts stay stored, but the central report and the protection against deleting go away.
 
-A named read-only director is not built. It would need its own approval.
+## One coordinator who may read the report (issue #1705)
+- `teacherAddons/campaignReader = {uid, email, activity, schoolId, at, by}`, server-only, one person at a time. It opens the report (`campaignReport`: numbers, boys' names, acts, notes, the spreadsheet) and nothing else. No other action looks at it.
+- Given and taken away by the account that holds the mivtza, and nobody else: **Mivtza: all classes → Who can see this**. The person must first open `class-activities/mivtza-report.html` and sign in once with Google. Until then there is no account to give it to, and the page says so.
+- Checked on every request: a verified Google sign-in, exactly that account, not a student, this activity, this school, and the owner's own grant still there. Removing it works at the next request. A file they already downloaded stays with them.
+- They see only the approved classes that are still in that school. The owner sees the report as before.
+- Their page has no teacher guard, because they need not be a teacher. It holds no private data itself, and the sign-in lasts for that tab.
+- To undo: Remove, or delete `teacherAddons/campaignReader`. The mivtza, its grant, classes, locks and acts are not involved.

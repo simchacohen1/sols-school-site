@@ -35,7 +35,7 @@ async function seed({ db, who, run, html, now = Date.now, oneLock = false }) {
   const ids = idsOf(run), school = `mvz-${run}-school`;
   const old = await db.get(T + 'campaign');
   if (old && RUN.test(old.testRun || '') && now() - Number(old.testAt) > OLD_MS) throw new Error(`An old run was left on staging (${old.testRun}). Run: node scripts/staging-mivtza-check.cjs clean ${old.testRun}`);
-  for (const p of ['campaign', 'campaignActivity', 'campaignHistory']) if (await db.get(T + p)) throw new Error(`Staging already has teacherAddons/${p}. It is not touched.`);
+  for (const p of ['campaign', 'campaignActivity', 'campaignHistory', 'campaignReader']) if (await db.get(T + p)) throw new Error(`Staging already has teacherAddons/${p}. It is not touched.`);
   if (!oneLock && await db.get(WS + 'oneLockSwitch/on') === true) throw new Error('NOT VERIFIED: the one lock is switched on for all of staging, so these classes would start closed.');
   const before = await shared(db, who, run), up = { [`${WS}schools/${school}`]: { name: 'Made-up school', mivtzaRun: run } };
   ids.forEach((id, i) => {
@@ -77,10 +77,10 @@ async function clean({ db, who, run, call, before, fileGone, waitMs = 130000 }) 
   up[`${WS}schools/${school}`] = null;
   await db.patch(up);
   // Last of all, so a clean that stopped can always be run again.
-  if (ours) await db.patch({ [T + 'campaign']: null, [T + 'campaignActivity']: null, ...(aid ? { [`${T}campaignHistory/${aid}`]: null } : {}) });
+  if (ours) await db.patch({ [T + 'campaignReader']: null, [T + 'campaign']: null, [T + 'campaignActivity']: null, ...(aid ? { [`${T}campaignHistory/${aid}`]: null } : {}) });
   const left = []; // look again: nothing of this run may be left
   for (const p of Object.keys(up)) if (await db.get(p) !== null) left.push(p);
-  if (ours) for (const p of ['campaign', 'campaignActivity', ...(aid ? ['campaignHistory', 'owners', 'profile', 'state', 'previews'].map(k => `${k}/${aid}`) : [])]) if (await db.get(T + p) !== null) left.push(T + p);
+  if (ours) for (const p of ['campaign', 'campaignActivity', 'campaignReader', ...(aid ? ['campaignHistory', 'owners', 'profile', 'state', 'previews'].map(k => `${k}/${aid}`) : [])]) if (await db.get(T + p) !== null) left.push(T + p);
   if (before) { const after = await shared(db, who, run); for (const p of Object.keys(before)) if (JSON.stringify(before[p]) !== JSON.stringify(after[p])) left.push(p + ' (differs from before)'); }
   const file = aid && fileGone ? await fileGone(`classActivities/${aid}.html`) : aid ? 'not checked' : 'none made';
   if (file === false) left.push('the stored file');
@@ -176,6 +176,26 @@ async function after({ db, call, serve, html, ids, who, id, oneLock = false }) {
   return { approved: 3, pending: 0, sentBack: 1 };
 }
 
+/** One coordinator (issue #1705; here the fictional principal, who gets no report otherwise): reads everything in the report, changes nothing, and is out at once when removed. Leaves nobody in. */
+async function coordinator({ db, call, html, ids, who, id, mails }) {
+  const one = ids[FIRST], add = { action: 'campaignReader', email: mails.principal }, remove = { action: 'campaignReader', remove: true }, ask = (as, detail) => okay(call, as, { action: 'campaignReport', ...(detail ? { detail } : {}) });
+  const records = async () => JSON.stringify(await Promise.all([`profile/${id}`, `state/${id}`, `campaignHistory/${id}`, 'campaign', 'campaignActivity'].map(p => db.get(T + p)).concat(ids.flatMap(c => [db.get(`classActivityApprovals/${W}/${c}`), db.get(`${WS}classes/${c}`)]))));
+  const before = await records();
+  for (const as of ['principal', 'rebbi', 'owner', 'a1']) { await refused(call, as, add, [403, 404]); await refused(call, as, remove, [403, 404]); }
+  await refused(call, 'camp', { ...add, email: 'nobody-' + Date.now() + '@example.test' }, [404], 'an address that never signed in'); await refused(call, 'principal', { action: 'campaignReport' }, [403, 404], 'before being added');
+  same((await okay(call, 'camp', add)).reader.email, mails.principal);
+  try {
+    for (const detail of ['', one, 'all']) { const { at, reader, ...his } = await ask('camp', detail), { at: _, viewOnly, ...theirs } = await ask('principal', detail); same(theirs, his, 'the same report for the coordinator'); same(viewOnly, true); }
+    const all = await ask('principal', 'all'); assert.ok(all.entries.length && all.entries.every(e => e.name), 'with the boys\' names');
+    for (const as of ['rebbi', 'owner', 'a1']) await refused(call, as, { action: 'campaignReport', detail: 'all' }, [403, 404]);
+    const act = { classId: one, id, studentId: who.a1, entryId: all.entries.find(e => e.classId === one).entryId, rev: 1 };
+    for (const b of [add, remove, { action: 'campaignCreate', name: 'x', html }, { action: 'distribution', campaign: true }, { action: 'assign', id, remove: [one] }, { action: 'update', id, name: 'x' }, { action: 'update', id, hidden: true }, { action: 'delete', id }, { action: 'resetProgress', id, classId: one }, { action: 'report', classId: one }, { action: 'answers', id, classId: one, studentId: who.a1 },
+      { action: 'list', classId: one }, { action: 'open', id, classId: one }, { action: 'approvals', classId: one }, ...['approve', 'sendBack', 'undo'].map(decision => ({ action: 'approvalDecide', ...act, decision, note: 'x' }))]) await refused(call, 'principal', b, [400, 403, 404, 409], b.action + ' by the coordinator');
+  } finally { await okay(call, 'camp', remove); }
+  for (const detail of ['', one, 'all']) await refused(call, 'principal', { action: 'campaignReport', detail }, [403, 404], 'after being removed');
+  same([await db.get(T + 'campaignReader'), await records() === before], [null, true], 'nobody is left in, and nothing else changed'); await ask('camp', 'all');
+}
+
 // ---- The real staging. Nothing here can point at the live project. ----
 async function connect({ credentials, token }) {
   const j = async (url, body, headers = {}) => { const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }); return { status: r.status, data: await r.json().catch(() => ({})) }; };
@@ -186,18 +206,18 @@ async function connect({ credentials, token }) {
     get: async p => { const r = await fetch(at(p), admin); if (!r.ok) throw new Error(`Staging read ${p}: ${r.status}`); return r.json(); },
     patch: async up => { const r = await fetch(DB + '/.json', { method: 'PATCH', ...admin, body: JSON.stringify(up) }); if (!r.ok) throw new Error('Staging write: ' + r.status); }
   };
-  const id = 'https://identitytoolkit.googleapis.com/v1/accounts:', key = '?key=' + encodeURIComponent(cfg.apiKey), tokens = {}, who = {};
-  const adult = async (as, prefix) => { const a = credentials.adultAccounts.find(x => x.email.startsWith(prefix + '@')), r = await j(id + 'signInWithPassword' + key, { email: a.email, password: a.password, returnSecureToken: true }); if (r.status !== 200) throw new Error(`Sign-in of ${prefix}: ${r.status}`); tokens[as] = r.data.idToken; who[as] = r.data.localId; };
+  const id = 'https://identitytoolkit.googleapis.com/v1/accounts:', key = '?key=' + encodeURIComponent(cfg.apiKey), tokens = {}, who = {}, mails = {};
+  const adult = async (as, prefix) => { const a = credentials.adultAccounts.find(x => x.email.startsWith(prefix + '@')), r = await j(id + 'signInWithPassword' + key, { email: a.email, password: a.password, returnSecureToken: true }); if (r.status !== 200) throw new Error(`Sign-in of ${prefix}: ${r.status}`); tokens[as] = r.data.idToken; who[as] = r.data.localId; mails[as] = a.email.toLowerCase(); };
   for (const [as, p] of [['camp', 'teacher.beis'], ['rebbi', 'teacher.alef'], ['principal', 'principal'], ['owner', 'owner']]) await adult(as, p);
   const account = n => credentials.studentAccounts.find(s => s.name === 'Test Student ' + n);
   const login = async (n, classId) => { const a = account(n), r = await j(FN + 'funTorahStudentAuth', { action: 'login', name: a.name, pin: a.passcode, ...(classId ? { classId } : {}) }); if (r.status !== 200 || !r.data.customToken) throw new Error(`Sign-in of ${a.name}: ${r.status}`); return r.data; };
   for (const [as, n] of [['a1', 'A1'], ['a2', 'A2'], ['b1', 'B1']]) who[as] = (await login(n, account(n).classId)).id;
   const boy = async (as, n, classId) => { const r = await j(id + 'signInWithCustomToken' + key, { token: (await login(n, classId)).customToken, returnSecureToken: true }); if (r.status !== 200) throw new Error('Student sign-in: ' + r.status); tokens[as] = r.data.idToken; };
   const call = (as, body) => j(FN + 'classActivities', body, { authorization: 'Bearer ' + tokens[as] });
-  // The new code answers 404 to an account without a grant; the old code does not know the question (400).
-  const ready = async () => { const r = await call('camp', { action: 'campaignReport' }); if (r.status !== 404) throw new Error(`NOT VERIFIED: the staging functions are not this branch's (${r.status}). Nothing was made.`); };
+  // The new code answers 404 to an account without a grant; older code does not know the question (400).
+  const ready = async () => { const r = await call('camp', { action: 'campaignReader' }); if (r.status !== 404) throw new Error(`NOT VERIFIED: the staging functions are not this branch's (${r.status}). Nothing was made.`); };
   return {
-    db, who, call, ready,
+    db, who, mails, call, ready,
     boys: async ids => { await boy('a1', 'A1', ids[FIRST]); await boy('a1two', 'A1', ids[SECOND]); await boy('a2', 'A2', ids[SECOND]); await boy('a2off', 'A2', ids[OFF]); await boy('b1', 'B1', ids[FAR]); },
     serve: async url => { if (!url.startsWith(`https://${PROJECT}-apps.web.app/a/ad_`)) throw new Error('Not a staging address.'); const r = await fetch(url, { headers: { 'sec-fetch-dest': 'iframe' } }); assert.equal(r.status, 200, 'the page itself'); return r.text(); },
     // A signed-in browser asks the database directly: always refused.
@@ -206,4 +226,4 @@ async function connect({ credentials, token }) {
     fileGone: async name => { const r = await fetch(`https://storage.googleapis.com/storage/v1/b/${PROJECT}.firebasestorage.app/o/${encodeURIComponent(name)}`, admin); return r.status === 404 ? true : r.ok ? false : 'deleted by the function; not looked up again (' + r.status + ')'; }
   };
 }
-module.exports = { openWrites, NAMES, FIRST, SECOND, OFF, FAR, idsOf, seed, clean, before, upload, after, connect };
+module.exports = { openWrites, NAMES, FIRST, SECOND, OFF, FAR, idsOf, seed, clean, before, upload, after, coordinator, connect };

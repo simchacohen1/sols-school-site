@@ -16,9 +16,10 @@ function world(ownerEmail = OWNER) {
   const transaction = async (p, fn) => { reads.push(p); await null; const [n, k] = at(p, true), real = copy(n[k]); if (real !== null) fn(null); const v = fn(real); if (v == null) { if (v === null) delete n[k]; } else n[k] = copy(v); }; // nothing can come between, as in the real one
   const store = { get, set, transaction, keys: async p => { const [n, k] = at(p); return Object.keys(n && n[k] || {}); }, update: async u => { for (const [p, v] of Object.entries(u)) await set(p, v); }, remove: p => set(p, null), take: async p => { const v = await get(p); await set(p, null); return v; }, oldKeys: async () => [] };
   const files = new Map(), bucket = { file: n => ({ save: async b => { files.set(n, b); }, download: async () => [files.get(n)], delete: async () => { files.delete(n); } }) };
+  const accounts = {}; // what the sign-in service knows, by address
   let r = 0, t = Date.now();
-  const run = (identity, body) => core.handle({ body, identity, store, bucket, host: 'https://apps.sols.tools', ownerEmail, stagingPassword: false, now: () => ++t, random: n => Buffer.alloc(n, ++r) });
-  return { data, run, set, get, reads, files, store, bucket };
+  const run = (identity, body) => core.handle({ body, identity, store, bucket, host: 'https://apps.sols.tools', ownerEmail, stagingPassword: false, now: () => ++t, random: n => Buffer.alloc(n, ++r), findAccount: async e => accounts[e] || null });
+  return { data, accounts, run, set, get, reads, files, store, bucket };
 }
 const google = { firebase: { sign_in_provider: 'google.com' } };
 const owner = { uid: 'own', email: OWNER, email_verified: true, ...google }, teacher = uid => ({ uid, email: uid + '@example.test', email_verified: true, ...google });

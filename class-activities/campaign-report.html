@@ -25,49 +25,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>All classes report · Class Activities | SOLS Tools</title>
 <link rel="stylesheet" href="style.css?v=20261203-activities1">
-<style>
-/* One activity, every class it was given to. Only numbers at first; a class opens its acts. Only the middle box scrolls. */
-:root{--blue:#1f7be0}
-html,body{height:100%}
-body{display:flex;flex-direction:column;height:100vh;overflow:hidden}
-.top{flex:none;flex-wrap:wrap;background:linear-gradient(90deg,#1c6fcf,#2f9bf0)}
-.top h1{flex:1;min-width:0;overflow-wrap:anywhere}
-#app{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;width:100%;max-width:1320px;margin:0 auto;padding:10px 16px 42px} /* the strip under the box is for the Report a bug button */
-.bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.num{display:flex;align-items:baseline;gap:6px;padding:6px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--navy);font-size:14px}
-.num b{font-size:24px}
-.num.ok b{color:#17733d}
-#status{flex:1;min-width:150px;min-height:1.3em;text-align:right;font-weight:700;font-size:13px;color:var(--muted)}
-#status.bad{color:var(--red)}
-#warn{flex:none;margin:0;padding:8px 12px;border-radius:10px;background:#fdecea;color:#8c1d18;font-weight:700;font-size:15px}
-#box{flex:1;min-height:0;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:16px}
-.grade{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;border-bottom:1px solid #e6eef6;padding:6px 10px}
-.grade>b{font-size:18px;color:var(--navy)}
-.tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
-.tile{display:block;width:100%;min-height:78px;padding:6px 10px;border:1px solid #b9d6f2;border-radius:12px;background:#f5faff;color:var(--navy);font:14px system-ui;text-align:left;cursor:pointer;overflow-wrap:anywhere}
-.tile[disabled]{cursor:default}
-.tile strong,.tile span{display:block}
-.tile .n{font-weight:800;color:#17733d}
-.tile.unknown{background:#fdecea;border-color:#e7a19b}
-.tile.unknown .n,.tile .off{color:#8c1d18;font-weight:700}
-.b,.tab{min-height:40px;padding:0 14px;border:1px solid var(--navy);border-radius:10px;background:#fff;color:var(--navy);font:700 15px system-ui;cursor:pointer;white-space:nowrap}
-.tab{border:2px solid #b9d6f2;border-radius:999px}
-.tab[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
-.b[disabled]{opacity:.5;cursor:default}
-select{height:40px;max-width:260px;border:1px solid #b9c7d6;border-radius:10px;background:#fff;font:600 15px system-ui}
-.item{display:grid;grid-template-columns:200px 150px minmax(0,1fr);gap:4px 14px;padding:8px 14px;border-bottom:1px solid #e6eef6;overflow-wrap:anywhere}
-.item small{display:block;color:var(--muted);font-size:13px}
-.item .rep{color:#8a4b00;font-weight:700}
-.make{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px}
-.make input[type=text]{flex:1;min-width:200px;height:44px;padding:0 12px;border:1px solid #b9c7d6;border-radius:10px;font:16px system-ui}
-.make input[type=file]{max-width:100%;font:15px system-ui}
-.b.go{background:#17733d;border-color:#17733d;color:#fff}
-.about{margin:0;padding:0 14px 12px;color:var(--ink);font-size:15px}
-.none{padding:40px 16px;text-align:center;color:var(--muted);font-size:17px}
-.more{padding:10px;text-align:center}
-@media (max-width:1000px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (max-width:760px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.item{grid-template-columns:minmax(0,1fr)}}
-</style>
+<link rel="stylesheet" href="campaign-report.css?v=20261231-reader1">
 </head>
 <body>
 <header class="top">
@@ -88,6 +46,6 @@ select{height:40px;max-width:260px;border:1px solid #b9c7d6;border-radius:10px;b
 <script src="../firebase-config.js?v=20261001-teacherauth"></script>
 <script src="../site-settings.js?v=20261215-day1"></script>
 <script src="common.js?v=20261229-approval1"></script>
-<script src="campaign-report.js?v=20261231-campaign3"></script>
+<script src="campaign-report.js?v=20261231-reader1"></script>
 </body>
 </html>

@@ -5,23 +5,27 @@
 //   teacherAddons/campaignActivity = {id,at,run,uid,schoolId,sha256,sent,done}  the one activity made with it. Its id is reserved before anything is saved and
 //                                                                           is never given up; done is written together with the activity itself
 //   teacherAddons/campaignHistory/<activity>/<class> = time                 every class it was ever given to (never removed)
+//   teacherAddons/campaignReader = {uid,email,activity,schoolId,at,by}         the ONE coordinator who may read the report, and nothing else (issue #1705)
 // The grant opens nothing else: no other activity (also not another one of his own), class, approval, answer or saved work. It cannot approve.
 // The class's own rebbi does that. Locks and points are not touched. The grant is checked again on every call; delete it and it is over.
 // The same file is kept, byte for byte, in backend/functions and backend/functions-staging (a test checks that).
 const approval=require('./class-activities-approval.cjs');
 const {validId}=require('./teacher-student-files-core.cjs');
 const base='b3Games/workspaces/b3-2026/',ROOT='teacherAddons/';
-const GRANT=ROOT+'campaign',MADE=ROOT+'campaignActivity',HISTORY=ROOT+'campaignHistory/';
+const GRANT=ROOT+'campaign',MADE=ROOT+'campaignActivity',HISTORY=ROOT+'campaignHistory/',READER=ROOT+'campaignReader';
 const GRADES=['B2','B3','B4','B5','B6'],MAX=40,CLAIM_MS=5*60000;
 const RANK={approved:3,pending:2,sent_back:1};
 const fail=(message,code)=>Object.assign(new Error(message),{code});
 
+// A verified adult sign-in: Google, or on staging a fictional password account. Never a student.
+function adult(identity,stagingPassword){
+  if(!identity||typeof identity.uid!=='string'||!identity.uid||identity.b3StudentRole||identity.b3StudentId)return false;
+  const provider=identity.firebase?.sign_in_provider;
+  return provider==='google.com'&&identity.email_verified===true||!!stagingPassword&&identity.b3StagingAccount===true&&provider==='password';
+}
 // The grant, only for a verified adult sign-in whose uid is exactly the one in it. Anything missing or odd in it = no grant.
 async function grantFor({get,identity,stagingPassword}){
-  if(!identity||typeof identity.uid!=='string'||!identity.uid||identity.b3StudentRole)return null;
-  const provider=identity.firebase?.sign_in_provider;
-  const google=provider==='google.com'&&identity.email_verified===true,test=!!stagingPassword&&identity.b3StagingAccount===true&&provider==='password';
-  if(!google&&!test)return null;
+  if(!adult(identity,stagingPassword))return null;
   const g=await get(GRANT);
   if(!g||typeof g!=='object'||g.uid!==identity.uid||!validId(g.schoolId)||typeof g.sha256!=='string'||!/^[0-9a-f]{64}$/.test(g.sha256)||!g.classes||typeof g.classes!=='object')return null;
   const ids=Object.keys(g.classes);
@@ -31,6 +35,31 @@ async function grantFor({get,identity,stagingPassword}){
 }
 // Is this record the campaign's one activity, and his own?
 const isHis=(grant,record)=>!!grant&&!!record&&record.owner===grant.uid&&!!grant.made&&grant.made.id===record.id&&record.state.campaign===true;
+
+// The coordinator: this exact account, this exact activity and school. Asked again on every call, so taking it away works at once.
+// Also over when the owner's own grant is gone or is about something else. Only the report asks this: it is never a grant.
+async function readerFor({get,identity,stagingPassword}){
+  if(!adult(identity,stagingPassword))return null;
+  const r=await get(READER);
+  if(!r||typeof r!=='object'||r.uid!==identity.uid)return null;
+  const [g,made]=await Promise.all([get(GRANT),get(MADE)]);
+  if(!g||!made||made.done!==true||typeof made.id!=='string'||r.activity!==made.id||g.uid!==made.uid||!validId(r.schoolId)||r.schoolId!==g.schoolId||r.schoolId!==made.schoolId||!g.classes||typeof g.classes!=='object')return null;
+  return{id:made.id,owner:made.uid,schoolId:r.schoolId,classes:Object.keys(g.classes).filter(c=>validId(c)&&g.classes[c]===true)};
+}
+// What the owner sees about it.
+const readerCard=async get=>{const r=await get(READER);return r&&typeof r==='object'?{email:String(r.email||''),at:Number(r.at)||0}:null};
+// Give it to one account that has already signed in here, or take it away. account: what the sign-in service knows about the address, or null.
+async function setReader({store,grant,record,account,stagingPassword,now}){
+  const claims=account&&account.claims||{},ok=account&&account.uid&&!account.disabled&&!claims.b3StudentRole&&!claims.b3StudentId&&(account.google===true&&account.verified===true||!!stagingPassword&&claims.b3StagingAccount===true);
+  if(!ok)throw fail('That address has not signed in here with Google yet. Send them the report link, let them sign in once, and then add them.',404);
+  if(account.uid===grant.uid)throw fail('That is your own account.',400);
+  let taken=false;
+  await store.transaction(READER,cur=>{
+    taken=!!cur&&cur.uid!==account.uid;
+    return cur?undefined:{uid:account.uid,email:account.email,activity:record.id,schoolId:grant.schoolId,at:now(),by:grant.uid};
+  });
+  if(taken)throw fail('Someone else has this now. Remove them first.',409);
+}
 
 // The approved classes as they are now. A class is refused unless it is in use, in the approved school, in B2-B6 and not a test class.
 async function approvedClasses({get,grant,classCard}){
@@ -146,9 +175,11 @@ const tally=statuses=>({approved:statuses.filter(s=>s==='approved').length,pendi
 
 // Only the classes this activity is in or was ever given to; no other class is looked at. One that could not be read has counts null, never 0.
 // detail: '' = numbers only (no boy's name is read), one of those classes = its acts, 'all' = every act.
-async function report({store,record,detail,cleanText}){
+// only: for the coordinator, {schoolId,classes}: an approved class that is still in that school, and no other.
+async function report({store,record,detail,cleanText,only=null}){
   const get=store.get,id=record.id,given=record.profile.classIds||{};
-  const ids=[...new Set([...Object.keys(given),...Object.keys(await get(HISTORY+id)||{})])].filter(validId);
+  let ids=[...new Set([...Object.keys(given),...Object.keys(await get(HISTORY+id)||{})])].filter(validId);
+  if(only){const here=await Promise.all(ids.map(async c=>only.classes.includes(c)&&await get(`${base}classes/${c}/schoolId`)===only.schoolId));ids=ids.filter((_,i)=>here[i])}
   if(detail&&detail!=='all'&&!ids.includes(detail))throw fail('That class is not in this report.',404);
   const classes=(await Promise.all(ids.map(async c=>{
     let acts=null;
@@ -186,4 +217,4 @@ async function report({store,record,detail,cleanText}){
   });
   return out;
 }
-module.exports={GRANT,MADE,HISTORY,grantFor,isHis,approvedClasses,reserve,sending,retryNow,saved,BUSY,CHECK,ONCE,SENT,actsIn,rulesFor,checkOnce,boyView,forget,report};
+module.exports={GRANT,MADE,HISTORY,READER,grantFor,readerFor,readerCard,setReader,isHis,approvedClasses,reserve,sending,retryNow,saved,BUSY,CHECK,ONCE,SENT,actsIn,rulesFor,checkOnce,boyView,forget,report};

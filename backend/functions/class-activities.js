@@ -15,6 +15,9 @@ const HOST='https://apps.sols.tools';
 const SITE_ORIGINS=['https://sols.tools','https://www.sols.tools','https://simchacohen1.github.io'];
 const FRAME_ANCESTORS=['https://sols.tools','https://www.sols.tools'];
 
+// The mivtza's approved totals, kept for a minute in this copy of the function, so a class looking together reads them once.
+const cache=new Map();
+
 const store=()=>{
   const db=admin.database();
   return{
@@ -39,7 +42,7 @@ exports.classActivities=onRequest({region:'us-central1',cors:SITE_ORIGINS,maxIns
     if(!token)return res.status(401).json({error:'Sign-in required.'});
     let identity;
     try{identity=await admin.auth().verifyIdToken(token,true)}catch(_){return res.status(401).json({error:'Sign in again, then try again.'})}
-    const result=await core.handle({body:req.body,identity,store:store(),bucket:admin.storage().bucket(BUCKET),ownerEmail:OWNER_EMAIL,stagingPassword:false,host:HOST,
+    const result=await core.handle({body:req.body,identity,store:store(),bucket:admin.storage().bucket(BUCKET),ownerEmail:OWNER_EMAIL,stagingPassword:false,host:HOST,cache,
       log:entry=>console.info('classActivities',JSON.stringify(entry))});
     return res.status(200).json(result);
   }catch(error){

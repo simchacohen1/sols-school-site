@@ -143,6 +143,7 @@ details.how pre{background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px
     <h2>📁 Folders</h2>
     <div class="flist" id="folders"></div>
     <button class="newf" id="newFolder" type="button">＋ New folder</button>
+    <button class="newf" id="campaignBtn" type="button" hidden>🏫 Mivtza: all classes</button>
   </aside>
   <section class="mainc">
     <div class="banner">
@@ -218,7 +219,7 @@ Never take points away.</pre>
 <script src="../firebase-config.js?v=20261001-teacherauth"></script>
 <script src="../site-settings.js?v=20261215-day1"></script>
 <script src="common.js?v=20261223-reports1"></script>
-<script src="share-picker.js?v=20261229-owner1"></script>
+<script src="share-picker.js?v=20261231-campaign1"></script>
 <script src="../usage-log.js?v=20261203-usage1"></script>
 <script src="teacher-preview.js?v=20261210-activities-redesign"></script>
 <script src="../shared/live-scores.js?v=20261223-keep1"></script>
@@ -229,7 +230,7 @@ Never take points away.</pre>
   var $ = function (id) { return document.getElementById(id); };
   var classes = [], activities = [], folders = [], maxBytes = 25 * 1024 * 1024, replacing = '';
   function mb(n) { return n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
-  var owner = false, otherClasses = [], shareList = null; // the site owner only (share-picker.js)
+  var owner = false, campaign = null, otherClasses = [], shareList = null; // the site owner only (share-picker.js)
   var view = { folder: 'all', q: '', state: 'all', cls: '' };
 
   function className(id) { for (var i = 0; i < classes.length; i++) if (classes[i].id === id) return classes[i].name; for (i = 0; i < otherClasses.length; i++) if (otherClasses[i].id === id) return otherClasses[i].name; return id; }
@@ -256,7 +257,7 @@ Never take points away.</pre>
 
   function load() {
     return api.call({ action: 'mine' }).then(function (d) {
-      classes = d.classes || []; activities = d.activities || []; folders = d.folders || []; maxBytes = d.maxBytes || maxBytes; owner = d.owner === true; otherClasses = d.otherClasses || [];
+      classes = d.classes || []; activities = d.activities || []; folders = d.folders || []; maxBytes = d.maxBytes || maxBytes; owner = d.owner === true; campaign = d.campaign || null; $('campaignBtn').hidden = !campaign; otherClasses = d.otherClasses || [];
       $('msg').hidden = true; $('app').hidden = false;
       var pick = $('classPick'), keep = view.cls;
       pick.textContent = '';
@@ -402,14 +403,16 @@ Never take points away.</pre>
       b.addEventListener('click', function () { closeMenu(); fn(); }); menu.appendChild(b);
     }
     item('✏️', 'Rename', function () { renameDialog(a); });
-    item('🔄', 'Replace file', function () { replaceDialog(a); });
+    var his = !!a.campaign && !!campaign && campaign.id === a.id; // the one campaign activity: its file stays, and only its own account changes its classes
+    if (!a.campaign) item('🔄', 'Replace file', function () { replaceDialog(a); });
     item('📁', 'Move to folder', function () { moveDialog(a); });
-    item('👥', 'Which classes', function () { classesDialog(a); });
+    if (his) item('🏫', 'All classes report', function () { location.href = 'campaign-report.html'; });
+    if (!a.campaign || his) item('👥', 'Which classes', function () { classesDialog(a); });
     item('📊', 'Saved progress', function () { progressDialog(a, false); });
-    item('♻️', 'Reset progress', function () { progressDialog(a, true); });
+    if (!a.campaign) item('♻️', 'Reset progress', function () { progressDialog(a, true); });
     if (a.archived) item('📤', 'Restore from archive', function () { act({ action: 'update', id: a.id, archived: false }); });
     else item('🗄️', 'Archive', function () { api.call({ action: 'update', id: a.id, archived: true }).then(function () { say("Archived \"" + a.name + "\""); return load(); }).catch(fail); });
-    item('🗑️', 'Delete', function () {
+    if (!a.campaign) item('🗑️', 'Delete', function () {
       if (confirm('Delete "' + a.name + '" for good? Students will no longer see it, every boy\'s saved progress and report in it are deleted too, and it cannot be brought back.')) act({ action: 'delete', id: a.id });
     }, 'danger');
     menu.hidden = false;
@@ -488,7 +491,7 @@ Never take points away.</pre>
     } });
   }
   function shareDialog(a) {
-    window.ClassActivitiesShare.open({ api: api, dialog: dialog, btn: btn, close: closeDlg, title: 'Which classes: ' + a.name, own: ownIds(), selected: a.classIds || [], before: a.classIds || [], done: function (c) {
+    window.ClassActivitiesShare.open({ api: api, dialog: dialog, btn: btn, close: closeDlg, campaign: a.campaign === true, title: 'Which classes: ' + a.name, own: ownIds(), selected: a.classIds || [], before: a.classIds || [], done: function (c) {
       closeDlg();
       api.call({ action: 'assign', id: a.id, add: c.add, remove: c.remove }).then(function () { say('Classes saved.'); return load(); }).catch(function (e) { fail(e); return load(); });
     } });
@@ -496,6 +499,7 @@ Never take points away.</pre>
 
   function classesDialog(a) {
     if (owner) { shareDialog(a); return; }
+    if (a.campaign) { shareDialog(a); return; } // only its approved classes
     var wrap = el('div'); var box = el('div', { 'class': 'classes', id: 'classesFor' });
     classes.forEach(function (c) {
       var lab = el('label'); var cb = el('input', { type: 'checkbox', value: c.id }); if ((a.classIds || []).indexOf(c.id) >= 0) cb.checked = true;
@@ -589,6 +593,7 @@ Never take points away.</pre>
   function clearBar(back) { back.style.paddingTop = Math.max(14, Math.min(130, document.querySelector('header').getBoundingClientRect().top + 8)) + 'px'; }
   function openUpload() { clearBar($('uploadDlg')); $('uploadErr').textContent = ''; $('uploadDlg').hidden = false; $('title').focus(); }
   function closeUpload() { $('uploadDlg').hidden = true; }
+  $('campaignBtn').addEventListener('click', function () { location.href = 'campaign-report.html'; });
   $('openUpload').addEventListener('click', openUpload);
   $('closeUpload').addEventListener('click', closeUpload);
   $('cancelUpload').addEventListener('click', closeUpload);

@@ -17,6 +17,7 @@ const oneLockServer=require('./one-lock-server.cjs');
 const lockAllow=require('./lock-allow-server.cjs');
 const mirror=require('./class-activities-mirror.cjs');
 const approval=require('./class-activities-approval.cjs');
+const campaign=require('./class-activities-campaign.cjs');
 
 const WS='b3-2026';
 const base=`b3Games/workspaces/${WS}/`;
@@ -104,7 +105,7 @@ async function loadRecord({get,id}){
   return{id,profile,state,disabled:off===true,owner};
 }
 const publicRow=(r,teacher)=>({id:r.id,name:r.profile.name,icon:r.profile.icon||'🧩',version:r.profile.version||1,updatedAt:r.profile.updatedAt||0,
-  ...(teacher?{hidden:r.state.hidden===true,archived:r.state.archived===true,folder:typeof r.state.folder==='string'?r.state.folder:'',disabled:r.disabled,size:r.state.size||0,classIds:Object.keys(r.profile.classIds||{}),mine:true}:{})});
+  ...(teacher?{hidden:r.state.hidden===true,archived:r.state.archived===true,folder:typeof r.state.folder==='string'?r.state.folder:'',disabled:r.disabled,size:r.state.size||0,classIds:Object.keys(r.profile.classIds||{}),mine:true,...(r.state.campaign===true?{campaign:true}:{})}:{})});
 
 // Can this teacher / admin / owner manage this activity? (its owner, an admin, or the site owner)
 async function canManage({get,identity,record,ownerEmail,stagingPassword}){
@@ -113,6 +114,8 @@ async function canManage({get,identity,record,ownerEmail,stagingPassword}){
   if(ownerOk||await get(`b3Games/admins/${identity.uid}/active`)===true)return true;
   const provider=identity.firebase?.sign_in_provider;
   if(provider!=='google.com'&&!(stagingPassword&&identity.b3StagingAccount===true&&provider==='password'))return false;
+  // The one campaign activity (class-activities-campaign.cjs), by the account it was granted to, also without a teacher record.
+  if(record.id&&record.owner===identity.uid&&record.state&&record.state.campaign===true&&campaign.isHis(await campaign.grantFor({get,identity,stagingPassword}),record))return true;
   const teacher=await get(`${base}teachers/${identity.uid}`);
   return record.owner===identity.uid&&!!teacher&&teacher.active===true;
 }
@@ -183,10 +186,10 @@ function gameOf(board){
   return{key:'g'+Math.round(start),game:{at:start,scores}};
 }
 
-async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,host,now=Date.now,random=n=>crypto.randomBytes(n),log}){
+async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,host,now=Date.now,random=n=>crypto.randomBytes(n),log,cache}){
   const get=store.get;
   const action=String(body?.action||'');
-  if(!['list','open','check','upload','update','delete','mine','progress','resetProgress','folderSave','folderDelete','preview','use','keepGame','report','answers','approvalState','approvalSubmit','approvals','approvalDecide','distribution','assign'].includes(action))throw fail('Unknown request.',400);
+  if(!['list','open','check','upload','update','delete','mine','progress','resetProgress','folderSave','folderDelete','preview','use','keepGame','report','answers','approvalState','approvalSubmit','approvalUndo','approvals','approvalDecide','distribution','assign','campaignCreate','campaignReport'].includes(action))throw fail('Unknown request.',400);
   const student=isStudent(identity);
   // "check" (must the open viewer close?) and "use" (time on screen) come from every open activity; they are not logged (too many).
   if(log&&action!=='check'&&action!=='use')log({action,uid:identity&&identity.uid});
@@ -239,7 +242,7 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
   }
 
   // ---- Teacher approval (class-activities-approval.cjs): a boy submits what he did, his class's staff approve it or send it back ----
-  if(action==='approvalState'||action==='approvalSubmit'){
+  if(action==='approvalState'||action==='approvalSubmit'||action==='approvalUndo'){
     const no=(message,code,reason)=>Object.assign(fail(message,code),{reason});
     if(!student)throw no('Only a student can do that.',403,'preview');
     // The boy and his class come only from the sign-in.
@@ -248,8 +251,18 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
     if(!r||r.disabled||r.state.hidden===true||!(r.profile.classIds&&r.profile.classIds[classId]===true))throw no('That activity is not available.',404,'not_available');
     if(await lockedFor({get,classId,studentId,now}))throw no('Class Activities are locked for your class right now.',403,'locked');
     if(r.state.approval!==true)throw no('This activity does not use Teacher approval.',400,'not_enabled');
-    if(action==='approvalState')return approval.state({get,classId,id,studentId});
-    return approval.submit({store,classId,id,studentId,name:r.profile.name,raw:body.entry,now});
+    // The mivtza only (null for every other activity): its own list of acts, each once a day, and the two approved totals.
+    const rules=campaign.rulesFor(r.state);
+    if(action==='approvalState'){
+      const s=await approval.state({get,classId,id,studentId});
+      return rules?{...s,mivtza:await campaign.boyView({get,record:r,classId,studentId,entries:s.entries,cache,now})}:s;
+    }
+    if(action==='approvalUndo'){
+      if(!rules)throw no('An act cannot be taken back here.',400,'not_enabled');
+      return approval.withdraw({store,classId,id,studentId,entryId:body.entryId,now});
+    }
+    if(rules)await campaign.checkOnce({get,record:r,classId,studentId,entryId:body.entry&&body.entry.id});
+    return approval.submit({store,classId,id,studentId,name:r.profile.name,raw:body.entry,now,rules});
   }
   if(action==='approvals'||action==='approvalDecide'){
     const classId=body?.classId;
@@ -263,7 +276,9 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
     // studentId as text, always: leaving it out must not skip the "is he in this class" check.
     await authorize({get,identity,classId,studentId:String(studentId||''),ownerEmail,stagingPassword});
     if(!validAddonId(id)||await get(`${ROOT}byClass/${classId}/${id}`)!==true)throw fail('That activity is no longer in this class, so its record cannot be changed.',404);
-    return approval.decide({store,classId,id,studentId,entryId:body.entryId,rev:body.rev,decision:body.decision,note:body.note,uid:identity.uid,now});
+    const answer=await approval.decide({store,classId,id,studentId,entryId:body.entryId,rev:body.rev,decision:body.decision,note:body.note,uid:identity.uid,now});
+    campaign.forget(cache,classId,id);
+    return answer;
   }
 
   // ---- Student (and teacher preview) lists / opens / "still open?" checks ----
@@ -311,7 +326,54 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
   // ---- Teacher only from here ----
   if(student)throw fail('Only a teacher can do that.');
   if(!identity||!identity.uid)throw fail('Teacher sign-in required.');
-  if(action==='mine')await requireTeacher({get,identity,ownerEmail,stagingPassword});
+  // The campaign grant (class-activities-campaign.cjs): one account, one file, one list of classes. null for everybody else.
+  const grant=['mine','distribution','assign','campaignCreate','campaignReport'].includes(action)?await campaign.grantFor({get,identity,stagingPassword}):null;
+  if(action==='mine'&&!grant)await requireTeacher({get,identity,ownerEmail,stagingPassword});
+
+  if(action==='campaignReport'){
+    if(!grant)throw fail('That report is not available.',404);
+    const detail=body?.detail===undefined?'':body.detail,r=grant.made?await loadRecord({get,id:grant.made.id}):null;
+    if(!r){const now_=await campaign.approvedClasses({get,grant,classCard});return{created:false,classes:now_.classes,refused:now_.refused}}
+    if(!campaign.isHis(grant,r))throw fail('That report is not available.',404);
+    if(detail!==''&&detail!=='all'&&!validId(detail))throw fail('Choose a valid class.',400);
+    return{...await campaign.report({store,record:r,detail,cleanText}),at:now()};
+  }
+  // Upload the one approved file to all the approved classes, once. The classes come only from the grant, and it is all of them or nothing.
+  if(action==='campaignCreate'){
+    if(!grant)throw fail('That is not available.',404);
+    const size=checkHtml(body?.html),name=cleanText(body?.name,60),hash=crypto.createHash('sha256').update(body.html,'utf8').digest('hex');
+    if(!name)throw fail('Give the activity a title.',400);
+    if(hash!==grant.sha256)throw fail('This is not the approved mivtza file.',400);
+    if(!approval.MARK.test(body.html))throw fail('This file does not use Teacher approval.',400);
+    const acts=campaign.actsIn(body.html);
+    const {classes,refused}=await campaign.approvedClasses({get,grant,classCard});
+    if(refused.length)throw fail('Nothing was uploaded. '+refused.length+' of the approved classes cannot be used now: '+refused.join(', ')+'.',409);
+    if(Object.keys(await get(`${ROOT}byOwner/${grant.uid}`)||{}).length>=MAX_PER_TEACHER)throw fail('You already have '+MAX_PER_TEACHER+' activities. Delete one first.',409);
+    for(const c of classes)if((await idsForClass(get,c.id)).length>=MAX_PER_CLASS)throw fail('Nothing was uploaded. '+c.name+' already has '+MAX_PER_CLASS+' activities.',409);
+    let fresh;do{fresh=newAddonId(random)}while(await get(`${ROOT}owners/${fresh}`));
+    const run=newAddonId(random),id=await campaign.reserve({store,grant,id:fresh,run,now}),done={id,classes:classes.length};
+    // An earlier try may have saved it after all.
+    if(await campaign.saved({get,grant,id})!=='none')throw fail(campaign.CHECK,409);
+    let sent=false;
+    try{
+      await bucket.file(`classActivities/${id}.html`).save(Buffer.from(body.html,'utf8'),{resumable:false,contentType:'text/html; charset=utf-8',metadata:{cacheControl:'no-store'}});
+      const stamp=now(),updates={
+        [`${campaign.MADE}/done`]:true, // in the same all-or-nothing save as the activity
+        [`${ROOT}owners/${id}`]:grant.uid,[`${ROOT}byOwner/${grant.uid}/${id}`]:true,
+        [`${ROOT}profile/${id}`]:{name,icon:'🧩',classIds:Object.fromEntries(classes.map(c=>[c.id,true])),version:1,createdAt:stamp,updatedAt:stamp},
+        [`${ROOT}state/${id}`]:{hidden:false,size,hash,approval:true,campaign:true,...(acts?{acts}:{}),...(/sols-done/.test(body.html)?{tellsFinish:true}:{}),uploadedAt:stamp,uploadedBy:identity.uid}
+      };
+      for(const c of classes){updates[`${ROOT}byClass/${c.id}/${id}`]=true;updates[`${USE}${c.id}/${id}/given`]=stamp;updates[`${campaign.HISTORY}${id}/${c.id}`]=stamp}
+      if(!await campaign.sending({store,id,run}))throw fail(campaign.BUSY,409);
+      sent=true;
+      await store.update(updates);
+    }catch(e){
+      // Never sent: try again at once, with the same id. Sent, but the answer is an error: it may have been saved or may still arrive, so look. It is never sent again.
+      if(!sent){await campaign.retryNow({store,run}).catch(()=>{});throw e}
+      if(await campaign.saved({get,grant,id}).catch(()=>'')!=='whole'){console.error('classActivities: campaign save not confirmed',e&&e.message);throw fail(campaign.SENT,503)}
+    }
+    return done;
+  }
 
   if(action==='mine'){
     // This teacher's activities, plus the classes they may use. (An admin/owner without a teacher record sees the two original classes.)
@@ -333,11 +395,20 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
     // The owner also gets the names of the other classes his activities are in, so nothing he shared is shown as a bare id or lost.
     const owner=isOwner(identity,ownerEmail),known=new Set(classes.map(c=>c.id)),others=[];
     if(owner)for(const id of new Set(rows.flatMap(a=>a.classIds)))if(!known.has(id)&&validId(id))others.push({id,name:cleanText(await get(`${base}classes/${id}/name`),60)||id});
-    return{activities:rows,classes,folders,maxBytes:MAX_BYTES,...(owner?{owner:true,otherClasses:others,maxClasses:MAX_CLASSES}:{})};
+    // The campaign account gets the names of its one activity's classes, and nothing else more than a teacher.
+    const his=grant?rows.find(a=>a.campaign&&grant.made&&a.id===grant.made.id):null;
+    if(his&&!owner)for(const id of his.classIds)if(!known.has(id)&&validId(id))others.push({id,name:cleanText(await get(`${base}classes/${id}/name`),60)||id});
+    return{activities:rows,classes,folders,maxBytes:MAX_BYTES,...(grant?{campaign:{id:his?his.id:''},...(owner?{}:{otherClasses:others})}:{}),...(owner?{owner:true,otherClasses:others,maxClasses:MAX_CLASSES}:{})};
   }
 
   // The owner's list of classes to choose from: every active class, by school. Test classes are marked, so the page can keep them apart.
   if(action==='distribution'){
+    // For the campaign activity: only its approved classes.
+    if(body?.campaign===true){
+      if(!grant)throw fail('That is not available.',404);
+      const {classes}=await campaign.approvedClasses({get,grant,classCard});
+      return{classes,schools:[{id:grant.schoolId,name:cleanText(await get(`${base}schools/${grant.schoolId}/name`),80)||'School'}],maxClasses:grant.classes.length};
+    }
     if(!isOwner(identity,ownerEmail))throw fail('Only the site owner can do that.');
     const [ids,schools]=await Promise.all([store.keys(base+'classes'),get(base+'schools')]);
     const cards=(await Promise.all(ids.filter(validId).slice(0,500).map(id=>classCard(get,id)))).filter(Boolean);
@@ -393,6 +464,7 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
       if(!validAddonId(id))throw fail('Choose a valid activity.',400);
       existing=await loadRecord({get,id});
       if(!existing||!await canManage({get,identity,record:existing,ownerEmail,stagingPassword}))throw fail('You can only replace your own activity.',404);
+      if(existing.state.campaign===true)throw fail('The mivtza file cannot be replaced.',409);
     }else{
       const mineCount=Object.keys(await get(`${ROOT}byOwner/${identity.uid}`)||{}).length;
       if(mineCount>=MAX_PER_TEACHER)throw fail('You already have '+MAX_PER_TEACHER+' activities. Delete one first.',409);
@@ -428,6 +500,8 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
   if(!validAddonId(id))throw fail('Choose a valid activity.',400);
   const record=await loadRecord({get,id});
   if(!record||!await canManage({get,identity,record,ownerEmail,stagingPassword}))throw fail('You can only change your own activities.',404);
+  // The one campaign activity: nobody deletes it, resets it or changes its classes in the ordinary way, so its report and acts stay whole.
+  if(record.state.campaign===true&&(action==='delete'||action==='resetProgress'||(action==='update'&&body.classIds!==undefined)))throw fail(action==='delete'?'The mivtza cannot be deleted. Hide or archive it instead.':action==='update'?'The classes of the mivtza cannot be changed here.':'Saved work in the mivtza cannot be reset.',409);
   if(action==='delete'){
     const updates={[`${ROOT}owners/${id}`]:null,[`${ROOT}byOwner/${record.owner}/${id}`]:null,[`${ROOT}profile/${id}`]:null,[`${ROOT}state/${id}`]:null,[PREVIEWS+id]:null};
     for(const c of Object.keys(record.profile.classIds||{})){updates[`${ROOT}byClass/${c}/${id}`]=null;updates[`${PROGRESS}${c}/${id}`]=null;updates[`${USE}${c}/${id}`]=null}
@@ -463,22 +537,26 @@ async function handle({body,identity,store,bucket,ownerEmail,stagingPassword,hos
   // assign (owner only): add or take away exactly these classes. Every class that is not named stays as it is, and so do Shown / Hidden,
   // the file and every boy's saved progress (also in a class it is taken away from, for when it is given back).
   if(action==='assign'){
-    if(!isOwner(identity,ownerEmail))throw fail('Only the site owner can do that.');
+    // The campaign activity: only its own account, and only its approved classes. Any other activity: only the site owner, as before.
+    const byGrant=campaign.isHis(grant,record);
+    if(record.state.campaign===true?!byGrant:!isOwner(identity,ownerEmail))throw fail('Only the site owner can do that.');
+    const allowed=byGrant?new Set((await campaign.approvedClasses({get,grant,classCard})).classes.map(c=>c.id)):null,maxClasses=byGrant?grant.classes.length:MAX_CLASSES;
     const list=v=>[...new Set(Array.isArray(v)?v:[])];
     const has={...(record.profile.classIds||{})},add=list(body.add).filter(c=>has[c]!==true),remove=list(body.remove).filter(c=>typeof c==='string'&&has[c]===true);
     for(const c of add){
       if(!await classCard(get,c))throw fail('One of those classes does not exist or is not in use.',404);
-      await authorize({get,identity,classId:c,ownerEmail,stagingPassword});
+      if(!allowed)await authorize({get,identity,classId:c,ownerEmail,stagingPassword});
+      else if(!allowed.has(c))throw fail('That class is not approved for the mivtza.',403);
       if((await idsForClass(get,c)).length>=MAX_PER_CLASS)throw fail('That class already has '+MAX_PER_CLASS+' activities.',409);
     }
     if(list(body.add).some(c=>remove.includes(c)))throw fail('A class cannot be added and taken away at once.',400);
     const total=Object.keys(has).length+add.length-remove.length;
     if(total<1)throw fail('Choose at least one class.',400);
-    if(total>MAX_CLASSES)throw fail('One activity can be in '+MAX_CLASSES+' classes at most.',400);
+    if(total>maxClasses)throw fail('One activity can be in '+maxClasses+' classes at most.',400);
     if(!add.length&&!remove.length)return{added:0,removed:0,classIds:Object.keys(has)};
     // One path for each class, so nothing else about the activity is written.
     const updates={[`${ROOT}profile/${id}/updatedAt`]:now()};
-    for(const c of add){updates[`${ROOT}byClass/${c}/${id}`]=true;updates[`${ROOT}profile/${id}/classIds/${c}`]=true;has[c]=true;if(!await get(`${USE}${c}/${id}/given`))updates[`${USE}${c}/${id}/given`]=now()}
+    for(const c of add){updates[`${ROOT}byClass/${c}/${id}`]=true;updates[`${ROOT}profile/${id}/classIds/${c}`]=true;has[c]=true;if(allowed)updates[`${campaign.HISTORY}${id}/${c}`]=now();if(!await get(`${USE}${c}/${id}/given`))updates[`${USE}${c}/${id}/given`]=now()}
     for(const c of remove){updates[`${ROOT}byClass/${c}/${id}`]=null;updates[`${ROOT}profile/${id}/classIds/${c}`]=null;delete has[c]}
     await store.update(updates);
     return{added:add.length,removed:remove.length,classIds:Object.keys(has)};

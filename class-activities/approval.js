@@ -3,6 +3,7 @@
  *
  *   activity -> page   { type: "sols-approval-ready" }                      "send me my list"
  *   activity -> page   { type: "sols-approval-submit", requestId, entry }   "this is what I did"
+ *   activity -> page   { type: "sols-approval-undo", requestId, id }        the mivtza only: take back an act that is still waiting
  *   page -> activity   { type: "sols-approval-state", ok, ... }             the list, or why it could not be read
  *   page -> activity   { type: "sols-approval-result", requestId, ok, ... } the answer to one submit
  *
@@ -16,7 +17,7 @@
   'use strict';
   var V = 1, EVERY_MS = 30000, ANSWER_MS = 20000, MAX_WAITING = 5, MAX_TEXT = 5000;
   var RETRY = { offline: true, server: true, busy: true };
-  var KNOWN = ['offline', 'server', 'busy', 'signed_out', 'not_in_class', 'not_available', 'locked', 'not_enabled', 'bad_entry', 'too_many', 'already_approved', 'preview'];
+  var KNOWN = ['offline', 'server', 'busy', 'signed_out', 'not_in_class', 'not_available', 'locked', 'not_enabled', 'bad_entry', 'too_many', 'already_approved', 'preview', 'already_marked', 'answered'];
 
   function problem(code, message) { return { code: code, message: message, retry: RETRY[code] === true }; }
   // What went wrong, from an error of ClassActivitiesApi.call (status = the server's answer, reason = its short code).
@@ -53,11 +54,13 @@
       if (o.preview) { post({ type: 'sols-approval-state', ok: true, mode: 'preview', entries: [], counts: { pending: 0, approved: 0, sentBack: 0 } }); return Promise.resolve(); }
       return ask({ action: 'approvalState' }).then(function (d) {
         if (!d || !Array.isArray(d.entries)) throw Object.assign(new Error('bad answer'), { status: 500 });
-        var text = JSON.stringify(d.entries);
+        var text = JSON.stringify([d.entries, d.mivtza && [d.mivtza.mine, d.mivtza.classTotal, d.mivtza.elsewhere]]);
         has = d.entries.length > 0;
         if (!tell && text === sent) return;
         sent = text;
-        post({ type: 'sols-approval-state', ok: true, mode: 'student', entries: d.entries, counts: d.counts });
+        var m = { type: 'sols-approval-state', ok: true, mode: 'student', entries: d.entries, counts: d.counts };
+        if (d.mivtza) m.mivtza = d.mivtza; // the mivtza only: his own and his class's approved totals, from the server
+        post(m);
       }).catch(function (e) { if (tell) post({ type: 'sols-approval-state', ok: false, error: problemOf(e) }); });
     }
     function submit(d) {
@@ -80,12 +83,27 @@
         if (!waiting) refresh(false);
       }, function (e) { waiting--; throw e; }).catch(function (e) { no(problemOf(e)); });
     }
+    // Take back an act that is still waiting (the server allows it only for the mivtza).
+    function undo(d) {
+      var requestId = short(d.requestId), id = short(d.id);
+      function no(p) { post({ type: 'sols-approval-result', requestId: requestId, id: id, ok: false, error: p }); }
+      if (o.preview) { no(problem('preview', 'This is a teacher preview. Nothing is sent.')); return; }
+      if (waiting >= MAX_WAITING) { no(problem('busy', 'Please wait a moment, then try again.')); return; }
+      waiting++;
+      ask({ action: 'approvalUndo', entryId: id }).then(function (r) {
+        waiting--;
+        if (!r || r.withdrawn !== true) throw Object.assign(new Error('bad answer'), { status: 500 });
+        post({ type: 'sols-approval-result', requestId: requestId, id: id, ok: true, undone: true });
+        if (!waiting) refresh(false);
+      }, function (e) { waiting--; throw e; }).catch(function (e) { no(problemOf(e)); });
+    }
     function onMessage(e) {
       if (closed || !e || !frame.contentWindow || e.source !== frame.contentWindow) return;
       var d = e.data;
       if (!d || typeof d !== 'object') return;
       if (d.type === 'sols-approval-ready') { asked = true; refresh(true); }
       else if (d.type === 'sols-approval-submit') { asked = true; submit(d); }
+      else if (d.type === 'sols-approval-undo') { asked = true; undo(d); }
     }
     // While he has something there, look now and then whether his teacher answered (only when the page is showing).
     function look() { if (!closed && asked && has && !o.preview && !waiting && doc.visibilityState !== 'hidden') refresh(false); }

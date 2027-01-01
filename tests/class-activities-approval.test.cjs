@@ -198,3 +198,14 @@ test('the pages and the two server copies', () => {
   assert.match(read('class-activities/teacher.html'), /href="approvals\.html"/);
   assert.match(read('class-activities/approvals.js'), /This list could not be loaded/);
 });
+
+test('the bridge, the mivtza only: totals are passed on, also when only they changed; Undo sends one id and says what happened', async () => {
+  const calls = []; let mivtza = { mine: 0, classTotal: 3, elsewhere: [], now: 1 }, fail = null;
+  const p = page(async b => { calls.push(b); if (fail) throw fail; return b.action === 'approvalState' ? { entries: [E], counts: COUNTS, mivtza } : { withdrawn: true }; }), again = async () => { p.sent.length = 0; p.b.refresh(); await p.rest(); return p.sent.filter(m => m.type === 'sols-approval-state'); };
+  p.say({ type: 'sols-approval-ready' }); await p.rest(); assert.deepEqual(p.sent[0].mivtza, mivtza);
+  mivtza = { ...mivtza, now: 2 }; assert.equal((await again()).length, 0, 'only the clock moved'); mivtza = { ...mivtza, classTotal: 4 }; assert.equal((await again())[0].mivtza.classTotal, 4);
+  p.sent.length = 0; calls.length = 0; p.say({ type: 'sols-approval-undo', requestId: 'u1', id: 'a1', classId: 'cB', studentId: 's2' }); await p.rest(); assert.deepEqual(calls[0], { action: 'approvalUndo', entryId: 'a1' }); const r = p.sent.find(m => m.requestId === 'u1'); assert.deepEqual([r.ok, r.undone, r.id], [true, true, 'a1']);
+  fail = Object.assign(new Error('Your teacher already answered this one.'), { status: 409, reason: 'answered' }); p.sent.length = 0; p.say({ type: 'sols-approval-undo', requestId: 'u2', id: 'a1' }); await p.rest(); const no = p.sent.find(m => m.requestId === 'u2'); assert.deepEqual([no.ok, no.error.code, no.error.retry], [false, 'answered', false]);
+  const t = page(async () => { throw new Error('never asked'); }, true); t.say({ type: 'sols-approval-undo', requestId: 'u3', id: 'a1' }); await t.rest(); assert.equal(t.sent[0].error.code, 'preview');
+  const plain = page(async () => ({ entries: [E], counts: COUNTS })); plain.say({ type: 'sols-approval-ready' }); await plain.rest(); assert.equal('mivtza' in plain.sent[0], false);
+});

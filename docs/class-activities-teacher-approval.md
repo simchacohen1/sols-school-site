@@ -77,6 +77,8 @@ Listen with `window.addEventListener("message", ...)` and accept only `event.sou
 
 `message` is a short sentence that can be shown to a boy, as plain text.
 
+The mivtza has a few extra fields and messages of its own: [class-activities-campaign.md](class-activities-campaign.md).
+
 ## What an activity can never set
 Status, note, `rev`, times, the boy, the class, the activity, or who approved. The server takes the boy and class from the sign-in and ignores any extra field. Writing "approved" into `sols-save` changes nothing: approvals are kept in a separate place that no browser can read or write directly.
 

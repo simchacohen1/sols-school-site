@@ -37,14 +37,15 @@
   }
 
   /* open({ api, dialog, btn, close, title, own, selected, before, done(ids, list), saveText })
-   * before: the classes it is in now (changing an activity), or null (a new upload: the names are confirmed when he presses Upload). */
+   * campaign: true for the one campaign activity: only its approved classes are listed.
+ * before: the classes it is in now (changing an activity), or null (a new upload: the names are confirmed when he presses Upload). */
   function open(o) {
     var el = o.api.el, wrap = el('div', { 'class': 'share' }), chosen = {};
     function ids() { return Object.keys(chosen).filter(function (k) { return chosen[k]; }); }
     o.selected.forEach(function (id) { chosen[id] = true; });
     wrap.appendChild(el('p', { 'class': 'note' }, 'Loading the classes…'));
     o.dialog(o.title, wrap, [o.btn('Cancel', 'alt', o.close)]);
-    o.api.call({ action: 'distribution' }).then(function (list) {
+    o.api.call(o.campaign ? { action: 'distribution', campaign: true } : { action: 'distribution' }).then(function (list) {
       if (!wrap.isConnected) return; // he closed it meanwhile
       if (!list || !Array.isArray(list.classes)) throw new Error('The classes could not be loaded.');
       show(list);

@@ -26,18 +26,21 @@ function text(value,max,what){
   return t;
 }
 // Only these four fields are ever read from what a boy sends. Status, note, class, boy and times are not among them.
-function cleanEntry(raw,now){
+// rules: only for the mivtza (class-activities-campaign.cjs rulesFor). It has its own days and its own list of acts.
+function cleanEntry(raw,now,rules){
   const bad=m=>fail(m,400,'bad_entry');
   if(!raw||typeof raw!=='object'||Array.isArray(raw))throw bad('There was nothing to send.');
   if(typeof raw.id!=='string'||!ENTRY_ID.test(raw.id))throw bad('This entry has no valid id.');
   const date=raw.date,m=typeof date==='string'&&/^(\d{4})-(\d\d)-(\d\d)$/.exec(date),utc=m?Date.UTC(+m[1],m[2]-1,+m[3]):NaN;
   if(!m||new Date(utc).toISOString().slice(0,10)!==date)throw bad('Choose a date.');
-  const today=nyDay(now);
+  const today=rules?rules.newest(now):nyDay(now);
   if(date>today)throw bad('The date cannot be after today.');
   if(Date.parse(today)-utc>LIMITS.daysBack*86400000)throw bad('That date is too long ago.');
   const words=text(raw.text,LIMITS.text,'text');
   if(!words)throw bad('Write what you did.');
-  return{id:raw.id,date,category:text(raw.category,LIMITS.category,'category'),text:words};
+  const entry={id:raw.id,date,category:text(raw.category,LIMITS.category,'category'),text:words},wrong=rules&&rules.check(entry);
+  if(wrong)throw bad(wrong);
+  return entry;
 }
 const num=v=>Math.max(0,Number(v)||0);
 const STATUS=['pending','approved','sent_back'];
@@ -53,15 +56,16 @@ async function state({get,classId,id,studentId}){
 }
 
 // One transaction on this boy's list: the same act sent twice (two tabs, a retry) stays one act, and the limit holds.
-async function submit({store,classId,id,studentId,name,raw,now}){
-  const entry=cleanEntry(raw,now());
+async function submit({store,classId,id,studentId,name,raw,now,rules}){
+  const entry=cleanEntry(raw,now(),rules),most=rules?rules.entries:LIMITS.entries;
   let result=null,error=null;
   await store.transaction(`${node(classId,id)}/students/${studentId}`,cur=>{
     result=null;error=null;
     const all=cur&&typeof cur==='object'?cur:{},old=own(all,entry.id)?all[entry.id]:null,t=now();
     let next;
     if(!old){
-      if(Object.values(all).filter(Boolean).length>=LIMITS.entries){error=fail(`You already have ${LIMITS.entries} entries here.`,409,'too_many');return cur}
+      if(Object.values(all).filter(Boolean).length>=most){error=fail(`You already have ${most} entries here.`,409,'too_many');return cur}
+      if(rules&&entry.date<rules.oldest(t)){error=fail('That day is too long ago to mark now.',400,'bad_entry');return cur}
       next={date:entry.date,category:entry.category,text:entry.text,status:'pending',note:'',rev:1,submittedAt:t,updatedAt:t,decidedAt:0};
     }else if(old.date===entry.date&&String(old.category||'')===entry.category&&old.text===entry.text){result=shown(entry.id,old);return cur}
     else if(old.status==='approved'){error=fail('Your teacher already approved this one, so it cannot be changed.',409,'already_approved');return cur}
@@ -78,6 +82,22 @@ async function submit({store,classId,id,studentId,name,raw,now}){
   if(!result)throw fail('This could not be saved. Please try again.',500,'server');
   if(name)await store.update({[`${node(classId,id)}/name`]:name}).catch(()=>{});
   return{entry:result};
+}
+
+// The mivtza only: a boy takes back an act he marked by mistake. Only one his teacher never answered, and only within a day. Taking it back
+// twice is fine. If the teacher approves it at the same moment, one of the two wins and the other is told.
+async function withdraw({store,classId,id,studentId,entryId,now}){
+  if(typeof entryId!=='string'||!ENTRY_ID.test(entryId))throw fail('Choose a valid entry.',400,'bad_entry');
+  let error=null;
+  await store.transaction(`${node(classId,id)}/students/${studentId}/${entryId}`,cur=>{
+    error=null;
+    if(!cur)return null;
+    if(cur.status!=='pending'||past(cur).length){error=fail('Your teacher already answered this one, so it cannot be taken back.',409,'answered');return cur}
+    if(now()-num(cur.submittedAt)>86400000){error=fail('This one can no longer be taken back. Ask your teacher.',409,'answered');return cur}
+    return null;
+  });
+  if(error)throw error;
+  return{withdrawn:true};
 }
 
 // approve / sendBack need the version the teacher was looking at (rev), so words changed meanwhile are never approved unseen.
@@ -124,4 +144,4 @@ async function classList({get,classId,live,names}){
   return{activities};
 }
 
-module.exports={ROOT,LIMITS,MARK,cleanEntry,state,submit,decide,classList};
+module.exports={ROOT,LIMITS,MARK,cleanEntry,rowsOf,state,submit,withdraw,decide,classList};
